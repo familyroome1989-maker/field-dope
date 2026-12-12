@@ -1,0 +1,14 @@
+node_modules
+dist
+.DS_Store
+*.local
+.vite
+AuthKey*.p8
+*.p8
+ios/App/build
+ios/DerivedData
+ios/App/output
+ios/App/App/public
+ios/App/App/capacitor.config.json
+ios/App/App/config.xml
+xcuserdata

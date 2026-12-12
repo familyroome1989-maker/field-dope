@@ -1,0 +1,73 @@
+/** True only inside the Capacitor iOS shell. The installed web app never sets this. */
+export function isNativeApp(): boolean {
+  const cap = (globalThis as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
+  return typeof cap?.isNativePlatform === "function" && cap.isNativePlatform();
+}
+
+export async function prepareNativeShell(): Promise<void> {
+  if (!isNativeApp()) return;
+  const { StatusBar, Style } = await import("@capacitor/status-bar");
+  const { App } = await import("@capacitor/app");
+  const apply = async () => {
+    await StatusBar.setOverlaysWebView({ overlay: true });
+    await StatusBar.setStyle({ style: Style.Dark });
+    await StatusBar.setBackgroundColor({ color: "#1e2a1c" }).catch(() => undefined);
+  };
+  await apply();
+  await App.addListener("appStateChange", (state) => {
+    if (state.isActive) void apply();
+  });
+}
+
+export type NativeShareResult = "shared" | "cancelled" | "fallback";
+
+function blobToBase64(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = String(reader.result || "");
+      const comma = result.indexOf(",");
+      resolve(comma >= 0 ? result.slice(comma + 1) : result);
+    };
+    reader.onerror = () => reject(reader.error ?? new Error("Could not read the card image"));
+    reader.readAsDataURL(blob);
+  });
+}
+
+function cancelled(err: unknown): boolean {
+  const name = err instanceof Error ? err.name : "";
+  const message = err instanceof Error ? err.message : String(err ?? "");
+  return name === "AbortError" || /cancel/i.test(message);
+}
+
+/**
+ * Opens the iOS share sheet with the pocket-card image when this is the native app.
+ * Returns "fallback" on the web so the existing browser share path stays unchanged.
+ */
+export async function shareNativeCard(blob: Blob, text: string): Promise<NativeShareResult> {
+  if (!isNativeApp()) return "fallback";
+  try {
+    const { Share } = await import("@capacitor/share");
+    const can = await Share.canShare();
+    if (!can.value) return "fallback";
+    const file = new File([blob], "field-dope.png", { type: "image/png" });
+    const webPayload = { files: [file], title: "Field DOPE" };
+    if (typeof navigator.share === "function" && (!navigator.canShare || navigator.canShare(webPayload))) {
+      try {
+        await navigator.share(webPayload);
+        return "shared";
+      } catch (err) {
+        if (cancelled(err)) return "cancelled";
+      }
+    }
+    const { Directory, Filesystem } = await import("@capacitor/filesystem");
+    const path = "field-dope-card.png";
+    await Filesystem.writeFile({ path, data: await blobToBase64(blob), directory: Directory.Cache });
+    const saved = await Filesystem.getUri({ path, directory: Directory.Cache });
+    await Share.share({ title: "Field DOPE", text, dialogTitle: "Field DOPE", files: [saved.uri] });
+    return "shared";
+  } catch (err) {
+    if (cancelled(err)) return "cancelled";
+    return "fallback";
+  }
+}

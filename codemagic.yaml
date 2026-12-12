@@ -1,0 +1,38 @@
+workflows:
+  ios-app-store:
+    name: Field DOPE iOS
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    environment:
+      node: 24
+      xcode: latest
+      vars:
+        XCODE_PROJECT: ios/App/App.xcodeproj
+        XCODE_SCHEME: App
+        BUNDLE_ID: com.fielddope.app
+        XCODE_TEAM_ID: LTNRKA8D72
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.fielddope.app
+    scripts:
+      - name: Install dependencies
+        script: npm ci
+      - name: Build the web app
+        script: npm run build
+      - name: Sync the iOS project
+        script: npx cap sync ios
+      - name: Apply App Store Connect signing
+        script: xcode-project use-profiles --team-id "$XCODE_TEAM_ID"
+      - name: Archive the IPA
+        script: |
+          xcode-project build-ipa \
+            --project "$CM_BUILD_DIR/$XCODE_PROJECT" \
+            --scheme "$XCODE_SCHEME" \
+            --config Release
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
