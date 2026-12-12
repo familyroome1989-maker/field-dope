@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Field DOPE" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta id="theme-color" name="theme-color" content="#1e2a1c" />
+    <meta name="description" content="Field DOPE: trajectory, wind holds, and game suitability. Std-pressure loads stay off older firearms." />
+    <link rel="manifest" href="/manifest.json" />
+    <link rel="icon" href="/icons/icon-192.png" type="image/png" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <title>Field DOPE</title>
+    <script>
+      try {
+        var saved = JSON.parse(localStorage.getItem("field-dope-settings") || "null");
+        var theme = saved && saved.theme;
+        var mode = theme === "dawn" || theme === "dark" || theme === "light" ? theme : "light";
+        document.documentElement.dataset.theme = mode;
+        var meta = document.getElementById("theme-color");
+        if (meta) meta.setAttribute("content", mode === "dawn" ? "#140000" : mode === "dark" ? "#101510" : "#1e2a1c");
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
