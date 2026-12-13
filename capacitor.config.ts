@@ -6,7 +6,7 @@ const config: CapacitorConfig = {
   webDir: "dist",
   backgroundColor: "#1e2a1c",
   ios: {
-    // The web layout already pads for the notch and home indicator.
+    // Edge to edge. The shell keeps the top safe area outside the scroller.
     contentInset: "never",
     scrollEnabled: true,
     allowsLinkPreview: false,

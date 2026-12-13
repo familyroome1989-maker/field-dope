@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { CALIBERS, COVERAGE_TIERS, GAME, GUNS, compatibleLoads, type Gun, type Load } from "./ballistics/catalog";
 import { atDist, angularFactor, effectiveMv, fmt, muzzleEnergy, sightCorrection, turretClicks } from "./ballistics/solver";
 import { VERDICT_COUNT_KEYS, evaluateSuitability, rowsForGameList, topRecommendedNames, verdictCounts, verdictTone } from "./ballistics/suitability";
@@ -1302,7 +1303,7 @@ function PocketModal({ onClose }: { onClose: () => void }) {
       setNote("Sharing isn't available. Use Save Image (PNG) instead.");
     }
   }
-  return (
+  return createPortal(
     <div className="modal no-print" role="dialog" aria-modal="true" aria-labelledby="pocket-title">
       <div className="modal-card">
         <h2 id="pocket-title">Pocket card</h2>
@@ -1316,7 +1317,8 @@ function PocketModal({ onClose }: { onClose: () => void }) {
         {note ? <p className="hint">{note}</p> : null}
         <button type="button" className="ghost reset no-print" onClick={onClose}>Close</button>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
