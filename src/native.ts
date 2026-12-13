@@ -9,6 +9,8 @@ export async function prepareNativeShell(): Promise<void> {
   const { StatusBar, Style } = await import("@capacitor/status-bar");
   const { App } = await import("@capacitor/app");
   const apply = async () => {
+    // Stay edge-to-edge so the tab bar can fill the home-indicator area.
+    // The web shell paints a dark band in the top inset; Style.Dark is white text on that band.
     await StatusBar.setOverlaysWebView({ overlay: true });
     await StatusBar.setStyle({ style: Style.Dark });
     await StatusBar.setBackgroundColor({ color: "#1e2a1c" }).catch(() => undefined);

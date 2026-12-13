@@ -15,15 +15,30 @@ function Shell() {
   return (
     <>
       <div className="app no-print">
-        <header className="top">
-          <div className="brand">
-            <span className="mark" aria-hidden="true" />
-            <div>
-              <p className="eyebrow">Range card</p>
-              <h1>Field DOPE</h1>
+        <div className="scroller">
+          <header className="top">
+            <div className="brand">
+              <span className="mark" aria-hidden="true" />
+              <div>
+                <p className="eyebrow">Range card</p>
+                <h1>Field DOPE</h1>
+              </div>
             </div>
-          </div>
-        </header>
+          </header>
+          <main className="shell">
+            <div className="shell-inner">
+              {tab === "setup" ? <SetupPanel /> : null}
+              {tab === "dope" ? <DopePanel /> : null}
+              {tab === "game" ? <GamePanel /> : null}
+              {tab === "safe" ? <SafePanel /> : null}
+              {tab === "settings" ? <SettingsPanel /> : null}
+              <p className="footer">
+                Trajectory is a model. Confirm zero on paper before you hunt. Humidity {Math.round(field.humidity)}%{" "}
+                {field.settings.weatherSource === "auto" && !field.session.weatherOverride ? "from live weather" : "entered by hand"}.
+              </p>
+            </div>
+          </main>
+        </div>
         <nav className="tabbar" aria-label="Sections">
           {TABS.filter(([id]) => field.settings.appMode === "hunting" || id !== "game").map(([id, label]) => (
             <button key={id} type="button" aria-current={tab === id ? "page" : undefined} onClick={() => field.setSession({ tab: id })}>
@@ -31,17 +46,6 @@ function Shell() {
             </button>
           ))}
         </nav>
-        <main className="shell">
-          {tab === "setup" ? <SetupPanel /> : null}
-          {tab === "dope" ? <DopePanel /> : null}
-          {tab === "game" ? <GamePanel /> : null}
-          {tab === "safe" ? <SafePanel /> : null}
-          {tab === "settings" ? <SettingsPanel /> : null}
-          <p className="footer">
-            Trajectory is a model. Confirm zero on paper before you hunt. Humidity {Math.round(field.humidity)}%{" "}
-            {field.settings.weatherSource === "auto" && !field.session.weatherOverride ? "from live weather" : "entered by hand"}.
-          </p>
-        </main>
       </div>
       <PocketCard />
     </>
