@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { ALL_CALIBERS, CALIBERS, COVERAGE_TIERS, GAME, GUNS, compatibleLoads, type CustomGunData, type CustomLoadData, filterGuns, filterLoads, makerCounts, type Gun, type Load } from "./ballistics/catalog";
+import { ALL_CALIBERS, CALIBERS, COVERAGE_TIERS, GAME, GUNS, compatibleLoads, is223Family, type Chamber, type CustomGunData, type CustomLoadData, filterGuns, filterLoads, makerCounts, type Gun, type Load } from "./ballistics/catalog";
+import { expansionBand, expansionInfo, expansionSourceText, userMinCaution } from "./ballistics/expansion";
 import { atDist, angularFactor, effectiveMv, fmt, losDistance, muzzleEnergy, sightCorrection, trueMuzzleVelocity, turretClicks, type DopeRow } from "./ballistics/solver";
 import { Reticle } from "./components/Reticle";
 import { HP_DISCLAIMER, checkPair } from "./ballistics/safety";
@@ -430,18 +431,34 @@ function HoldTool() {
           <p>{fmt(p.t, 2)}</p>
           <h3>Time of flight s</h3>
         </article>
-        <article>
-          <p>{field.minExp && field.minExp.fps > 0 ? (Number.isFinite(field.expLimitYd) ? fmt(displayDist(field.expLimitYd, settings.distUnit), 0) : "≥ table") : "n/a"}</p>
-          <h3>Expands to {distLabel(settings.distUnit)}</h3>
-        </article>
+        {settings.appMode === "hunting" ? (
+          <article>
+            <p>{field.minExp && field.minExp.fps > 0 ? (Number.isFinite(field.expLimitYd) ? fmt(displayDist(field.expLimitYd, settings.distUnit), 0) : "≥ table") : "n/a"}</p>
+            <h3>Expansion limit {distLabel(settings.distUnit)}</h3>
+          </article>
+        ) : null}
       </div>
       {field.distBasis === "horizontal" && field.incline ? <p className="hint">Horizontal {fmt(displayDist(quickYd, settings.distUnit), 0)} {distLabel(settings.distUnit)} = line of sight {fmt(displayDist(losYd, settings.distUnit), 0)} {distLabel(settings.distUnit)} at {fmt(Math.abs(field.incline), 0)}°.</p> : null}
-      {field.minExp && field.minExp.fps > 0 && p.v < field.minExp.fps ? <p className="rule std">Impact speed is below this bullet's {fmt(field.minExp.fps, 0)} fps minimum expansion speed.</p> : null}
+      {settings.appMode === "hunting" ? <ExpansionNote impactFps={p.v} /> : null}
       <p className={inside ? "rule modern" : "rule std"}>{settings.appMode === "hunting" ? (inside ? "Inside the vital zone — point and shoot." : "Outside the vital zone — hold over.") : "Hold for drop and wind. Confirm on paper."}</p>
       <p className="summary">{settings.appMode === "hunting" ? gameText : ""}</p>
       <p className="hint">{settings.appMode === "hunting" ? (settings.gameList === "mine" ? "Showing My Game only. " : "Showing the full game library. ") : ""}Drift is {field.drift}.</p>
     </div>
   );
+}
+
+/** Expansion verdict at the impact speed. Never promises expansion. */
+function ExpansionNote({ impactFps }: { impactFps: number }) {
+  const field = useField();
+  const info = field.expInfo;
+  if (!info) return null;
+  const b = expansionBand(info, impactFps, field.minExp?.user ? field.minExp.fps : null);
+  const v = fmt(impactFps, 0);
+  if (b.band === "na") return <p className="hint">Not an expanding bullet. Expansion does not apply.</p>;
+  const who = info.estimate ? "conservative estimate (no maker figure)" : "maker's minimum";
+  if (b.band === "notExpected") return <p className="rule std">Expansion not expected: {v} fps impact is below the {who} of {fmt(info.floor, 0)} fps.</p>;
+  if (b.band === "marginal") return <p className="rule caution">Marginal: {v} fps impact is close to the {who} of {fmt(info.floor, 0)} fps. The bullet may not open reliably.</p>;
+  return <p className="hint">{b.label} at {v} fps impact. Lab-tested figure; expansion is never guaranteed in an animal.</p>;
 }
 
 function TableTool() {
@@ -450,7 +467,8 @@ function TableTool() {
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   if (!gun) return null;
-  const beyond = (row: DopeRow) => field.minExp != null && field.minExp.fps > 0 && row.velocity < field.minExp.fps;
+  // Expansion only matters on game: no shading in range (paper / steel) mode.
+  const beyond = (row: DopeRow) => settings.appMode === "hunting" && field.minExp != null && field.minExp.fps > 0 && row.velocity < field.minExp.fps;
   return (
     <div>
       <fieldset className="choice">
@@ -474,7 +492,7 @@ function TableTool() {
         </div>
       </fieldset>
       <BasisToggle />
-      {field.minExp && field.minExp.fps > 0 ? <p className="hint">Shaded rows are past the {fmt(field.minExp.fps, 0)} fps minimum expansion speed{field.minExp.user ? " you set" : ""}.</p> : null}
+      {settings.appMode === "hunting" && field.minExp && field.minExp.fps > 0 ? <p className="hint">Shaded rows are below {fmt(field.minExp.fps, 0)} fps, {field.minExp.user ? "the minimum expansion speed you set" : field.expInfo?.estimate ? "a conservative estimate plus a safety margin (no maker figure)" : "the bullet maker's minimum plus a safety margin"}.</p> : null}
       <div className="split">
         <button type="button" className="ghost" onClick={() => setOpen(true)}>
           Print / Save PDF
@@ -1641,10 +1659,12 @@ function MinExpField({ loadId, loads }: { loadId: string; loads: Load[] }) {
   const load = loads.find((l) => l.id === loadId);
   if (!load) return null;
   const me = minExpFor(field.safe, load);
+  const info = expansionInfo(load);
+  const low = userMinCaution(info, me.user ? me.fps : null);
   return (
     <div>
       <MeasureField
-        label={"Min expansion speed (fps, default " + (load.minExp > 0 ? load.minExp : "n/a") + ")"}
+        label={"Min expansion speed (fps, default " + (load.minExp > 0 ? load.minExp : "n/a") + (info.expands && info.estimate ? ", estimate" : "") + ")"}
         internal={field.safe.minExp[load.id] ?? ""}
         digits={0}
         toDisplay={(n) => n}
@@ -1659,14 +1679,17 @@ function MinExpField({ loadId, loads }: { loadId: string; loads: Load[] }) {
           })
         }
       />
-      <p className="hint">{me.user ? "Your value also tightens the game verdicts for this load." : "Leave blank for the default. Check the bullet maker's figure."}</p>
+      <p className="hint">{expansionSourceText(info)}</p>
+      {low ? <p className="rule caution">CAUTION: {low}</p> : null}
+      <p className="hint">{me.user ? "Your value replaces the default in the game verdicts for this load." : "Leave blank for the default."}</p>
     </div>
   );
 }
 
-type GunDraft = { maker: string; model: string; cal: string; barrel: string; twist: string; sh: string; click: string; unit: "MOA" | "MIL"; zero: string; std: "" | "yes" | "no" };
+type GunDraft = { maker: string; model: string; cal: string; barrel: string; twist: string; sh: string; click: string; unit: "MOA" | "MIL"; zero: string; std: "" | "yes" | "no"; chamber: "" | Chamber };
 type LoadDraft = { name: string; cal: string; wt: string; bc: string; drag: "G1" | "G7"; mv: string; hp: "" | "yes" | "no" };
-const EMPTY_GUN: GunDraft = { maker: "", model: "", cal: "", barrel: "22", twist: "10", sh: "1.5", click: "0.25", unit: "MOA", zero: "100", std: "" };
+const CHAMBER_LABEL: Record<Chamber, string> = { "223rem": ".223 Rem", "556": "5.56 NATO", wylde: ".223 Wylde", unknown: "Not sure" };
+const EMPTY_GUN: GunDraft = { maker: "", model: "", cal: "", barrel: "22", twist: "10", sh: "1.5", click: "0.25", unit: "MOA", zero: "100", std: "", chamber: "" };
 const EMPTY_LOAD: LoadDraft = { name: "", cal: "", wt: "", bc: "", drag: "G1", mv: "", hp: "" };
 
 function CustomSection() {
@@ -1682,7 +1705,8 @@ function CustomSection() {
     if (!gun) return;
     if (!gun.model.trim() || !gun.cal.trim()) return setMsg("Enter at least a model and a caliber.");
     if (!gun.std) return setMsg("Answer the standard-pressure question.");
-    const data = sanitizeCustomGuns([{ id: newCustomId("cg"), maker: gun.maker, model: gun.model, cal: gun.cal, barrel: gun.barrel, twist: gun.twist, sh: gun.sh, click: gun.click, unit: gun.unit, zero: gun.zero, std: gun.std === "yes" }])[0] as CustomGunData | undefined;
+    if (is223Family(gun.cal.trim()) && !gun.chamber) return setMsg("Answer the barrel stamp question.");
+    const data = sanitizeCustomGuns([{ id: newCustomId("cg"), maker: gun.maker, model: gun.model, cal: gun.cal, barrel: gun.barrel, twist: gun.twist, sh: gun.sh, click: gun.click, unit: gun.unit, zero: gun.zero, std: gun.std === "yes", chamber: gun.chamber || "unknown" }])[0] as CustomGunData | undefined;
     if (!data) return setMsg("Check the entries.");
     field.setSafe((prev) => ({ ...prev, customGuns: [...prev.customGuns, data] }));
     setGun(null);
@@ -1706,7 +1730,7 @@ function CustomSection() {
       <div className="gun-list">
         {safe.customGuns.map((g) => (
           <div key={g.id} className="gun-row"><div className="check-row">
-            <span>{g.maker} {g.model} · {g.cal}{g.std ? " · Std-Pressure" : ""}</span>
+            <span>{g.maker} {g.model} · {g.cal}{g.chamber ? " · " + CHAMBER_LABEL[g.chamber] : ""}{g.std ? " · Std-Pressure" : ""}</span>
             <span className="pill warn">Custom</span>
             <button type="button" className="ghost" disabled={locked} onClick={() => field.setSafe((prev) => ({ ...prev, customGuns: prev.customGuns.filter((x) => x.id !== g.id), hpAccepted: prev.hpAccepted.filter((x) => x !== g.id), ownedIds: prev.ownedIds.filter((x) => x !== g.id) }))}>Delete</button>
           </div></div>
@@ -1739,6 +1763,17 @@ function CustomSection() {
             <label className="field"><span>Click size</span><input inputMode="decimal" value={gun.click} onChange={tg("click")} /></label>
             <label className="field"><span>Click unit</span><select value={gun.unit} onChange={tg("unit")}><option value="MOA">MOA</option><option value="MIL">MIL</option></select></label>
           </div>
+          {is223Family(gun.cal.trim()) ? (
+            <fieldset className="choice">
+              <legend>What is stamped on the barrel?</legend>
+              <div className="seg wrap" role="group">
+                {(["223rem", "556", "wylde", "unknown"] as const).map((c) => (
+                  <button key={c} type="button" aria-pressed={gun.chamber === c} onClick={() => setGun({ ...gun, chamber: c })}>{CHAMBER_LABEL[c]}</button>
+                ))}
+              </div>
+              <p className="hint">5.56 NATO ammunition in a .223 Rem chamber is an unsafe combination (SAAMI). 5.56 NATO loads stay blocked unless the barrel is stamped 5.56 NATO or .223 Wylde. .223 Rem ammunition is fine in all of them.</p>
+            </fieldset>
+          ) : null}
           <fieldset className="choice">
             <legend>Is this an older firearm that should use standard-pressure ammunition only?</legend>
             <div className="seg" role="group">

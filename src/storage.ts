@@ -1,4 +1,4 @@
-import { XPR_ID, compatibleLoads, gunById, libraryGuns, libraryLoads, preferredLoad, type CustomGunData, type CustomLoadData } from "./ballistics/catalog";
+import { XPR_ID, compatibleLoads, gunById, is223Family, libraryGuns, libraryLoads, preferredLoad, type Chamber, type CustomGunData, type CustomLoadData } from "./ballistics/catalog";
 import { clampTo } from "./limits";
 import type { AdjUnit, DistUnit, PressureUnit, TempUnit, WindUnit } from "./units";
 
@@ -448,6 +448,8 @@ export function sanitizeCustomGuns(input: unknown): CustomGunData[] {
       unit: g.unit === "MIL" ? "MIL" : "MOA",
       zero: numIn(g.zero, "zeroYd", 100),
       std: g.std !== false,
+      // .223 / 5.56 family: barrel stamp; anything missing or unknown keeps 5.56 NATO blocked.
+      ...(is223Family(cal) ? { chamber: (["223rem", "556", "wylde"].includes(g.chamber as string) ? g.chamber : "unknown") as Chamber } : {}),
     });
   }
   return out.slice(0, 200);

@@ -67,11 +67,15 @@ describe("ballistic checkpoint", () => {
       d300: "-29.81",
     });
 
+    // Power-Shok has no maker expansion figure, so big game uses the conservative 2,000 fps soft-point estimate.
     const suit = evaluateSuitability(gun, load, 59, 600, 100, 29.92, 2195, 0);
     const recommended = suit.filter((r) => r.verdict.startsWith("Recommended"));
-    expect(recommended.slice(0, 3).map((r) => r.name)).toEqual(["Pronghorn Antelope", "Whitetail Deer", "Mule Deer"]);
-    expect(recommended.slice(0, 3).map((r) => r.band)).toEqual(["0–200 yd", "0–200 yd", "0–200 yd"]);
-    expect(suit.filter((r) => r.verdict === "Recommended (All-Range)").length).toBe(27);
+    expect(recommended.slice(0, 3).map((r) => r.name)).toEqual(["Coyote", "Groundhog (Woodchuck)", "Pronghorn Antelope"]);
+    expect(recommended.slice(0, 3).map((r) => r.band)).toEqual(["0–150 yd", "0–125 yd", "0–50 yd"]);
+    expect(suit.filter((r) => r.verdict === "Recommended (All-Range)").length).toBe(26);
+    // A user-set 1,600 fps minimum replaces the estimate (with a caution in the app) and gives the old ranges.
+    const user = evaluateSuitability(gun, load, 59, 600, 100, 29.92, 2195, 0, 50, 1600);
+    expect(user.find((r) => r.name === "Whitetail Deer")!.band).toBe("0–200 yd");
   });
 
   it("keeps standard-atmosphere density at 29.92 inHg", () => {

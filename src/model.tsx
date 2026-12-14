@@ -17,6 +17,7 @@ import {
 } from "./ballistics/catalog";
 import { computeMpbrDetail, densityAltitudeFt, effectiveMv, dopeRows, driftWay, expansionLimitYd, fmt, losDistance, muzzleEnergy, num, relativeWindFrom, sightInClicks, solveCard, trajectorySeries, turretClicks, type DopeRow, type DriftWay, type MpbrResult } from "./ballistics/solver";
 import { checkPair, speedCaution, withSpeedCaution, type PairCheck } from "./ballistics/safety";
+import { expansionInfo, userMinCaution, type ExpansionInfo } from "./ballistics/expansion";
 import { clampReport, clampTo } from "./limits";
 import { setKeepAwake } from "./native";
 import { evaluateSuitability, verdictCounts, type SuitRow } from "./ballistics/suitability";
@@ -143,6 +144,8 @@ type FieldValue = {
   mpbrDetail: MpbrResult | null;
   densityAlt: number | null;
   minExp: { fps: number; user: boolean } | null;
+  /** Bullet line, maker floor (or estimate) and app default for the selected load. */
+  expInfo: ExpansionInfo | null;
   expLimitYd: number;
   stepYd: number;
   distBasis: "los" | "horizontal";
@@ -191,7 +194,10 @@ export function pairMoa(safe: SafeData, gunId: string, loadId: string): number |
  * disclaimer, and cautions including a saved speed far above the catalog on a Std-Pressure gun.
  */
 export function pairState(gun: Gun, load: Load, safe: SafeData, note?: GunNote | null): { pair: PairCheck; ok: boolean } {
-  const pair = withSpeedCaution(checkPair(gun, load, safe.hpAccepted), speedCaution(gun, pairChrono(safe, gun.id, load.id, note ?? undefined), effectiveMv(gun, load, 59).mv));
+  // Only speeds the user saved, measured, or trued (or typed for a custom load) get the SAAMI speed check.
+  const userMv = pairChrono(safe, gun.id, load.id, note ?? undefined) ?? (load.custom ? load.mv : null);
+  const me = minExpFor(safe, load);
+  const pair = withSpeedCaution(withSpeedCaution(checkPair(gun, load, safe.hpAccepted), speedCaution(gun, load, userMv, effectiveMv(gun, load, 59).mv)), userMinCaution(expansionInfo(load), me.user ? me.fps : null));
   return { pair, ok: !pair.blocked && !pair.needsDisclaimer };
 }
 
@@ -506,6 +512,7 @@ export function FieldProvider({ children }: { children: ReactNode }) {
     mpbrDetail,
     densityAlt,
     minExp,
+    expInfo: load ? expansionInfo(load) : null,
     expLimitYd,
     stepYd,
     distBasis,

@@ -1,4 +1,5 @@
-import { SPECIES_ROWS, isBlockedPair, type Gun, type Load, type SpeciesRow } from "./catalog";
+import { GAME, SPECIES_ROWS, isBlockedPair, isPressureBlocked, type Gun, type Load, type SpeciesRow } from "./catalog";
+import { classUnsuitable, expansionInfo, gameGroup } from "./expansion";
 import { HUMIDITY_PERCENT, STANDARD_PRESSURE_INHG, atDist, densityRatio, effectiveMv, integrate, muzzleEnergy, solveTrajectory, speedOfSound, type Solution } from "./solver";
 
 export type SuitRow = {
@@ -39,7 +40,10 @@ export function verdictTone(v: string): "all" | "fast" | "warn" | "bad" | "neutr
 export function evaluateSuitability(gun: Gun, load: Load, tempF: number, altFt: number, zeroYd: number, pressureInHg = STANDARD_PRESSURE_INHG, customMv?: number | null, inclineDeg = 0, rh = HUMIDITY_PERCENT, minExpOverride: number | null = null): SuitRow[] {
   if (isBlockedPair(gun, load)) {
     // Safety guard: no trajectory is computed for a blocked pair.
-    return SPECIES_ROWS.map((sp, idx) => ({ idx, name: sp[0], region: sp[1], verdict: "Unsafe (High-Pressure)", note: "High-pressure load on Std-Pressure Only firearm", band: "—", maxEth: "—", limit: "—", sortKey: 600000 + (idx + 1) / 10000, rank: "—" }));
+    const pressure = isPressureBlocked(gun, load);
+    const verdict = pressure ? "Unsafe (High-Pressure)" : "Unsafe (5.56 in .223 Chamber)";
+    const note = pressure ? "High-pressure load on Std-Pressure Only firearm" : "5.56 NATO ammunition in a chamber marked .223 Rem";
+    return SPECIES_ROWS.map((sp, idx) => ({ idx, name: sp[0], region: sp[1], verdict, note, band: "—", maxEth: "—", limit: "—", sortKey: 600000 + (idx + 1) / 10000, rank: "—" }));
   }
   const rho = densityRatio(tempF, altFt, rh, pressureInHg);
   const sos = speedOfSound(tempF);
@@ -70,10 +74,14 @@ export function evaluateSuitability(gun: Gun, load: Load, tempF: number, altFt: 
   }
   const muzzleE = rows[0].e;
   const shape = Math.sqrt(Math.PI) / 2;
+  const exp = expansionInfo(load);
   const out: SuitRow[] = SPECIES_ROWS.map((sp: SpeciesRow, idx: number): SuitRow => {
     const ke = sp[2];
-    // A user-set minimum expansion speed for this load tightens the species' expansion floor.
-    const vmin = sp[3] > 0 && minExpOverride != null && minExpOverride > 0 ? Math.max(sp[3], minExpOverride) : sp[3];
+    // Game that needs expansion: impact speed must reach the bullet maker's floor (or the conservative
+    // estimate). A user-set minimum replaces that floor (the UI cautions when it is below the maker's).
+    const expFloor = minExpOverride != null && minExpOverride >= 0 ? minExpOverride : exp.floor;
+    const vmin = sp[3] > 0 && exp.expands ? Math.max(sp[3], expFloor) : sp[3];
+    const wrongClass = classUnsuitable(exp.line.cls, gameGroup(GAME[idx]?.gameClass ?? ""));
     const maxMz = sp[5];
     const minWt = sp[6];
     const cap = sp[7];
@@ -106,7 +114,7 @@ export function evaluateSuitability(gun: Gun, load: Load, tempF: number, altFt: 
     }
     let verdict = "";
     if (gun.std && load.hp) verdict = "Unsafe (High-Pressure)";
-    else if (ke >= 1000 && !load.hunt) verdict = "Not Recommended (Wrong Bullet)";
+    else if (wrongClass || (ke >= 1000 && !load.hunt)) verdict = "Not Recommended (Wrong Bullet)";
     else if (load.wt < minWt) verdict = "Not Recommended (Bullet Too Light)";
     else if ((maxMz > 0 && muzzleE > maxMz) || (cap > 0 && muzzleE > 3.5 * ke)) verdict = "Overkill";
     else if (maxE <= 0) verdict = "Underpowered";
@@ -117,7 +125,7 @@ export function evaluateSuitability(gun: Gun, load: Load, tempF: number, altFt: 
 
     let note = "";
     if (verdict === "Unsafe (High-Pressure)") note = "High-pressure load on Std-Pressure Only rifle";
-    else if (verdict === "Not Recommended (Wrong Bullet)") note = "FMJ, varmint, or target bullet on game that needs at least 1,000 ft-lb";
+    else if (verdict === "Not Recommended (Wrong Bullet)") note = wrongClass ?? "FMJ, varmint, or target bullet on game that needs at least 1,000 ft-lb";
     else if (verdict === "Not Recommended (Bullet Too Light)") note = "Bullet " + load.wt + " gr < " + minWt + " gr minimum";
     else if (verdict === "Underpowered") {
       if (maxE <= 0) note = "Insufficient " + (limit === "Energy < Min KE" ? "energy" : limit === "Velocity < Exp" ? "expansion velocity" : "hit %") + " even at close range";

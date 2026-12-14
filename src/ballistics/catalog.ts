@@ -1,4 +1,5 @@
 import raw from "../catalog.json";
+import { expansionInfo } from "./expansion";
 
 export type BulletType = "expanding" | "solid" | "fmj" | "target";
 
@@ -21,7 +22,12 @@ export type Gun = {
   gasPistol: boolean;
   /** Added by the user (not part of the built-in library). */
   custom?: boolean;
+  /** Barrel stamp for the .223 / 5.56 family. Only "556" and "wylde" accept 5.56 NATO ammunition. */
+  chamber?: Chamber;
 };
+
+/** What the barrel is stamped, for the .223 / 5.56 family. */
+export type Chamber = "223rem" | "556" | "wylde" | "unknown";
 
 export type Load = {
   id: string;
@@ -43,7 +49,7 @@ export type Load = {
   lead: boolean;
   /** Loaded for modern lever actions only (not older or weaker actions). */
   modernOnly: boolean;
-  /** Slowest impact speed at which the bullet still expands reliably. 0 = not applicable. */
+  /** App default minimum expansion speed: the bullet line's maker floor (or estimate) plus a safety margin. 0 = not an expanding bullet. */
   minExp: number;
   custom?: boolean;
 };
@@ -62,6 +68,20 @@ const FAMILY_223 = new Set([".223", ".223 Rem", ".223Rem", "5.56"]);
 export function caliberFamily(cal: string): string {
   if (FAMILY_223.has(cal)) return "223/5.56";
   return cal;
+}
+
+/** True for the .223 Rem / 5.56 NATO cartridge family. */
+export function is223Family(cal: string): boolean {
+  return FAMILY_223.has(cal);
+}
+
+/**
+ * 5.56 NATO ammunition in a chamber stamped only .223 Rem (or not known): SAAMI calls this an unsafe
+ * combination (higher pressure). Only a 5.56 NATO or .223 Wylde chamber accepts 5.56 ammunition.
+ */
+export function isChamberBlocked(gun: Partial<Pick<Gun, "cal" | "chamber">>, load: Partial<Pick<Load, "cal">>): boolean {
+  if (load.cal !== "5.56" || gun.cal == null || !FAMILY_223.has(gun.cal)) return false;
+  return !(gun.chamber === "556" || gun.chamber === "wylde");
 }
 
 export function calibersMatch(a: string, b: string): boolean {
@@ -97,6 +117,7 @@ export const GUNS: Gun[] = raw.firearms.map((g) => {
     std: g.stdPressureOnly,
     group: g.groupMoa,
     gasPistol: g.gasOperatedPistol === true,
+    ...(FAMILY_223.has(g.caliber) ? { chamber: (g.caliber === "5.56" ? "556" : "223rem") as Chamber } : {}),
   };
 });
 
@@ -121,7 +142,7 @@ export const LOADS: Load[] = raw.ammo.map((a) => {
     vital: a.vitalZoneIn,
     lead: a.leadBullet,
     modernOnly: a.modernLeverOnly,
-    minExp: a.minExpansionFps,
+    minExp: expansionInfo({ name: a.name, cal: a.caliber, bullet }).appMin,
   };
 });
 
@@ -164,7 +185,12 @@ export function loadById(id: string): Load | undefined {
  * Hard safety block: a Std-Pressure Only firearm (built-in, or a custom one the user marked
  * standard-pressure) never pairs with a high-pressure, +P, or hyper-velocity load.
  */
-export function isBlockedPair(gun: Pick<Gun, "std">, load: Pick<Load, "hp">): boolean {
+export function isBlockedPair(gun: Pick<Gun, "std"> & Partial<Pick<Gun, "cal" | "chamber">>, load: Pick<Load, "hp"> & Partial<Pick<Load, "cal">>): boolean {
+  return isPressureBlocked(gun, load) || isChamberBlocked(gun, load);
+}
+
+/** Std-Pressure Only firearm with a high-pressure, +P, or hyper-velocity load. */
+export function isPressureBlocked(gun: Pick<Gun, "std">, load: Pick<Load, "hp">): boolean {
   // Fail safe: anything not explicitly marked modern / standard-pressure is treated as blocked.
   return gun.std !== false && load.hp !== false;
 }
@@ -219,16 +245,16 @@ export function filterLoads(loads: Load[], query: string): Load[] {
 }
 
 /** A firearm the user added. Stored locally and in backups. */
-export type CustomGunData = { id: string; maker: string; model: string; cal: string; barrel: number; twist: number; sh: number; click: number; unit: "MOA" | "MIL"; zero: number; std: boolean };
+export type CustomGunData = { id: string; maker: string; model: string; cal: string; barrel: number; twist: number; sh: number; click: number; unit: "MOA" | "MIL"; zero: number; std: boolean; chamber?: Chamber };
 /** A load or handload the user added. */
 export type CustomLoadData = { id: string; name: string; cal: string; wt: number; bc: number; drag: "G1" | "G7"; mv: number; hp: boolean };
 
 export function customGun(d: CustomGunData): Gun {
-  return { id: d.id, name: (d.maker + " " + d.model).trim(), maker: d.maker || "Custom", cal: d.cal, barrel: d.barrel, sh: d.sh, zero: d.zero, twist: d.twist, unit: d.unit, click: d.click, scope: d.click + " " + d.unit + " per click", std: d.std !== false, group: 1.5, gasPistol: false, custom: true };
+  return { id: d.id, name: (d.maker + " " + d.model).trim(), maker: d.maker || "Custom", cal: d.cal, barrel: d.barrel, sh: d.sh, zero: d.zero, twist: d.twist, unit: d.unit, click: d.click, scope: d.click + " " + d.unit + " per click", std: d.std !== false, group: 1.5, gasPistol: false, custom: true, ...(FAMILY_223.has(d.cal) ? { chamber: d.chamber ?? "unknown" } : {}) };
 }
 
 export function customLoad(d: CustomLoadData): Load {
-  return { id: d.id, name: d.name, cal: d.cal, wt: d.wt, g1: d.drag === "G1" ? d.bc : d.bc * 2, g7: d.drag === "G7" ? d.bc : d.bc / 2, mv: d.mv, ref: 0, drag: d.drag, type: "Custom", bullet: "expanding", hp: d.hp !== false, tc: 0.5, hunt: true, vital: 8, lead: false, modernOnly: false, minExp: 0, custom: true };
+  return { id: d.id, name: d.name, cal: d.cal, wt: d.wt, g1: d.drag === "G1" ? d.bc : d.bc * 2, g7: d.drag === "G7" ? d.bc : d.bc / 2, mv: d.mv, ref: 0, drag: d.drag, type: "Custom", bullet: "expanding", hp: d.hp !== false, tc: 0.5, hunt: true, vital: 8, lead: false, modernOnly: false, minExp: expansionInfo({ name: d.name, cal: d.cal, bullet: "expanding" }).appMin, custom: true };
 }
 
 type CustomHolder = { customGuns?: CustomGunData[]; customLoads?: CustomLoadData[] };

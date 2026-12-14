@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
-import { GUNS, LOADS, XPR_ID, POWER_SHOK_ID, calibersMatch, compatibleLoads, filterGuns, filterLoads, gunById, isBlockedPair, loadById, makerCounts, preferredLoad, type Gun, type Load } from "./ballistics/catalog";
+import { GUNS, LOADS, XPR_ID, POWER_SHOK_ID, calibersMatch, isChamberBlocked, compatibleLoads, filterGuns, filterLoads, gunById, isBlockedPair, loadById, makerCounts, preferredLoad, type Gun, type Load } from "./ballistics/catalog";
 import { checkPair, dopeAllowed } from "./ballistics/safety";
 import { chartLabelStep, computeMpbr, computeMpbrDetail, densityAltitudeFt, dopeRows, effectiveMv, expansionLimitYd, solveCard, trueMuzzleVelocity, type CardInput } from "./ballistics/solver";
 import { evaluateSuitability } from "./ballistics/suitability";
@@ -32,7 +32,7 @@ describe("safety: hard block on every built-in pair", () => {
       const offered = new Set(compatibleLoads(gun).map((l) => l.id));
       for (const load of LOADS) {
         if (!calibersMatch(gun.cal, load.cal)) continue;
-        const bad = gun.std && load.hp;
+        const bad = (gun.std && load.hp) || isChamberBlocked(gun, load);
         expect(isBlockedPair(gun, load)).toBe(bad);
         expect(checkPair(gun, load).blocked).toBe(bad);
         expect(dopeAllowed(gun, load)).toBe(!bad);
@@ -42,7 +42,7 @@ describe("safety: hard block on every built-in pair", () => {
           expect(solveCard(input(gun, load))).toBeNull();
           expect(computeMpbrDetail(gun, load, 59, 0, 6)).toBeNull();
           expect(computeMpbr(gun, load, 59, 0, 6)).toBe(0);
-          expect(evaluateSuitability(gun, load, 59, 0, 100).every((r) => r.verdict === "Unsafe (High-Pressure)")).toBe(true);
+          expect(evaluateSuitability(gun, load, 59, 0, 100).every((r) => r.verdict === (gun.std && load.hp ? "Unsafe (High-Pressure)" : "Unsafe (5.56 in .223 Chamber)"))).toBe(true);
           expect(trueMuzzleVelocity({ gun, load, tempF: 59, altFt: 0, pressureInHg: 29.92, humidity: 50, zeroYd: 100, rangeYd: 300, observed: 5, unit: "MOA" })).toBeNull();
         } else {
           expect(offered.has(load.id)).toBe(true);
@@ -82,10 +82,12 @@ describe("safety: hard block on every built-in pair", () => {
     expect(checkPair(marlin, loadById("a-134")!).cautions).toEqual([]);
   });
 
-  it("cautions on 5.56 NATO in a .223 Rem chamber", () => {
+  it("hard-blocks 5.56 NATO in a .223 Rem chamber", () => {
     const savage = gunById("f-025");
-    expect(checkPair(savage, loadById("a-003")!).cautions.join(" ")).toMatch(/5\.56/);
-    expect(checkPair(gunById("f-003"), loadById("a-003")!).cautions).toEqual([]);
+    const c = checkPair(savage, loadById("a-003")!);
+    expect(c.blocked).toBe(true);
+    expect(c.blockReason).toMatch(/unsafe combination/);
+    expect(checkPair(gunById("f-003"), loadById("a-003")!).blocked).toBe(false);
   });
 
   it("applies the custom firearm rules", () => {
@@ -124,12 +126,14 @@ describe("game verdicts", () => {
     expect(moose.verdict.startsWith("Overkill (Too Fast")).toBe(false);
   });
 
-  it("tightens verdicts only when the user sets a minimum expansion speed", () => {
+  it("uses the bullet's expansion floor by default and lets a user minimum replace it", () => {
     const gun = gunById(XPR_ID);
     const load = loadById(POWER_SHOK_ID)!;
     const plain = evaluateSuitability(gun, load, 59, 600, 100, 29.92, 2195, 0, 50);
-    const strict = evaluateSuitability(gun, load, 59, 600, 100, 29.92, 2195, 0, 50, 2000);
+    const strict = evaluateSuitability(gun, load, 59, 600, 100, 29.92, 2195, 0, 50, 2150);
+    const loose = evaluateSuitability(gun, load, 59, 600, 100, 29.92, 2195, 0, 50, 1600);
     expect(strict.some((r, i) => r.maxEth !== plain[i].maxEth || r.verdict !== plain[i].verdict)).toBe(true);
+    expect(loose.some((r, i) => r.maxEth !== plain[i].maxEth || r.verdict !== plain[i].verdict)).toBe(true);
     expect(evaluateSuitability(gun, load, 59, 600, 100, 29.92, 2195, 0, 50, null)).toEqual(plain);
   });
 });
@@ -345,14 +349,15 @@ describe("v1.1 review fixes", () => {
     for (const load of LOADS.filter((l) => calibersMatch(std.cal, l.cal) && l.hp)) expect(pairState(std, load, safeWith()).ok).toBe(false);
   });
 
-  it("cautions (does not block) when a saved speed is far above the catalog on a Std-Pressure gun", () => {
-    const cooey = gunById("f-007")!;
+  it("cautions (does not block) when a saved speed is far above the catalog where SAAMI has no row", () => {
+    const cooey = gunById("f-080")!;
     const mini = loadById("a-180")!;
     const cat = effectiveMv(cooey, mini, 59).mv;
-    expect(speedCaution(cooey, cat * 1.05, cat)).toBeNull();
-    expect(speedCaution(cooey, cat * 1.2, cat)).toMatch(/Std-Pressure/);
-    expect(speedCaution(modern, 9999, 2900)).toBeNull();
+    expect(speedCaution(cooey, mini, cat * 1.05, cat)).toBeNull();
+    expect(speedCaution(cooey, mini, cat * 1.2, cat)).toMatch(/STRONG CAUTION: Std-Pressure/);
+    expect(speedCaution(cooey, mini, null, cat)).toBeNull();
     expect(isBlockedPair(cooey, mini)).toBe(false);
+    expect(checkPair(cooey, mini).blocked).toBe(false);
   });
 
   it("trues with the shot angle and distance basis, and caps the speed at the app limit", () => {

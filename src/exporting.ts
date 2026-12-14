@@ -1,12 +1,13 @@
 import { angularFactor, turretClicks, type DopeRow } from "./ballistics/solver";
 import type { Gun, Load } from "./ballistics/catalog";
+import { expansionBand, expansionInfo } from "./ballistics/expansion";
 import { isNativeApp } from "./native";
 
 type CsvSource = {
   gun: Gun | null;
   load: Load | null;
   rows: DopeRow[];
-  settings: { adjUnit: "MOA" | "MIL" };
+  settings: { adjUnit: "MOA" | "MIL"; appMode?: "hunting" | "range" };
   zeroYd: number;
   tempF: number;
   altFt: number;
@@ -15,7 +16,7 @@ type CsvSource = {
   windMph: number;
   incline: number;
   distBasis: "los" | "horizontal";
-  minExp: { fps: number } | null;
+  minExp: { fps: number; user?: boolean } | null;
   pair: { cautions: string[] } | null;
 };
 
@@ -33,10 +34,13 @@ export function dopeCsv(f: CsvSource): string {
   lines.push(cell("Field DOPE") + "," + cell(gun.name) + "," + cell(f.load.name));
   lines.push(cell("Zero " + Math.round(f.zeroYd) + " yd; " + Math.round(f.tempF) + " F; " + Math.round(f.altFt) + " ft; " + f.pressure.toFixed(2) + " inHg; RH " + Math.round(f.humidity) + "%; wind " + Math.round(f.windMph) + " mph; angle " + Math.round(f.incline) + " deg; distances " + (f.distBasis === "horizontal" ? "horizontal" : "line of sight")));
   for (const c of f.pair?.cautions ?? []) lines.push(cell("CAUTION: " + c));
-  lines.push(["Yards", "LOS yards", "Velocity fps", "Energy ft-lb", "Drop in", "Elevation " + unit, "Clicks (" + gun.click + " " + unit + ")", "Drift in", "Wind " + unit, "Time s", "Expands"].join(","));
+  lines.push(["Yards", "LOS yards", "Velocity fps", "Energy ft-lb", "Drop in", "Elevation " + unit, "Clicks (" + gun.click + " " + unit + ")", "Drift in", "Wind " + unit, "Time s", "Expansion"].join(","));
+  const info = expansionInfo(f.load);
+  const userMin = f.minExp?.user ? f.minExp.fps : null;
   for (const r of f.rows) {
     const elevTurret = (r.elev * angularFactor(gun.unit)) / angularFactor(unit);
-    const expands = f.minExp && f.minExp.fps > 0 ? (r.velocity >= f.minExp.fps ? "yes" : "no") : "";
+    const b = expansionBand(info, r.velocity, userMin);
+    const expands = f.settings.appMode === "range" || b.band === "na" ? "" : b.band === "notExpected" ? "not expected" : b.band === "marginal" ? "marginal" : info.estimate ? "within estimated range" : "within maker's range";
     lines.push([r.yards, r.losYd.toFixed(1), r.velocity.toFixed(0), r.energy.toFixed(0), r.dropIn.toFixed(2), r.elev.toFixed(2), turretClicks(elevTurret, gun.click).toFixed(1), r.driftIn.toFixed(2), r.windHold.toFixed(2), r.time.toFixed(3), expands].map(cell).join(","));
   }
   return lines.join("\n") + "\n";
