@@ -251,7 +251,7 @@ export function ConditionsFields() {
             <button type="button" className="ghost" onClick={() => field.resumeWeather()} disabled={settings.lockWeather}>Resume Live</button>
           </>
         ) : null}
-        {settings.lockFirearm || settings.lockWeather || settings.lockCompass ? <span className="lock-note">Locked in Settings</span> : null}
+        {settings.lockFirearm || settings.lockWeather || settings.lockCompass ? <span className="lock-note">Locked in More</span> : null}
       </div>
       <p className="hint">
         Relative wind {fmt(field.windDeg, 0)}° · drift {field.drift}.
@@ -440,7 +440,7 @@ export function TableTool() {
       </div>
       <div className="table-bar">
         <span className="table-summary">
-          {"Out to " + fmt(displayDist(parseFloat(session.maxRange) || 0, settings.distUnit), 0) + " " + distLabel(settings.distUnit) + " · every " + session.tableStep + " " + distLabel(settings.distUnit)}
+          {"Out to " + fmt(displayDist(parseFloat(session.maxRange) || 0, settings.distUnit), 0) + " " + distLabel(settings.distUnit) + " · every " + fmt(displayDist(field.stepYd, settings.distUnit), 0) + " " + distLabel(settings.distUnit)}
         </span>
         <span className="table-bar-actions">
           <button type="button" className="ghost small" aria-expanded={opts} aria-controls="table-options" onClick={() => setOpts((v) => !v)}>{opts ? "Done" : "Table options"}</button>
@@ -464,7 +464,7 @@ export function TableTool() {
           <div className="seg" role="group" aria-label="Table step">
             {TABLE_STEPS.map((s) => (
               <button key={s} type="button" aria-pressed={session.tableStep === String(s)} onClick={() => field.setSession({ tableStep: String(s) })}>
-                {s}
+                {settings.distUnit === "m" ? fmt(displayDist(s, "m"), 0) : s}
               </button>
             ))}
           </div>
@@ -499,8 +499,8 @@ export function TableTool() {
 export function CompareTool() {
   const field = useField();
   const { compareGun, compareLoad, compareLoads, compareCard, compareSuit, compareMpbr, card, suit, mpbr, gun, load, settings, maxYd } = field;
-  if (!gun || !load) return <p>Select a firearm and ammo on Inputs, then pick a second rifle to compare.</p>;
-  if (!compareGun) return <p>Select a firearm on Inputs, then pick a second rifle to compare.</p>;
+  if (!gun || !load) return <p>Select a firearm and ammo in Rig &gt; Rifle, then pick a second rifle to compare.</p>;
+  if (!compareGun) return <p>Select a firearm in Rig &gt; Rifle, then pick a second rifle to compare.</p>;
   const row = (solved: NonNullable<typeof card> | null, at: number) => {
     if (!solved) return null;
     const p = atDist(solved.sol.traj, at * 3);
@@ -738,7 +738,7 @@ export function GamePanel() {
       >
         Reset to All Game
       </button>
-      {!field.ready ? <p className="rule std">Enter conditions on Inputs to score game.</p> : null}
+      {!field.ready ? <p className="rule std">Set wind and conditions to score game.</p> : null}
       <div className="split filters">
         <label className="field">
           <span>Region</span>
@@ -933,7 +933,7 @@ export function SafePanel() {
       <>
       <h2>Coverage</h2>
       <p className="hint">FMJ and target bullets are left out of the coverage matrix.</p>
-      {!ready ? <p className="hint">Enter conditions on Inputs to score coverage.</p> : null}
+      {!ready ? <p className="hint">Set wind and conditions to score coverage.</p> : null}
       {matrix.length === 0 ? <p className="hint">Check off firearms to see which game they cover.</p> : null}
       {matrix.length > 0 ? (
         <div className="table-scroll" style={{ display: "block" }}>
@@ -1570,7 +1570,7 @@ export function PairNotice() {
         <p>{HP_DISCLAIMER}</p>
         <div className="split">
           <button type="button" className="danger" onClick={() => field.setSafe((prev) => ({ ...prev, hpAccepted: [...new Set([...prev.hpAccepted, gunId])] }))}>I accept for this firearm</button>
-          <button type="button" className="ghost" onClick={() => field.setSession({ loadId: "" })}>Pick another load</button>
+          <button type="button" className="ghost" onClick={() => field.setSession({ tab: "rig", rigView: "setup", loadId: "" })}>Pick another load</button>
         </div>
       </div>
     );
@@ -1636,7 +1636,7 @@ export function ReticleTool() {
       <p className="summary">
         Put the target on the circle, so the crosshair sits above it and into the wind: {fmt(Math.abs(h.elev), 1)} {settings.adjUnit} {h.elev >= 0 ? "hold over" : "hold under"} · {fmt(Math.abs(h.windHold), 1)} {settings.adjUnit} {windSide}.
       </p>
-      <p className="hint">Plain, unbranded {settings.adjUnit} hash reticle with marks every {settings.adjUnit === "MIL" ? "0.5 MIL" : "2 MOA"}. Holds assume a second-focal-plane scope at the magnification where its marks are true, or any first-focal-plane scope. Switch MOA/MIL in Settings.</p>
+      <p className="hint">Plain, unbranded {settings.adjUnit} hash reticle with marks every {settings.adjUnit === "MIL" ? "0.5 MIL" : "2 MOA"}. Holds assume a second-focal-plane scope at the magnification where its marks are true, or any first-focal-plane scope. Switch MOA/MIL in More.</p>
     </div>
   );
 }

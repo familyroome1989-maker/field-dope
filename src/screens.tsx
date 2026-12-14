@@ -156,6 +156,21 @@ function NoSolution() {
   );
 }
 
+/** Shown while a custom modern firearm's high-pressure disclaimer is unaccepted: DOPE is withheld until the notice above is accepted. */
+function DisclaimerPending() {
+  const field = useField();
+  return (
+    <section className="card nosol withhold" aria-live="polite">
+      <p className="nosol-title">Confirm to see DOPE</p>
+      <p>DOPE is withheld until the high-pressure rating is confirmed in the notice above.</p>
+      <p className="hint">No holds, clicks, table, chart, or game ratings are shown for this pair until then.</p>
+      <button type="button" className="primary" onClick={() => field.setSession({ tab: "rig", rigView: "setup", loadId: "" })}>
+        Choose another load
+      </button>
+    </section>
+  );
+}
+
 function PickPrompt({ state }: { state: "pick-gun" | "pick-load" }) {
   const field = useField();
   return (
@@ -304,6 +319,7 @@ export function HoldPanel() {
       <PairNotice />
       {state === "pick-gun" || state === "pick-load" ? <PickPrompt state={state} /> : null}
       {state === "blocked" ? <NoSolution /> : null}
+      {state === "disclaimer" ? <DisclaimerPending /> : null}
       {state === "conditions" ? <NeedConditions /> : null}
       {state === "solution" && field.card ? <HoldSolution /> : null}
     </>
@@ -425,6 +441,7 @@ export function CardPanel() {
       <PairNotice />
       {state === "pick-gun" || state === "pick-load" ? <PickPrompt state={state} /> : null}
       {state === "blocked" ? <NoSolution /> : null}
+      {state === "disclaimer" ? <DisclaimerPending /> : null}
       {state === "conditions" ? <NeedConditions /> : null}
       {state === "solution" ? (
         <>
@@ -510,11 +527,15 @@ export function RigPanel() {
 // ---------- Game and More ----------
 
 export function GameScreen() {
+  const state = useHoldState();
+  const withheld = state === "blocked" || state === "disclaimer";
   return (
     <>
       <RigStrip />
       <PairNotice />
-      <GamePanel />
+      {state === "blocked" ? <NoSolution /> : null}
+      {state === "disclaimer" ? <DisclaimerPending /> : null}
+      {withheld ? null : <GamePanel />}
     </>
   );
 }

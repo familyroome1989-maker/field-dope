@@ -1456,6 +1456,12 @@ th {
 .nosol {
   border: 2px solid var(--bad-line);
 }
+.nosol.withhold {
+  border-color: var(--warn-line);
+}
+.nosol.withhold .nosol-title {
+  color: var(--warn);
+}
 .nosol p {
   margin: 0 0 6px;
 }
