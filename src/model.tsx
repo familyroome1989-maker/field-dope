@@ -6,6 +6,7 @@ import {
   GUNS,
   LOADS,
   REGIONS,
+  calibersMatch,
   compatibleLoads,
   gunById,
   preferredLoad,
@@ -163,7 +164,7 @@ const FieldContext = createContext<FieldValue | null>(null);
 
 function inCaliber(cal: string, selected: string | null): boolean {
   if (!selected) return true;
-  return cal === selected;
+  return calibersMatch(cal, selected);
 }
 
 /** Saved speed before truing: chrono for this gun+load, else the rifle's saved speed. */
@@ -316,7 +317,7 @@ export function FieldProvider({ children }: { children: ReactNode }) {
     if (!gun) return [];
     const all = compatibleLoads(gun, allLoads);
     if (!safe.caliber) return all;
-    return all.filter((l) => l.cal === safe.caliber);
+    return all.filter((l) => calibersMatch(l.cal, safe.caliber!));
   }, [gun, safe.caliber, allLoads]);
   const ammoBlocked = gun != null && loads.length === 0;
   const load = gun ? (loads.find((l) => l.id === session.loadId) ?? loads[0] ?? null) : null;
@@ -548,7 +549,7 @@ export function selectGun(field: FieldValue, id: string): void {
   const note = field.safe.notes[next.id];
   const shaped = applyNote(next, note);
   const pool = libraryLoads(field.safe);
-  const opts = compatibleLoads(shaped, pool).filter((l) => !field.safe.caliber || l.cal === field.safe.caliber);
+  const opts = compatibleLoads(shaped, pool).filter((l) => !field.safe.caliber || calibersMatch(l.cal, field.safe.caliber));
   const any = opts.length ? opts : compatibleLoads(shaped, pool);
   const pick = any.find((l) => l.id === field.session.loadId) ?? (any.length ? preferredLoad(shaped, any) : null);
   field.setSession({

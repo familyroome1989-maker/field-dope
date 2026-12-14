@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { ALL_CALIBERS, CALIBERS, COVERAGE_TIERS, GAME, GUNS, compatibleLoads, chamberFromCalLabel, is223Family, type Chamber, type CustomGunData, type CustomLoadData, type LoadKind, filterGuns, filterLoads, makerCounts, type Gun, type Load } from "./ballistics/catalog";
+import { ALL_CALIBERS, CALIBERS, COVERAGE_TIERS, GAME, GUNS, calibersMatch, compatibleLoads, chamberFromCalLabel, is223Family, type Chamber, type CustomGunData, type CustomLoadData, type LoadKind, filterGuns, filterLoads, makerCounts, type Gun, type Load } from "./ballistics/catalog";
 import { expansionBand, expansionInfo, expansionSourceText, userMinCaution } from "./ballistics/expansion";
 import { atDist, angularFactor, effectiveMv, fmt, losDistance, muzzleEnergy, sightCorrection, trueMuzzleVelocity, turretClicks, type DopeRow } from "./ballistics/solver";
 import { Reticle } from "./components/Reticle";
@@ -872,7 +872,7 @@ export function SafePanel() {
   const [confirmRemove, setConfirmRemove] = useState(false);
   const editing = field.allGuns.find((g) => g.id === editingGunId) ?? null;
   const note = editing ? field.noteFor(editing.id) : emptyNote();
-  const inCal = GUNS.filter((g) => !safe.caliber || g.cal === safe.caliber);
+  const inCal = GUNS.filter((g) => !safe.caliber || calibersMatch(g.cal, safe.caliber));
   const visible = filterGuns(inCal, field.session.makerFilter, field.session.gunSearch);
   const ownedGuns = [...safe.ownedIds.map((id) => GUNS.find((g) => g.id === id)).filter((g): g is (typeof GUNS)[number] => g != null), ...field.allGuns.filter((g) => g.custom)];
   const matrix = useMemo(() => {
