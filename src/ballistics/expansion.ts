@@ -176,8 +176,11 @@ export function gameGroup(gameClass: string): GameGroup {
 }
 
 /** Reason a bullet class is unsuitable for a species group at any velocity, or null. */
-export function classUnsuitable(cls: BulletClass, group: GameGroup): string | null {
-  if (cls === "rimfireSolid") return group === "small" ? null : "Rimfire solid (non-expanding): suitable for small game only";
+/** Species small enough for a non-expanding rimfire solid (squirrel and rabbit/hare size or smaller). */
+export const SMALL_RIMFIRE_GAME = new Set(["Squirrel", "Rabbit / Hare", "Weasel", "Mink"]);
+
+export function classUnsuitable(cls: BulletClass, group: GameGroup, speciesName?: string): string | null {
+  if (cls === "rimfireSolid" && !SMALL_RIMFIRE_GAME.has(speciesName ?? "")) return "Rimfire solid (non-expanding): suitable only for squirrel and rabbit/hare-sized game";
   if (cls === "nonHunting") return "FMJ, target, or match bullet: not made for game";
   if (cls === "varmint" && group !== "small") return "Varmint bullet: built to break up fast, not enough penetration for this animal";
   if (cls === "standard" && (group === "dangerous" || group === "heavyDangerous")) return "Standard cup-and-core bullet: not built for dangerous game";

@@ -81,7 +81,7 @@ export function evaluateSuitability(gun: Gun, load: Load, tempF: number, altFt: 
     // estimate). A user-set minimum replaces that floor (the UI cautions when it is below the maker's).
     const expFloor = minExpOverride != null && minExpOverride >= 0 ? minExpOverride : exp.floor;
     const vmin = sp[3] > 0 && exp.expands ? Math.max(sp[3], expFloor) : sp[3];
-    const wrongClass = classUnsuitable(exp.line.cls, gameGroup(GAME[idx]?.gameClass ?? ""));
+    const wrongClass = classUnsuitable(exp.line.cls, gameGroup(GAME[idx]?.gameClass ?? ""), sp[0]);
     const maxMz = sp[5];
     const minWt = sp[6];
     const cap = sp[7];

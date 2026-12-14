@@ -331,7 +331,7 @@ describe("rimfire solids and straight-wall soft points", () => {
     for (const sp of ["Whitetail Deer", "Mule Deer"]) {
       const row = verdict("f-080", "a-180", sp);
       expect(row.verdict).toBe("Not Recommended (Wrong Bullet)");
-      expect(row.note).toMatch(/small game only/);
+      expect(row.note).toMatch(/squirrel and rabbit\/hare-sized/);
     }
   });
 
@@ -372,3 +372,34 @@ describe("rimfire solids and straight-wall soft points", () => {
   });
 });
 
+
+describe("rimfire solids only for squirrel and rabbit-sized game", () => {
+  const verdict = (gunId: string, loadId: string, species: string) => evaluateSuitability(gunById(gunId), loadById(loadId)!, 59, 0, 50).find((r) => r.name === species)!;
+  const solids = ["a-039", "a-180", "a-183", "a-189", "a-190", "a-194"];
+
+  it("allows rimfire solids on squirrel, rabbit/hare, weasel and mink only", () => {
+    for (const id of solids) {
+      const gun = id === "a-194" ? "f-021" : "f-080";
+      for (const sp of ["Squirrel", "Rabbit / Hare"]) expect(verdict(gun, id, sp).verdict, id + sp).not.toBe("Not Recommended (Wrong Bullet)");
+      for (const sp of ["Prairie Dog", "Groundhog (Woodchuck)", "Raccoon", "Red / Gray Fox", "Coyote", "Crow", "Wild Turkey (where rifle-legal)", "Whitetail Deer"]) {
+        expect(verdict(gun, id, sp).verdict, id + " " + sp).toBe("Not Recommended (Wrong Bullet)");
+      }
+    }
+  });
+
+  it("does not recommend any .22 LR load on fox or coyote", () => {
+    for (const gun of ["f-015", "f-016", "f-017", "f-080"]) {
+      for (const l of compatibleLoads(gunById(gun))) {
+        for (const sp of ["Red / Gray Fox", "Coyote"]) expect(verdict(gun, l.id, sp).verdict.startsWith("Recommended"), gun + l.id + sp).toBe(false);
+      }
+    }
+  });
+
+  it("does not recommend .22 WMR expanding loads on fox or coyote", () => {
+    for (const gun of ["f-021", "f-022", "f-023"]) {
+      for (const id of ["a-187", "a-193"]) {
+        for (const sp of ["Red / Gray Fox", "Coyote"]) expect(verdict(gun, id, sp).verdict.startsWith("Recommended"), gun + id + sp).toBe(false);
+      }
+    }
+  });
+});
