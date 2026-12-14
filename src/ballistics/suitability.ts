@@ -1,4 +1,4 @@
-import { SPECIES_ROWS, type Gun, type Load, type SpeciesRow } from "./catalog";
+import { SPECIES_ROWS, isBlockedPair, type Gun, type Load, type SpeciesRow } from "./catalog";
 import { HUMIDITY_PERCENT, STANDARD_PRESSURE_INHG, atDist, densityRatio, effectiveMv, integrate, muzzleEnergy, solveTrajectory, speedOfSound, type Solution } from "./solver";
 
 export type SuitRow = {
@@ -36,7 +36,11 @@ export function verdictTone(v: string): "all" | "fast" | "warn" | "bad" | "neutr
 }
 
 // 25 yd scan from 0 to 1,000 yd.
-export function evaluateSuitability(gun: Gun, load: Load, tempF: number, altFt: number, zeroYd: number, pressureInHg = STANDARD_PRESSURE_INHG, customMv?: number | null, inclineDeg = 0, rh = HUMIDITY_PERCENT): SuitRow[] {
+export function evaluateSuitability(gun: Gun, load: Load, tempF: number, altFt: number, zeroYd: number, pressureInHg = STANDARD_PRESSURE_INHG, customMv?: number | null, inclineDeg = 0, rh = HUMIDITY_PERCENT, minExpOverride: number | null = null): SuitRow[] {
+  if (isBlockedPair(gun, load)) {
+    // Safety guard: no trajectory is computed for a blocked pair.
+    return SPECIES_ROWS.map((sp, idx) => ({ idx, name: sp[0], region: sp[1], verdict: "Unsafe (High-Pressure)", note: "High-pressure load on Std-Pressure Only firearm", band: "—", maxEth: "—", limit: "—", sortKey: 600000 + (idx + 1) / 10000, rank: "—" }));
+  }
   const rho = densityRatio(tempF, altFt, rh, pressureInHg);
   const sos = speedOfSound(tempF);
   const mv = effectiveMv(gun, load, tempF, customMv).mv;
@@ -68,7 +72,8 @@ export function evaluateSuitability(gun: Gun, load: Load, tempF: number, altFt: 
   const shape = Math.sqrt(Math.PI) / 2;
   const out: SuitRow[] = SPECIES_ROWS.map((sp: SpeciesRow, idx: number): SuitRow => {
     const ke = sp[2];
-    const vmin = sp[3];
+    // A user-set minimum expansion speed for this load tightens the species' expansion floor.
+    const vmin = sp[3] > 0 && minExpOverride != null && minExpOverride > 0 ? Math.max(sp[3], minExpOverride) : sp[3];
     const maxMz = sp[5];
     const minWt = sp[6];
     const cap = sp[7];
@@ -107,7 +112,7 @@ export function evaluateSuitability(gun: Gun, load: Load, tempF: number, altFt: 
     else if (maxE <= 0) verdict = "Underpowered";
     else if (clean <= 100 && maxE - clean >= 25) verdict = "Recommended (All-Range)";
     else if (clean <= 200 && maxE - clean >= 25) verdict = "Recommended (Fast Close-In)";
-    else if (clean <= 100) verdict = "Underpowered";
+    else if (clean <= 100 || clean >= maxE) verdict = "Underpowered";
     else verdict = "Overkill (Too Fast Close-In)";
 
     let note = "";

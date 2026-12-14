@@ -11,7 +11,9 @@
       "turretUnit": "MIL",
       "clickValue": 0.1,
       "groupMoa": 1.0,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Remington",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-002",
@@ -24,7 +26,9 @@
       "turretUnit": "MIL",
       "clickValue": 0.1,
       "groupMoa": 1.0,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Tikka",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-003",
@@ -37,7 +41,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.5,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Generic",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-004",
@@ -50,7 +56,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.0,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Generic",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-005",
@@ -63,7 +71,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.0,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Generic",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-006",
@@ -76,7 +86,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.0,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Generic",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-007",
@@ -89,7 +101,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 2.0,
-      "stdPressureOnly": true
+      "stdPressureOnly": true,
+      "maker": "Remington",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-008",
@@ -102,7 +116,9 @@
       "turretUnit": "MIL",
       "clickValue": 0.1,
       "groupMoa": 1.0,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Generic",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-009",
@@ -115,7 +131,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.0,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Generic",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-010",
@@ -128,7 +146,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.5,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Generic",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-011",
@@ -141,7 +161,9 @@
       "turretUnit": "MOA",
       "clickValue": 1.0,
       "groupMoa": 1.0,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Glock",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-012",
@@ -154,7 +176,9 @@
       "turretUnit": "MOA",
       "clickValue": 1.0,
       "groupMoa": 1.0,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Generic",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-013",
@@ -167,7 +191,9 @@
       "turretUnit": "MOA",
       "clickValue": 1.0,
       "groupMoa": 1.0,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Ruger",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-014",
@@ -180,7 +206,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.125,
       "groupMoa": 1.0,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Winchester",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-015",
@@ -193,7 +221,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 2.0,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Ruger",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-016",
@@ -206,7 +236,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 2.0,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "CZ",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-017",
@@ -219,7 +251,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 2.0,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Savage",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-018",
@@ -232,7 +266,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.5,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Ruger",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-019",
@@ -245,7 +281,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.5,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Savage",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-020",
@@ -258,7 +296,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.5,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "CZ",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-021",
@@ -271,7 +311,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.5,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Ruger",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-022",
@@ -284,7 +326,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.5,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Savage",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-023",
@@ -297,7 +341,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.5,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "CZ",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-024",
@@ -310,7 +356,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.0,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Ruger",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-025",
@@ -323,7 +371,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.0,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Savage",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-026",
@@ -336,7 +386,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.0,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Tikka",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-027",
@@ -349,7 +401,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.0,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Winchester",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-028",
@@ -362,7 +416,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.0,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Ruger",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-029",
@@ -375,7 +431,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.0,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Tikka",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-030",
@@ -388,7 +446,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.0,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Savage",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-031",
@@ -401,7 +461,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.0,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Ruger",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-032",
@@ -414,7 +476,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.0,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Tikka",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-033",
@@ -427,7 +491,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.0,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Ruger",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-034",
@@ -440,7 +506,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.0,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Bergara",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-035",
@@ -453,7 +521,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.0,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Savage",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-036",
@@ -466,7 +536,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.0,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Browning",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-037",
@@ -479,7 +551,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.0,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Ruger",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-038",
@@ -492,7 +566,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.5,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Ruger",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-039",
@@ -505,7 +581,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.0,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Ruger",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-040",
@@ -518,7 +596,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.0,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Bergara",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-041",
@@ -531,7 +611,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.0,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Bergara",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-042",
@@ -544,7 +626,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.0,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Christensen",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-043",
@@ -557,7 +641,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.0,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Winchester",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-044",
@@ -570,7 +656,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.0,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Browning",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-045",
@@ -583,7 +671,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.0,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Browning",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-046",
@@ -596,7 +686,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.0,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Winchester",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-047",
@@ -609,7 +701,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.0,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Browning",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-048",
@@ -622,7 +716,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.0,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Tikka",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-049",
@@ -635,7 +731,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.0,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Winchester",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-050",
@@ -648,7 +746,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.0,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Browning",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-051",
@@ -661,7 +761,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.0,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Savage",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-052",
@@ -674,7 +776,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.0,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Bergara",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-053",
@@ -687,7 +791,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.0,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Christensen",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-054",
@@ -700,7 +806,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.0,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Ruger",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-055",
@@ -713,7 +821,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.5,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Ruger",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-056",
@@ -726,7 +836,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.0,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Ruger",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-057",
@@ -739,7 +851,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.5,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Ruger",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-058",
@@ -752,7 +866,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.5,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Marlin",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-059",
@@ -765,7 +881,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.5,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Winchester",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-060",
@@ -778,7 +896,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.5,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Henry",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-061",
@@ -791,7 +911,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.0,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Ruger",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-062",
@@ -804,7 +926,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.0,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Tikka",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-063",
@@ -817,7 +941,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.0,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Winchester",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-064",
@@ -830,7 +956,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.0,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Winchester",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-065",
@@ -843,7 +971,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.0,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Winchester",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-066",
@@ -856,7 +986,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.0,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Browning",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-067",
@@ -869,7 +1001,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.0,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Browning",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-068",
@@ -882,7 +1016,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.0,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Bergara",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-069",
@@ -895,7 +1031,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.0,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Christensen",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-070",
@@ -908,7 +1046,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.0,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Bergara",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-071",
@@ -921,7 +1061,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.0,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Winchester",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-072",
@@ -934,7 +1076,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.0,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Browning",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-073",
@@ -947,7 +1091,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.0,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Ruger",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-074",
@@ -960,7 +1106,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.0,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Browning",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-075",
@@ -973,7 +1121,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.0,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "CZ",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-076",
@@ -986,7 +1136,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.5,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Marlin",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-077",
@@ -999,7 +1151,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.5,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Henry",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-078",
@@ -1012,7 +1166,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.0,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Ruger",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-079",
@@ -1025,7 +1181,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.5,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Ruger",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-080",
@@ -1038,7 +1196,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 2.0,
-      "stdPressureOnly": true
+      "stdPressureOnly": true,
+      "maker": "Cooey",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-081",
@@ -1051,7 +1211,9 @@
       "turretUnit": "MOA",
       "clickValue": 1.0,
       "groupMoa": 3.0,
-      "stdPressureOnly": true
+      "stdPressureOnly": true,
+      "maker": "Ruger",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-082",
@@ -1064,7 +1226,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.5,
-      "stdPressureOnly": true
+      "stdPressureOnly": true,
+      "maker": "Savage",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-083",
@@ -1077,7 +1241,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.5,
       "groupMoa": 3.0,
-      "stdPressureOnly": true
+      "stdPressureOnly": true,
+      "maker": "Magnum Research",
+      "gasOperatedPistol": true
     },
     {
       "id": "f-084",
@@ -1090,7 +1256,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.0,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Ruger",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-085",
@@ -1103,7 +1271,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.0,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "CZ",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-086",
@@ -1116,7 +1286,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.0,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "CZ",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-087",
@@ -1129,7 +1301,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.0,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Mossberg",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-088",
@@ -1142,7 +1316,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.0,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Ruger",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-089",
@@ -1155,7 +1331,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.5,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Daniel Defense",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-090",
@@ -1168,7 +1346,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.0,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Tikka",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-091",
@@ -1181,7 +1361,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.0,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Browning",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-092",
@@ -1194,7 +1376,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.0,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Weatherby",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-093",
@@ -1207,7 +1391,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.0,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Nosler",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-094",
@@ -1220,7 +1406,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.0,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Weatherby",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-095",
@@ -1233,7 +1421,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.0,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Weatherby",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-096",
@@ -1246,7 +1436,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.0,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Tikka",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-097",
@@ -1259,7 +1451,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.0,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Winchester",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-098",
@@ -1272,7 +1466,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.0,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Weatherby",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-099",
@@ -1285,7 +1481,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.0,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Lee-Enfield",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-100",
@@ -1298,7 +1496,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.0,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Henry",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-101",
@@ -1311,7 +1511,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.5,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Marlin",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-102",
@@ -1324,7 +1526,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.0,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Ruger",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-103",
@@ -1337,7 +1541,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.5,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Henry",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-104",
@@ -1350,7 +1556,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.0,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Ruger",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-105",
@@ -1363,7 +1571,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.0,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Ruger",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-106",
@@ -1376,7 +1586,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.0,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Winchester",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-107",
@@ -1389,7 +1601,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.5,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Marlin",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-108",
@@ -1402,7 +1616,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.0,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Winchester",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-109",
@@ -1415,7 +1631,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.0,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "CZ",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-110",
@@ -1428,7 +1646,9 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.0,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Ruger",
+      "gasOperatedPistol": false
     },
     {
       "id": "f-111",
@@ -1441,14 +1661,16 @@
       "turretUnit": "MOA",
       "clickValue": 1.0,
       "groupMoa": 1.0,
-      "stdPressureOnly": false
+      "stdPressureOnly": false,
+      "maker": "Glock",
+      "gasOperatedPistol": false
     }
   ],
   "ammo": [
     {
       "id": "a-001",
       "name": "PMC 55 FMJ-BT (.223)",
-      "caliber": "5.56",
+      "caliber": ".223",
       "weightGr": 55.0,
       "bcG1": 0.243,
       "bcG7": 0.121,
@@ -1459,12 +1681,17 @@
       "vitalZoneIn": 6.0,
       "preferredDrag": "G7",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "fmj",
+      "hunting": false,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 0
     },
     {
       "id": "a-002",
       "name": "Hornady 55 V-MAX (.223)",
-      "caliber": "5.56",
+      "caliber": ".223",
       "weightGr": 55.0,
       "bcG1": 0.255,
       "bcG7": 0.122,
@@ -1475,7 +1702,12 @@
       "vitalZoneIn": 6.0,
       "preferredDrag": "G7",
       "g7Published": true,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "target",
+      "hunting": false,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 0
     },
     {
       "id": "a-003",
@@ -1491,7 +1723,12 @@
       "vitalZoneIn": 6.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": true
+      "highPressure": true,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-004",
@@ -1507,7 +1744,12 @@
       "vitalZoneIn": 6.0,
       "preferredDrag": "G7",
       "g7Published": true,
-      "highPressure": true
+      "highPressure": true,
+      "bulletType": "target",
+      "hunting": false,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 0
     },
     {
       "id": "a-005",
@@ -1523,7 +1765,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G7",
       "g7Published": false,
-      "highPressure": true
+      "highPressure": true,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-006",
@@ -1539,7 +1786,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-007",
@@ -1555,7 +1807,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G7",
       "g7Published": true,
-      "highPressure": true
+      "highPressure": true,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-008",
@@ -1571,7 +1828,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G7",
       "g7Published": true,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-009",
@@ -1587,7 +1849,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G7",
       "g7Published": true,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-010",
@@ -1603,7 +1870,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G7",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-011",
@@ -1619,7 +1891,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G7",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-012",
@@ -1635,7 +1912,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G7",
       "g7Published": true,
-      "highPressure": true
+      "highPressure": true,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-013",
@@ -1651,7 +1933,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G7",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-014",
@@ -1667,7 +1954,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G7",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-015",
@@ -1683,7 +1975,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G7",
       "g7Published": true,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "target",
+      "hunting": false,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 0
     },
     {
       "id": "a-016",
@@ -1699,7 +1996,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G7",
       "g7Published": true,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-017",
@@ -1715,7 +2017,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-018",
@@ -1731,7 +2038,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G7",
       "g7Published": true,
-      "highPressure": true
+      "highPressure": true,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-019",
@@ -1747,7 +2059,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-020",
@@ -1763,7 +2080,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G7",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-021",
@@ -1779,7 +2101,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G7",
       "g7Published": true,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-022",
@@ -1795,7 +2122,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "fmj",
+      "hunting": false,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 0
     },
     {
       "id": "a-023",
@@ -1811,7 +2143,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-024",
@@ -1827,7 +2164,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-025",
@@ -1843,7 +2185,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-026",
@@ -1859,7 +2206,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-027",
@@ -1875,7 +2227,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-028",
@@ -1891,7 +2248,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-029",
@@ -1907,7 +2269,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-030",
@@ -1923,7 +2290,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "target",
+      "hunting": false,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 0
     },
     {
       "id": "a-031",
@@ -1939,7 +2311,12 @@
       "vitalZoneIn": 6.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "fmj",
+      "hunting": false,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 0
     },
     {
       "id": "a-032",
@@ -1955,7 +2332,12 @@
       "vitalZoneIn": 6.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": true
+      "highPressure": true,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 900
     },
     {
       "id": "a-033",
@@ -1971,7 +2353,12 @@
       "vitalZoneIn": 6.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 900
     },
     {
       "id": "a-034",
@@ -1987,7 +2374,12 @@
       "vitalZoneIn": 6.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 900
     },
     {
       "id": "a-035",
@@ -2003,7 +2395,12 @@
       "vitalZoneIn": 6.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 900
     },
     {
       "id": "a-036",
@@ -2019,7 +2416,12 @@
       "vitalZoneIn": 6.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "target",
+      "hunting": false,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 0
     },
     {
       "id": "a-037",
@@ -2035,7 +2437,12 @@
       "vitalZoneIn": 6.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1000
     },
     {
       "id": "a-038",
@@ -2051,7 +2458,12 @@
       "vitalZoneIn": 6.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "target",
+      "hunting": false,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 0
     },
     {
       "id": "a-039",
@@ -2067,7 +2479,12 @@
       "vitalZoneIn": 6.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "target",
+      "hunting": false,
+      "leadBullet": true,
+      "modernLeverOnly": false,
+      "minExpansionFps": 0
     },
     {
       "id": "a-040",
@@ -2083,7 +2500,12 @@
       "vitalZoneIn": 6.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1000
     },
     {
       "id": "a-041",
@@ -2099,7 +2521,12 @@
       "vitalZoneIn": 6.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "target",
+      "hunting": false,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 0
     },
     {
       "id": "a-042",
@@ -2115,7 +2542,12 @@
       "vitalZoneIn": 6.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "target",
+      "hunting": false,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 0
     },
     {
       "id": "a-043",
@@ -2131,7 +2563,12 @@
       "vitalZoneIn": 6.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "target",
+      "hunting": false,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 0
     },
     {
       "id": "a-044",
@@ -2147,7 +2584,12 @@
       "vitalZoneIn": 6.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "target",
+      "hunting": false,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 0
     },
     {
       "id": "a-045",
@@ -2163,7 +2605,12 @@
       "vitalZoneIn": 6.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "target",
+      "hunting": false,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 0
     },
     {
       "id": "a-046",
@@ -2179,7 +2626,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-047",
@@ -2195,7 +2647,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "target",
+      "hunting": false,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 0
     },
     {
       "id": "a-048",
@@ -2211,7 +2668,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "target",
+      "hunting": false,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 0
     },
     {
       "id": "a-049",
@@ -2227,7 +2689,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-050",
@@ -2243,7 +2710,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": true
+      "highPressure": true,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-051",
@@ -2259,7 +2731,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": true
+      "highPressure": true,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-052",
@@ -2275,7 +2752,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-053",
@@ -2291,7 +2773,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "target",
+      "hunting": false,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 0
     },
     {
       "id": "a-054",
@@ -2307,7 +2794,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-055",
@@ -2323,7 +2815,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "target",
+      "hunting": false,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 0
     },
     {
       "id": "a-056",
@@ -2339,7 +2836,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-057",
@@ -2355,7 +2857,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-058",
@@ -2371,7 +2878,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-059",
@@ -2387,7 +2899,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-060",
@@ -2403,7 +2920,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": true
+      "highPressure": true,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-061",
@@ -2419,7 +2941,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-062",
@@ -2435,7 +2962,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-063",
@@ -2451,7 +2983,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "target",
+      "hunting": false,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 0
     },
     {
       "id": "a-064",
@@ -2467,7 +3004,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "target",
+      "hunting": false,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 0
     },
     {
       "id": "a-065",
@@ -2483,7 +3025,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "target",
+      "hunting": false,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 0
     },
     {
       "id": "a-066",
@@ -2499,7 +3046,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-067",
@@ -2515,7 +3067,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-068",
@@ -2531,7 +3088,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "target",
+      "hunting": false,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 0
     },
     {
       "id": "a-069",
@@ -2547,7 +3109,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-070",
@@ -2563,7 +3130,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-071",
@@ -2579,7 +3151,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-072",
@@ -2595,7 +3172,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-073",
@@ -2611,7 +3193,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-074",
@@ -2627,7 +3214,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-075",
@@ -2643,7 +3235,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "target",
+      "hunting": false,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 0
     },
     {
       "id": "a-076",
@@ -2659,7 +3256,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-077",
@@ -2675,7 +3277,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-078",
@@ -2691,7 +3298,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": true
+      "highPressure": true,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-079",
@@ -2707,7 +3319,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-080",
@@ -2723,7 +3340,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-081",
@@ -2739,7 +3361,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-082",
@@ -2755,7 +3382,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-083",
@@ -2771,7 +3403,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": true,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-084",
@@ -2787,7 +3424,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": true,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-085",
@@ -2803,7 +3445,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-086",
@@ -2819,7 +3466,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-087",
@@ -2835,7 +3487,12 @@
       "vitalZoneIn": 6.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-088",
@@ -2851,7 +3508,12 @@
       "vitalZoneIn": 6.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-089",
@@ -2867,7 +3529,12 @@
       "vitalZoneIn": 6.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-090",
@@ -2883,7 +3550,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-091",
@@ -2899,7 +3571,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-092",
@@ -2915,7 +3592,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-093",
@@ -2931,7 +3613,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-094",
@@ -2947,7 +3634,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-095",
@@ -2963,7 +3655,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-096",
@@ -2979,7 +3676,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G7",
       "g7Published": true,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1350
     },
     {
       "id": "a-097",
@@ -2995,7 +3697,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-098",
@@ -3011,7 +3718,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-099",
@@ -3027,7 +3739,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G7",
       "g7Published": true,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1350
     },
     {
       "id": "a-100",
@@ -3043,7 +3760,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-101",
@@ -3059,7 +3781,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-102",
@@ -3075,7 +3802,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G7",
       "g7Published": true,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1350
     },
     {
       "id": "a-103",
@@ -3091,7 +3823,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-104",
@@ -3107,7 +3844,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-105",
@@ -3123,7 +3865,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G7",
       "g7Published": true,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1350
     },
     {
       "id": "a-106",
@@ -3139,7 +3886,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-107",
@@ -3155,7 +3907,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-108",
@@ -3171,7 +3928,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-109",
@@ -3187,7 +3949,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-110",
@@ -3203,7 +3970,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-111",
@@ -3219,7 +3991,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G7",
       "g7Published": true,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1350
     },
     {
       "id": "a-112",
@@ -3235,7 +4012,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-113",
@@ -3251,7 +4033,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-114",
@@ -3267,7 +4054,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G7",
       "g7Published": true,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1350
     },
     {
       "id": "a-115",
@@ -3283,7 +4075,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-116",
@@ -3299,7 +4096,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-117",
@@ -3315,7 +4117,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-118",
@@ -3331,7 +4138,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-119",
@@ -3347,7 +4159,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G7",
       "g7Published": true,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1350
     },
     {
       "id": "a-120",
@@ -3363,7 +4180,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-121",
@@ -3379,7 +4201,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-122",
@@ -3395,7 +4222,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G7",
       "g7Published": true,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1350
     },
     {
       "id": "a-123",
@@ -3411,7 +4243,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-124",
@@ -3427,7 +4264,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-125",
@@ -3443,7 +4285,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-126",
@@ -3459,7 +4306,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-127",
@@ -3475,7 +4327,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G7",
       "g7Published": true,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1350
     },
     {
       "id": "a-128",
@@ -3491,7 +4348,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-129",
@@ -3507,7 +4369,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-130",
@@ -3523,7 +4390,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G7",
       "g7Published": true,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1350
     },
     {
       "id": "a-131",
@@ -3539,7 +4411,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-132",
@@ -3555,7 +4432,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-133",
@@ -3571,7 +4453,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G7",
       "g7Published": true,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1350
     },
     {
       "id": "a-134",
@@ -3587,7 +4474,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-135",
@@ -3603,7 +4495,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-136",
@@ -3619,7 +4516,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-137",
@@ -3635,7 +4537,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G7",
       "g7Published": true,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "target",
+      "hunting": false,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 0
     },
     {
       "id": "a-138",
@@ -3651,7 +4558,12 @@
       "vitalZoneIn": 6.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-139",
@@ -3667,7 +4579,12 @@
       "vitalZoneIn": 6.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-140",
@@ -3683,7 +4600,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-141",
@@ -3699,7 +4621,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-142",
@@ -3715,7 +4642,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "fmj",
+      "hunting": false,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 0
     },
     {
       "id": "a-143",
@@ -3731,7 +4663,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-144",
@@ -3747,7 +4684,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-145",
@@ -3763,7 +4705,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "fmj",
+      "hunting": false,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 0
     },
     {
       "id": "a-146",
@@ -3779,7 +4726,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-147",
@@ -3795,7 +4747,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-148",
@@ -3811,7 +4768,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-149",
@@ -3827,7 +4789,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-150",
@@ -3843,7 +4810,12 @@
       "vitalZoneIn": 6.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": true
+      "highPressure": true,
+      "bulletType": "fmj",
+      "hunting": false,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 0
     },
     {
       "id": "a-151",
@@ -3859,7 +4831,12 @@
       "vitalZoneIn": 6.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-152",
@@ -3875,7 +4852,12 @@
       "vitalZoneIn": 6.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-153",
@@ -3891,7 +4873,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1600
     },
     {
       "id": "a-154",
@@ -3907,7 +4894,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-155",
@@ -3923,7 +4915,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-156",
@@ -3939,7 +4936,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-157",
@@ -3955,7 +4957,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-158",
@@ -3971,7 +4978,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1600
     },
     {
       "id": "a-159",
@@ -3987,7 +4999,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-160",
@@ -4003,7 +5020,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-161",
@@ -4019,7 +5041,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-162",
@@ -4035,7 +5062,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1600
     },
     {
       "id": "a-163",
@@ -4051,7 +5083,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1600
     },
     {
       "id": "a-164",
@@ -4067,7 +5104,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-165",
@@ -4083,7 +5125,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-166",
@@ -4099,7 +5146,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-167",
@@ -4115,7 +5167,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-168",
@@ -4131,7 +5188,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-169",
@@ -4147,7 +5209,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1600
     },
     {
       "id": "a-170",
@@ -4163,7 +5230,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-171",
@@ -4179,7 +5251,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-172",
@@ -4195,7 +5272,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-173",
@@ -4211,7 +5293,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-174",
@@ -4227,11 +5314,16 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-175",
-      "name": "Barnes 300 VOR-TX TSX FN \u2020\u2020 (.45-70)",
+      "name": "Barnes 300 VOR-TX TSX FN (.45-70)",
       "caliber": ".45-70",
       "weightGr": 300.0,
       "bcG1": 0.163,
@@ -4243,7 +5335,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": true,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-176",
@@ -4259,7 +5356,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-177",
@@ -4275,7 +5377,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-178",
@@ -4291,7 +5398,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-179",
@@ -4307,7 +5419,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-180",
@@ -4323,7 +5440,12 @@
       "vitalZoneIn": 6.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "target",
+      "hunting": false,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 0
     },
     {
       "id": "a-181",
@@ -4339,7 +5461,12 @@
       "vitalZoneIn": 6.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1000
     },
     {
       "id": "a-182",
@@ -4355,7 +5482,12 @@
       "vitalZoneIn": 6.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": true
+      "highPressure": true,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1000
     },
     {
       "id": "a-183",
@@ -4371,7 +5503,12 @@
       "vitalZoneIn": 6.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "target",
+      "hunting": false,
+      "leadBullet": true,
+      "modernLeverOnly": false,
+      "minExpansionFps": 0
     },
     {
       "id": "a-184",
@@ -4387,7 +5524,12 @@
       "vitalZoneIn": 6.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": true
+      "highPressure": true,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1000
     },
     {
       "id": "a-185",
@@ -4403,7 +5545,12 @@
       "vitalZoneIn": 6.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "target",
+      "hunting": false,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 0
     },
     {
       "id": "a-186",
@@ -4419,7 +5566,12 @@
       "vitalZoneIn": 6.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1000
     },
     {
       "id": "a-187",
@@ -4435,7 +5587,12 @@
       "vitalZoneIn": 6.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1000
     },
     {
       "id": "a-188",
@@ -4451,7 +5608,12 @@
       "vitalZoneIn": 6.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "target",
+      "hunting": false,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 0
     },
     {
       "id": "a-189",
@@ -4467,7 +5629,12 @@
       "vitalZoneIn": 6.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "target",
+      "hunting": false,
+      "leadBullet": true,
+      "modernLeverOnly": false,
+      "minExpansionFps": 0
     },
     {
       "id": "a-190",
@@ -4483,7 +5650,12 @@
       "vitalZoneIn": 6.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "target",
+      "hunting": false,
+      "leadBullet": true,
+      "modernLeverOnly": false,
+      "minExpansionFps": 0
     },
     {
       "id": "a-191",
@@ -4499,7 +5671,12 @@
       "vitalZoneIn": 6.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1000
     },
     {
       "id": "a-192",
@@ -4515,7 +5692,12 @@
       "vitalZoneIn": 6.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1000
     },
     {
       "id": "a-193",
@@ -4531,7 +5713,12 @@
       "vitalZoneIn": 6.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1000
     },
     {
       "id": "a-194",
@@ -4547,7 +5734,12 @@
       "vitalZoneIn": 6.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "fmj",
+      "hunting": false,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 0
     },
     {
       "id": "a-195",
@@ -4563,7 +5755,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-196",
@@ -4579,7 +5776,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-197",
@@ -4595,7 +5797,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-198",
@@ -4611,7 +5818,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-199",
@@ -4627,7 +5839,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": true
+      "highPressure": true,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-200",
@@ -4643,7 +5860,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 900
     },
     {
       "id": "a-201",
@@ -4659,7 +5881,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 900
     },
     {
       "id": "a-202",
@@ -4675,7 +5902,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 900
     },
     {
       "id": "a-203",
@@ -4691,7 +5923,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 900
     },
     {
       "id": "a-204",
@@ -4707,7 +5944,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 900
     },
     {
       "id": "a-205",
@@ -4723,7 +5965,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 900
     },
     {
       "id": "a-206",
@@ -4739,7 +5986,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "solid",
+      "hunting": true,
+      "leadBullet": true,
+      "modernLeverOnly": false,
+      "minExpansionFps": 0
     },
     {
       "id": "a-207",
@@ -4755,7 +6007,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 900
     },
     {
       "id": "a-208",
@@ -4771,7 +6028,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 900
     },
     {
       "id": "a-209",
@@ -4787,7 +6049,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 900
     },
     {
       "id": "a-210",
@@ -4803,7 +6070,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 900
     },
     {
       "id": "a-211",
@@ -4819,7 +6091,12 @@
       "vitalZoneIn": 6.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "target",
+      "hunting": false,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 0
     },
     {
       "id": "a-212",
@@ -4835,7 +6112,12 @@
       "vitalZoneIn": 6.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "target",
+      "hunting": false,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 0
     },
     {
       "id": "a-213",
@@ -4851,7 +6133,12 @@
       "vitalZoneIn": 6.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "target",
+      "hunting": false,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 0
     },
     {
       "id": "a-214",
@@ -4867,7 +6154,12 @@
       "vitalZoneIn": 6.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "target",
+      "hunting": false,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 0
     },
     {
       "id": "a-215",
@@ -4883,7 +6175,12 @@
       "vitalZoneIn": 6.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "target",
+      "hunting": false,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 0
     },
     {
       "id": "a-216",
@@ -4899,7 +6196,12 @@
       "vitalZoneIn": 6.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-217",
@@ -4915,7 +6217,12 @@
       "vitalZoneIn": 6.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "target",
+      "hunting": false,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 0
     },
     {
       "id": "a-218",
@@ -4931,7 +6238,12 @@
       "vitalZoneIn": 6.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "target",
+      "hunting": false,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 0
     },
     {
       "id": "a-219",
@@ -4947,7 +6259,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-220",
@@ -4963,7 +6280,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-221",
@@ -4979,7 +6301,12 @@
       "vitalZoneIn": 6.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "target",
+      "hunting": false,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 0
     },
     {
       "id": "a-222",
@@ -4995,7 +6322,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-223",
@@ -5011,7 +6343,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-224",
@@ -5027,7 +6364,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-225",
@@ -5043,7 +6385,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-226",
@@ -5059,7 +6406,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-227",
@@ -5075,7 +6427,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-228",
@@ -5091,7 +6448,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-229",
@@ -5107,7 +6469,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": true
+      "highPressure": true,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-230",
@@ -5123,7 +6490,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-231",
@@ -5139,7 +6511,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-232",
@@ -5155,7 +6532,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-233",
@@ -5171,7 +6553,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-234",
@@ -5187,7 +6574,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-235",
@@ -5203,7 +6595,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G7",
       "g7Published": true,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1350
     },
     {
       "id": "a-236",
@@ -5219,7 +6616,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-237",
@@ -5235,7 +6637,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1600
     },
     {
       "id": "a-238",
@@ -5251,7 +6658,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G7",
       "g7Published": true,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1350
     },
     {
       "id": "a-239",
@@ -5267,7 +6679,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-240",
@@ -5283,7 +6700,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G7",
       "g7Published": true,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1350
     },
     {
       "id": "a-241",
@@ -5299,7 +6721,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G7",
       "g7Published": true,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1600
     },
     {
       "id": "a-242",
@@ -5315,7 +6742,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G7",
       "g7Published": true,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1350
     },
     {
       "id": "a-243",
@@ -5331,7 +6763,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-244",
@@ -5347,7 +6784,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-245",
@@ -5363,7 +6805,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": true
+      "highPressure": true,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-246",
@@ -5379,7 +6826,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "target",
+      "hunting": false,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 0
     },
     {
       "id": "a-247",
@@ -5395,7 +6847,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-248",
@@ -5411,7 +6868,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-249",
@@ -5427,7 +6889,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-250",
@@ -5443,7 +6910,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-251",
@@ -5459,7 +6931,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-252",
@@ -5475,7 +6952,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-253",
@@ -5491,7 +6973,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-254",
@@ -5507,7 +6994,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-255",
@@ -5523,7 +7015,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-256",
@@ -5539,7 +7036,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-257",
@@ -5555,7 +7057,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-258",
@@ -5571,7 +7078,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-259",
@@ -5587,7 +7099,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-260",
@@ -5603,7 +7120,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-261",
@@ -5619,7 +7141,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": true
+      "highPressure": true,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-262",
@@ -5635,7 +7162,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-263",
@@ -5651,7 +7183,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-264",
@@ -5667,7 +7204,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-265",
@@ -5683,7 +7225,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-266",
@@ -5699,7 +7246,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-267",
@@ -5715,7 +7267,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-268",
@@ -5731,7 +7288,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-269",
@@ -5747,7 +7309,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-270",
@@ -5763,7 +7330,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-271",
@@ -5779,7 +7351,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-272",
@@ -5795,7 +7372,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-273",
@@ -5811,7 +7393,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": true
+      "highPressure": true,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-274",
@@ -5827,7 +7414,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-275",
@@ -5843,7 +7435,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-276",
@@ -5859,7 +7456,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-277",
@@ -5875,7 +7477,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-278",
@@ -5891,7 +7498,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-279",
@@ -5907,7 +7519,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-280",
@@ -5923,7 +7540,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-281",
@@ -5939,7 +7561,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-282",
@@ -5955,7 +7582,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-283",
@@ -5971,7 +7603,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-284",
@@ -5987,7 +7624,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-285",
@@ -6003,7 +7645,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-286",
@@ -6019,7 +7666,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-287",
@@ -6035,7 +7687,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-288",
@@ -6051,7 +7708,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-289",
@@ -6067,7 +7729,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-290",
@@ -6083,7 +7750,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-291",
@@ -6099,7 +7771,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-292",
@@ -6115,7 +7792,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-293",
@@ -6131,7 +7813,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-294",
@@ -6147,7 +7834,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-295",
@@ -6163,7 +7855,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "solid",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 0
     },
     {
       "id": "a-296",
@@ -6179,7 +7876,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "solid",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 0
     },
     {
       "id": "a-297",
@@ -6195,7 +7897,12 @@
       "vitalZoneIn": 6.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-298",
@@ -6211,7 +7918,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-299",
@@ -6227,7 +7939,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     },
     {
       "id": "a-300",
@@ -6243,7 +7960,12 @@
       "vitalZoneIn": 8.0,
       "preferredDrag": "G1",
       "g7Published": false,
-      "highPressure": false
+      "highPressure": false,
+      "bulletType": "expanding",
+      "hunting": true,
+      "leadBullet": false,
+      "modernLeverOnly": false,
+      "minExpansionFps": 1800
     }
   ],
   "game": [
@@ -6743,7 +8465,7 @@
       "id": "g-042",
       "name": "Springbok",
       "gameClass": "African plains game (small)",
-      "region": "Africa \u2014 Plains Game",
+      "region": "Africa — Plains Game",
       "minKeFtLb": 800.0,
       "minVelFps": 1600.0,
       "vitalZoneIn": 6.0,
@@ -6755,7 +8477,7 @@
       "id": "g-043",
       "name": "Impala",
       "gameClass": "African plains game (small)",
-      "region": "Africa \u2014 Plains Game",
+      "region": "Africa — Plains Game",
       "minKeFtLb": 900.0,
       "minVelFps": 1600.0,
       "vitalZoneIn": 7.0,
@@ -6767,7 +8489,7 @@
       "id": "g-044",
       "name": "Warthog",
       "gameClass": "African plains game (tough)",
-      "region": "Africa \u2014 Plains Game",
+      "region": "Africa — Plains Game",
       "minKeFtLb": 1000.0,
       "minVelFps": 1600.0,
       "vitalZoneIn": 6.0,
@@ -6779,7 +8501,7 @@
       "id": "g-045",
       "name": "Gemsbok / Oryx",
       "gameClass": "African plains game (large)",
-      "region": "Africa \u2014 Plains Game",
+      "region": "Africa — Plains Game",
       "minKeFtLb": 1500.0,
       "minVelFps": 1600.0,
       "vitalZoneIn": 10.0,
@@ -6791,7 +8513,7 @@
       "id": "g-046",
       "name": "Greater Kudu",
       "gameClass": "African plains game (large)",
-      "region": "Africa \u2014 Plains Game",
+      "region": "Africa — Plains Game",
       "minKeFtLb": 1500.0,
       "minVelFps": 1600.0,
       "vitalZoneIn": 11.0,
@@ -6803,7 +8525,7 @@
       "id": "g-047",
       "name": "Blue Wildebeest",
       "gameClass": "African plains game (tough)",
-      "region": "Africa \u2014 Plains Game",
+      "region": "Africa — Plains Game",
       "minKeFtLb": 1800.0,
       "minVelFps": 1600.0,
       "vitalZoneIn": 11.0,
@@ -6815,7 +8537,7 @@
       "id": "g-048",
       "name": "Eland",
       "gameClass": "African plains game (very large)",
-      "region": "Africa \u2014 Plains Game",
+      "region": "Africa — Plains Game",
       "minKeFtLb": 2500.0,
       "minVelFps": 1600.0,
       "vitalZoneIn": 14.0,
@@ -6827,7 +8549,7 @@
       "id": "g-049",
       "name": "Leopard",
       "gameClass": "Dangerous game (cat)",
-      "region": "Africa \u2014 Dangerous Game",
+      "region": "Africa — Dangerous Game",
       "minKeFtLb": 1500.0,
       "minVelFps": 1600.0,
       "vitalZoneIn": 6.0,
@@ -6839,7 +8561,7 @@
       "id": "g-050",
       "name": "African Lion",
       "gameClass": "Dangerous game (cat)",
-      "region": "Africa \u2014 Dangerous Game",
+      "region": "Africa — Dangerous Game",
       "minKeFtLb": 2500.0,
       "minVelFps": 1600.0,
       "vitalZoneIn": 10.0,
@@ -6851,7 +8573,7 @@
       "id": "g-051",
       "name": "Cape Buffalo",
       "gameClass": "Dangerous game (heavy)",
-      "region": "Africa \u2014 Dangerous Game",
+      "region": "Africa — Dangerous Game",
       "minKeFtLb": 3000.0,
       "minVelFps": 1600.0,
       "vitalZoneIn": 12.0,
@@ -6863,7 +8585,7 @@
       "id": "g-052",
       "name": "Hippopotamus",
       "gameClass": "Dangerous game (heavy)",
-      "region": "Africa \u2014 Dangerous Game",
+      "region": "Africa — Dangerous Game",
       "minKeFtLb": 3000.0,
       "minVelFps": 1600.0,
       "vitalZoneIn": 10.0,
@@ -6875,7 +8597,7 @@
       "id": "g-053",
       "name": "African Elephant",
       "gameClass": "Dangerous game (heavy)",
-      "region": "Africa \u2014 Dangerous Game",
+      "region": "Africa — Dangerous Game",
       "minKeFtLb": 4500.0,
       "minVelFps": 0.0,
       "vitalZoneIn": 10.0,
