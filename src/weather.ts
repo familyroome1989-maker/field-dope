@@ -1,4 +1,17 @@
-import { hPaToInHg, metersToFeet } from "./ballistics/solver";
+import { hpaToInHg as hPaToInHg, metersToFeetExact as metersToFeet } from "./units";
+
+/** The weather lookup gives up after this long so a weak signal can't leave it hanging. */
+export const WEATHER_TIMEOUT_MS = 8000;
+
+export async function fetchWithTimeout(url: URL | string, ms = WEATHER_TIMEOUT_MS): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), ms);
+  try {
+    return await fetch(url, { signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
 import { isNativeApp } from "./native";
 
 /** About 0.02° is 1–2 miles. Weather requests use this grid, not the raw GPS fix. */
@@ -156,7 +169,7 @@ export async function loadFieldConditions(): Promise<FieldConditions> {
 
   let body: Forecast;
   try {
-    const res = await fetch(url);
+    const res = await fetchWithTimeout(url);
     if (!res.ok) {
       return {
         ...partial,
@@ -165,11 +178,12 @@ export async function loadFieldConditions(): Promise<FieldConditions> {
       };
     }
     body = (await res.json()) as Forecast;
-  } catch {
+  } catch (err) {
+    const timedOut = err instanceof Error && err.name === "AbortError";
     return {
       ...partial,
       offline: false,
-      weatherNote: "The weather service could not be reached. " + (altitudeFt == null ? "Conditions were left as entered." : "Altitude was updated from GPS. Temperature, wind, and pressure were left as entered."),
+      weatherNote: (timedOut ? "The weather service took too long to answer (weak signal?). " : "The weather service could not be reached. ") + (altitudeFt == null ? "Conditions were left as entered." : "Altitude was updated from GPS. Temperature, wind, and pressure were left as entered."),
     };
   }
 

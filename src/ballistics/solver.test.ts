@@ -39,7 +39,7 @@ describe("ballistic checkpoint", () => {
     expect(gun.std).toBe(false);
     expect(load.mv).toBe(2100);
     expect(load.hunt).toBe(true);
-    const card = solveCard(input);
+    const card = solveCard(input)!;
     expect(round(card.em.mv, 1)).toBe(2195);
     expect(card.em.source).toBe("saved");
 
@@ -89,16 +89,16 @@ describe("ballistic checkpoint", () => {
   });
 
   it("reduces drop on an uphill shot and leaves a level shot unchanged", () => {
-    const level = solveCard(input);
-    const uphill = solveCard({ ...input, inclineDeg: 30 });
-    const downhill = solveCard({ ...input, inclineDeg: -30 });
+    const level = solveCard(input)!;
+    const uphill = solveCard({ ...input, inclineDeg: 30 })!;
+    const downhill = solveCard({ ...input, inclineDeg: -30 })!;
     const drop = (card: typeof level) => dopeRows(input, card).find((r) => r.yards === 200)!.dropIn;
     expect(fmt(drop(level), 2)).toBe("-8.06");
     expect(Math.abs(drop(uphill))).toBeLessThan(Math.abs(drop(level)));
     expect(Math.abs(drop(downhill))).toBeLessThan(Math.abs(drop(level)));
     expect(densityRatio(59, 600, 50, 29.92)).toBe(densityRatio(59, 600, 50, 29.92));
     expect(densityRatio(59, 600, 80, 29.92)).not.toBe(densityRatio(59, 600, 50, 29.92));
-    const humid = solveCard({ ...input, humidity: 50 });
+    const humid = solveCard({ ...input, humidity: 50 })!;
     expect(fmt(dopeRows(input, humid).find((r) => r.yards === 200)!.dropIn, 2)).toBe("-8.06");
   });
 });

@@ -1,14 +1,17 @@
 import { useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { CALIBERS, COVERAGE_TIERS, GAME, GUNS, compatibleLoads, type Gun, type Load } from "./ballistics/catalog";
-import { atDist, angularFactor, effectiveMv, fmt, muzzleEnergy, sightCorrection, turretClicks } from "./ballistics/solver";
+import { CALIBERS, COVERAGE_TIERS, GAME, GUNS, compatibleLoads, filterGuns, filterLoads, makerCounts, type Gun, type Load } from "./ballistics/catalog";
+import { atDist, angularFactor, effectiveMv, fmt, losDistance, muzzleEnergy, sightCorrection, trueMuzzleVelocity, turretClicks, type DopeRow } from "./ballistics/solver";
+import { Reticle } from "./components/Reticle";
+import { APP_BUILD, APP_VERSION } from "./version";
+import { dopeCsv, shareText } from "./exporting";
 import { VERDICT_COUNT_KEYS, evaluateSuitability, rowsForGameList, topRecommendedNames, verdictCounts, verdictTone } from "./ballistics/suitability";
 import { TrajectoryChart } from "./components/TrajectoryChart";
 import { MeasureField } from "./components/MeasureField";
 import { WindCompass } from "./components/WindCompass";
-import { applyNote, customMvFor, pairChrono, pairMoa, selectGun, useField, zeroFor, type SuitRow } from "./model";
+import { applyNote, customMvFor, minExpFor, pairBaseMv, pairChrono, pairMoa, pairTrueMv, selectGun, useField, zeroFor, type SuitRow } from "./model";
 import { isNativeApp, shareNativeCard } from "./native";
-import { emptyNote, exportBackup, parseBackup, readLoadTune, writeLoadTune, type GunNote, type SafeData } from "./storage";
+import { TABLE_RANGES, TABLE_STEPS, emptyNote, exportBackup, parseBackup, readLoadTune, writeLoadTune, type GunNote, type SafeData } from "./storage";
 import { altLabel, displayAlt, displayDist, displayDrop, displayPressure, displayTemp, displayWind, distLabel, dropLabel, parseAlt, parseDist, parsePressure, parseTemp, parseWind, pressureLabel, tempLabel, windLabel } from "./units";
 import { FieldError, describeConditions, loadFieldConditions } from "./weather";
 
@@ -59,15 +62,26 @@ export function SetupPanel() {
       </div>
       ) : null}
       <CaliberSelect locked={settings.lockFirearm} />
+      <MakerSelect guns={guns} locked={settings.lockFirearm} />
+      <div className="search-row">
+        <label className="field">
+          <span>Search firearms</span>
+          <input type="search" value={session.gunSearch} placeholder="e.g. 700" disabled={settings.lockFirearm} onChange={(e) => field.setSession({ gunSearch: e.target.value })} />
+        </label>
+        <label className="field">
+          <span>Search ammo</span>
+          <input type="search" value={session.loadSearch} placeholder="e.g. ELD-X" disabled={settings.lockFirearm} onChange={(e) => field.setSession({ loadSearch: e.target.value })} />
+        </label>
+      </div>
       {guns.length === 0 ? <p className="rule std">No firearms in this view. Choose All Calibers, or switch to the full library.</p> : null}
 
       <label className="field">
         <span>Firearm</span>
         <select value={session.gunId} onChange={(e) => selectGun(field, e.target.value)} disabled={settings.lockFirearm}>
           <option value="">Select a firearm…</option>
-          {guns.map((g) => (
+          {withCurrent(filterGuns(guns, session.makerFilter, session.gunSearch), gun ? guns.find((g) => g.id === gun.id) : undefined).map((g) => (
             <option key={g.id} value={g.id}>
-              {g.name}
+              {g.custom ? "Custom · " : ""}{g.name}
             </option>
           ))}
         </select>
@@ -76,14 +90,15 @@ export function SetupPanel() {
         <span>Ammo</span>
         <select value={session.loadId} onChange={(e) => field.setSession({ loadId: e.target.value })} disabled={!gun || ammoBlocked || settings.lockFirearm}>
           <option value="">Select ammo…</option>
-          {(ammoBlocked ? [] : loads).map((l) => (
+          {(ammoBlocked ? [] : withCurrent(filterLoads(loads, session.loadSearch), load ?? undefined)).map((l) => (
             <option key={l.id} value={l.id}>
               {l.name}{gun ? speedTag(field.safe, gun, l, field.tempF) : ""}
             </option>
           ))}
         </select>
       </label>
-      <p className="hint">{!gun ? "Choose a firearm to see compatible loads." : ammoBlocked ? "No ammo in the current caliber filter." : loads.length + " compatible loads"}</p>
+      <p className="hint">{!gun ? "Choose a firearm to see compatible loads." : ammoBlocked ? "No ammo in the current caliber filter." : filterLoads(loads, session.loadSearch).length + " of " + loads.length + " compatible loads shown"}</p>
+      <PairNotice />
       {gun ? (
         <div className={gun.std ? "rule std" : "rule modern"} role="note">
           {gun.std ? "Std-Pressure Only. High-pressure, +P, and hyper-velocity loads stay hidden." : "Modern firearm. High-pressure loads are allowed."}
@@ -229,7 +244,8 @@ export function SetupPanel() {
         onCommit={(pressure) => field.editWeather({ pressure })}
         disabled={settings.lockWeather}
       />
-      <p className="hint">29.92 inHg is standard sea-level pressure. Altitude still adjusts the air density.</p>
+      <p className="hint">29.92 inHg is standard sea-level pressure. Altitude still adjusts the air density.{field.densityAlt != null && Number.isFinite(field.densityAlt) ? " Density altitude " + fmt(displayAlt(field.densityAlt, settings.distUnit), 0) + " " + altLabel(settings.distUnit) + "." : ""}</p>
+      {field.clampedFields.length ? <p className="hint">Limited to a sane range: {field.clampedFields.join(", ")}.</p> : null}
       <MeasureField
         label="Humidity (%)"
         internal={session.humidity}
@@ -286,6 +302,7 @@ export function DopePanel() {
     ["table", "Table"],
     ["compare", "Compare"],
     ["sight", "Sight-in"],
+    ["reticle", "Reticle"],
   ] as const;
 
   return (
@@ -297,8 +314,10 @@ export function DopePanel() {
           {load.name} · zero {fmt(displayDist(field.zeroYd, settings.distUnit), 0)} {distLabel(settings.distUnit)}
           {field.card ? " · " + fmt(field.card.em.mv, 0) + " fps · " + (field.card.em.source === "saved" ? "Chrono" : "Est.") : ""}
           {field.incline ? " · " + fmt(field.incline, 0) + "° incline" : ""}
+          {field.pair?.cautions.length ? <> <span className="pill caution">CAUTION</span></> : null}
         </span>
       </p>
+      {!field.dopeOk ? <PairNotice /> : null}
       {!field.ready ? <p className="rule std">Enter temperature, altitude, and pressure on Inputs, or use your location.</p> : null}
       <div className="tool-row" role="tablist" aria-label="DOPE tools">
         {tools.map(([id, label]) => (
@@ -311,31 +330,29 @@ export function DopePanel() {
       {session.tool === "chart" && series && card && settings.appMode === "hunting" ? (
         <div>
           <div className="split">
-            <label className="field">
-              <span>Vital zone (in)</span>
-              <select value={session.vitalIn} onChange={(e) => field.setSession({ vitalIn: e.target.value })}>
-                {["4", "6", "8", "10"].map((v) => (
-                  <option key={v} value={v}>
-                    ±{Number(v) / 2} in ({v} in)
-                  </option>
-                ))}
-              </select>
-            </label>
+            <MeasureField label="Vital zone size (in)" internal={session.vitalIn} digits={1} toDisplay={(n) => n} toInternal={(n) => Math.max(2, Math.min(24, n))} onCommit={(vitalIn) => field.setSession({ vitalIn: vitalIn || "6" })} />
             <p className="metric-inline">
               <strong>{mpbr == null ? "—" : fmt(displayDist(mpbr, settings.distUnit), 0)}</strong>
               <span>Point-blank {distLabel(settings.distUnit)}</span>
             </p>
           </div>
-          <TrajectoryChart points={series.points} floor={series.floor} ceiling={series.ceiling} zeroYd={field.zeroYd} maxYd={field.maxYd} vitalIn={field.vital} />
+          <TrajectoryChart points={series.points} floor={series.floor} ceiling={series.ceiling} zeroYd={field.zeroYd} maxYd={field.maxYd} vitalIn={field.vital} distUnit={settings.distUnit} />
+          {field.mpbrDetail ? (
+            <p className="summary">
+              Point-blank: hold dead-on from {fmt(displayDist(field.mpbrDetail.nearYd, settings.distUnit), 0)} to {fmt(displayDist(field.mpbrDetail.farYd, settings.distUnit), 0)} {distLabel(settings.distUnit)} with a {fmt(displayDist(field.mpbrDetail.bestZeroYd, settings.distUnit), 0)} {distLabel(settings.distUnit)} zero (peak +{fmt(field.mpbrDetail.peakIn, 1)} in at {fmt(displayDist(field.mpbrDetail.peakYd, settings.distUnit), 0)} {distLabel(settings.distUnit)}). Your zero is {fmt(displayDist(field.zeroYd, settings.distUnit), 0)} {distLabel(settings.distUnit)}.
+            </p>
+          ) : null}
           <p className="hint">Shaded band is the vital zone around the line of sight. The dashed mark is your zero.</p>
         </div>
       ) : null}
       {session.tool === "chart" && series && card && settings.appMode === "range" ? (
-        <TrajectoryChart points={series.points} floor={series.floor} ceiling={series.ceiling} zeroYd={field.zeroYd} maxYd={field.maxYd} />
+        <TrajectoryChart points={series.points} floor={series.floor} ceiling={series.ceiling} zeroYd={field.zeroYd} maxYd={field.maxYd} distUnit={settings.distUnit} />
       ) : null}
       {session.tool === "table" ? <TableTool /> : null}
       {session.tool === "compare" ? <CompareTool /> : null}
       {session.tool === "sight" ? <SightTool /> : null}
+      {session.tool === "sight" ? <TruingTool /> : null}
+      {session.tool === "reticle" ? <ReticleTool /> : null}
       <p className="hint">Holds use {settings.adjUnit}. Clicks use this rifle’s {gun.click} {gun.unit} turret.</p>
     </section>
   );
@@ -345,15 +362,9 @@ function HoldTool() {
   const field = useField();
   const { card, gun, load, settings, session, suit, quickYd } = field;
   if (!card || !gun || !load) return null;
-  const p = atDist(card.sol.traj, quickYd * 3);
-  const dropIn = p.n * 12;
-  const elev = Math.atan(-p.n / (quickYd * 3)) * angularFactor(settings.adjUnit);
-  const elevTurret = Math.atan(-p.n / (quickYd * 3)) * angularFactor(gun.unit);
-  const cross = field.windMph * Math.sin((field.windDeg * Math.PI) / 180);
-  const lag = p.t - (quickYd * 3) / card.em.mv;
-  const driftIn = cross * 1.46667 * lag * 12;
-  const windHold = Math.atan(driftIn / (quickYd * 36)) * angularFactor(settings.adjUnit);
-  const windTurret = Math.atan(driftIn / (quickYd * 36)) * angularFactor(gun.unit);
+  const h = holdAt(field, quickYd);
+  if (!h) return null;
+  const { p, dropIn, elev, elevTurret, driftIn, windHold, windTurret, losYd } = h;
   const inside = Math.abs(dropIn) <= field.vital / 2;
   const scoped = rowsForGameList(suit, settings.gameList, selectedGameNames(field.safe.myGameIds));
   const game = scoped.note ? null : scoped.rows.find((r) => r.verdict.startsWith("Recommended") && bandCovers(r.band, quickYd));
@@ -374,6 +385,7 @@ function HoldTool() {
         toInternal={(n) => parseDist(n, settings.distUnit)}
         onCommit={(quickRange) => field.setSession({ quickRange })}
       />
+      <BasisToggle />
       <input
         className="slider"
         type="range"
@@ -413,7 +425,17 @@ function HoldTool() {
           <p>{fmt(displayDrop(driftIn, settings.distUnit), 1)}</p>
           <h3>Drift {dropLabel(settings.distUnit)}</h3>
         </article>
+        <article>
+          <p>{fmt(p.t, 2)}</p>
+          <h3>Time of flight s</h3>
+        </article>
+        <article>
+          <p>{field.minExp && field.minExp.fps > 0 ? (Number.isFinite(field.expLimitYd) ? fmt(displayDist(field.expLimitYd, settings.distUnit), 0) : "≥ table") : "n/a"}</p>
+          <h3>Expands to {distLabel(settings.distUnit)}</h3>
+        </article>
       </div>
+      {field.distBasis === "horizontal" && field.incline ? <p className="hint">Horizontal {fmt(displayDist(quickYd, settings.distUnit), 0)} {distLabel(settings.distUnit)} = line of sight {fmt(displayDist(losYd, settings.distUnit), 0)} {distLabel(settings.distUnit)} at {fmt(Math.abs(field.incline), 0)}°.</p> : null}
+      {field.minExp && field.minExp.fps > 0 && p.v < field.minExp.fps ? <p className="rule std">Impact speed is below this bullet's {fmt(field.minExp.fps, 0)} fps minimum expansion speed.</p> : null}
       <p className={inside ? "rule modern" : "rule std"}>{settings.appMode === "hunting" ? (inside ? "Inside the vital zone — point and shoot." : "Outside the vital zone — hold over.") : "Hold for drop and wind. Confirm on paper."}</p>
       <p className="summary">{settings.appMode === "hunting" ? gameText : ""}</p>
       <p className="hint">{settings.appMode === "hunting" ? (settings.gameList === "mine" ? "Showing My Game only. " : "Showing the full game library. ") : ""}Drift is {field.drift}.</p>
@@ -425,24 +447,53 @@ function TableTool() {
   const field = useField();
   const { rows, gun, settings, session } = field;
   const [open, setOpen] = useState(false);
-  const ranges = [100, 200, 300, 500];
+  const [note, setNote] = useState<string | null>(null);
   if (!gun) return null;
+  const beyond = (row: DopeRow) => field.minExp != null && field.minExp.fps > 0 && row.velocity < field.minExp.fps;
   return (
     <div>
-      <div className="seg" role="group" aria-label="Table length">
-        {ranges.map((r) => (
-          <button key={r} type="button" aria-pressed={session.maxRange === String(r)} onClick={() => field.setSession({ maxRange: String(r) })}>
-            {settings.distUnit === "m" ? Math.round(displayDist(r, "m")) : r}
-          </button>
-        ))}
+      <fieldset className="choice">
+        <legend>Table out to ({distLabel(settings.distUnit)})</legend>
+        <div className="seg wrap" role="group" aria-label="Table length">
+          {TABLE_RANGES.map((r) => (
+            <button key={r} type="button" aria-pressed={session.maxRange === String(r)} onClick={() => field.setSession({ maxRange: String(r) })}>
+              {settings.distUnit === "m" ? Math.round(displayDist(r, "m")) : r}
+            </button>
+          ))}
+        </div>
+      </fieldset>
+      <fieldset className="choice">
+        <legend>Step</legend>
+        <div className="seg" role="group" aria-label="Table step">
+          {TABLE_STEPS.map((s) => (
+            <button key={s} type="button" aria-pressed={session.tableStep === String(s)} onClick={() => field.setSession({ tableStep: String(s) })}>
+              {s}
+            </button>
+          ))}
+        </div>
+      </fieldset>
+      <BasisToggle />
+      {field.minExp && field.minExp.fps > 0 ? <p className="hint">Shaded rows are past the {fmt(field.minExp.fps, 0)} fps minimum expansion speed{field.minExp.user ? " you set" : ""}.</p> : null}
+      <div className="split">
+        <button type="button" className="ghost" onClick={() => setOpen(true)}>
+          Print / Save PDF
+        </button>
+        <button
+          type="button"
+          className="ghost"
+          onClick={() => {
+            const csv = dopeCsv(field);
+            void shareText(csv, "field-dope-table.csv", "text/csv").then((r) => setNote(r === "copied" ? "Copied the table as CSV." : r === "failed" ? "Couldn't export. Try Print / Save PDF." : null));
+          }}
+        >
+          Export CSV
+        </button>
       </div>
-      <button type="button" className="ghost reset" onClick={() => setOpen(true)}>
-        Print pocket card
-      </button>
+      {note ? <p className="hint">{note}</p> : null}
       {open ? <PocketModal onClose={() => setOpen(false)} /> : null}
       <div className="dope-cards">
         {rows.map((row) => (
-          <RangeCard key={row.yards} row={row} />
+          <RangeCard key={row.yards} row={row} beyond={beyond(row)} />
         ))}
       </div>
       <div className="table-scroll dope-table">
@@ -457,13 +508,14 @@ function TableTool() {
               <th>Clicks</th>
               <th>Drift</th>
               <th>Wind</th>
+              <th>TOF s</th>
             </tr>
           </thead>
           <tbody>
             {rows.map((row) => {
               const elevTurret = (row.elev * angularFactor(gun.unit)) / angularFactor(settings.adjUnit);
               return (
-                <tr key={row.yards}>
+                <tr key={row.yards} className={beyond(row) ? "beyond-exp" : undefined}>
                   <td>{fmt(displayDist(row.yards, settings.distUnit), 0)}</td>
                   <td>{fmt(row.velocity, 1)}</td>
                   <td>{fmt(row.energy, 0)}</td>
@@ -472,6 +524,7 @@ function TableTool() {
                   <td>{fmt(turretClicks(elevTurret, gun.click), 1)}</td>
                   <td>{fmt(displayDrop(row.driftIn, settings.distUnit), 2)}</td>
                   <td>{fmt(row.windHold, 2)}</td>
+                  <td>{fmt(row.time, 3)}</td>
                 </tr>
               );
             })}
@@ -482,13 +535,13 @@ function TableTool() {
   );
 }
 
-function RangeCard({ row }: { row: { yards: number; velocity: number; energy: number; dropIn: number; elev: number; driftIn: number; windHold: number } }) {
+function RangeCard({ row, beyond = false }: { row: DopeRow; beyond?: boolean }) {
   const field = useField();
   const { settings, gun } = field;
   if (!gun) return null;
   const elevTurret = (row.elev * angularFactor(gun.unit)) / angularFactor(settings.adjUnit);
   return (
-    <article className="range-card">
+    <article className={beyond ? "range-card beyond-exp" : "range-card"}>
       <h3>
         {fmt(displayDist(row.yards, settings.distUnit), 0)} {distLabel(settings.distUnit)}
       </h3>
@@ -520,6 +573,10 @@ function RangeCard({ row }: { row: { yards: number; velocity: number; energy: nu
         <div>
           <dt>Energy</dt>
           <dd>{fmt(row.energy, 0)} ft-lb</dd>
+        </div>
+        <div>
+          <dt>Time</dt>
+          <dd>{fmt(row.time, 3)} s</dd>
         </div>
       </dl>
     </article>
@@ -776,7 +833,8 @@ export function SafePanel() {
   const [confirmRemove, setConfirmRemove] = useState(false);
   const editing = GUNS.find((g) => g.id === editingGunId) ?? null;
   const note = editing ? field.noteFor(editing.id) : emptyNote();
-  const visible = GUNS.filter((g) => !safe.caliber || g.cal === safe.caliber);
+  const inCal = GUNS.filter((g) => !safe.caliber || g.cal === safe.caliber);
+  const visible = filterGuns(inCal, field.session.makerFilter, field.session.gunSearch);
   const ownedGuns = safe.ownedIds.map((id) => GUNS.find((g) => g.id === id)).filter((g): g is (typeof GUNS)[number] => g != null);
   const matrix = useMemo(() => {
     if (!ready) return [];
@@ -803,6 +861,11 @@ export function SafePanel() {
       <h2 id="safe-heading">My Safe</h2>
       <p className="hint">{GUNS.length} firearms in the library. Check the ones you own.</p>
       <CaliberSelect locked={field.settings.lockFirearm} onClear={() => setEditingGunId(null)} />
+      <MakerSelect guns={inCal} locked={field.settings.lockFirearm} />
+      <label className="field">
+        <span>Search firearms</span>
+        <input type="search" value={field.session.gunSearch} onChange={(e) => field.setSession({ gunSearch: e.target.value })} />
+      </label>
       <div className="gun-list">
         {visible.map((g) => {
           const owned = safe.ownedIds.includes(g.id);
@@ -838,7 +901,7 @@ export function SafePanel() {
       <h2>In your safe</h2>
       {ownedGuns.length === 0 ? <p className="hint">No firearms are checked yet.</p> : null}
       <div className="gun-list">
-        {ownedGuns.map((g) => (
+        {filterGuns(ownedGuns, field.session.makerFilter, "").map((g) => (
           <div key={g.id} className="gun-row">
             <div className="check-row">
               <span>{g.name}</span>
@@ -1068,6 +1131,11 @@ export function SettingsPanel() {
           });
         }}
       />
+      <label className="switch">
+        <input type="checkbox" checked={settings.keepAwake} onChange={(e) => field.setSettings({ keepAwake: e.target.checked })} />
+        <span>Keep screen awake while the app is open</span>
+      </label>
+      {settings.keepAwake && field.wakeNote ? <p className="hint">{field.wakeNote}</p> : null}
       <h2>Field lock</h2>
       <p className="hint">Stop cold-glove taps from changing the card. Live weather and live compass still update when those modes are on.</p>
       <button
@@ -1143,6 +1211,7 @@ export function SettingsPanel() {
                 return;
               }
               field.restoreAll(parsed.settings, parsed.safe, parsed.session);
+              // parseBackup already re-checked every firearm, load, and safety rule.
               setMessage("Backup restored.");
             }}
           />
@@ -1150,6 +1219,7 @@ export function SettingsPanel() {
       </div>
       {message ? <p className="hint">{message}</p> : null}
       <p className="hint">The backup holds My Safe, notes, My Game, caliber filters, and these settings. It stays on this phone until you export it.</p>
+      <p className="version">Field DOPE {APP_VERSION} ({APP_BUILD})</p>
       <p className="legal-links">
         <a href="/privacy.html">Privacy Policy</a>
         <a href="/support.html">Support</a>
@@ -1230,6 +1300,7 @@ function LoadTuneFields({ gunId, loads, loadId }: { gunId: string; loads: Load[]
         disabled={field.settings.lockFirearm}
         onCommit={(moa) => field.setSafe((prev) => writeLoadTune(prev, gunId, active, { moa }))}
       />
+      <MinExpField loadId={active} loads={loads} />
     </div>
   );
 }
@@ -1354,6 +1425,8 @@ export function PocketCard({ labelled = true }: { labelled?: boolean }) {
         {moa ? " · " + fmt(moa, 2) + " MOA" : ""}
       </p>
       {field.noteFor(gun.id).notes ? <p>{field.noteFor(gun.id).notes}</p> : null}
+      {field.pair?.cautions.map((c) => <p key={c}>CAUTION: {c}</p>)}
+      {field.distBasis === "horizontal" ? <p>Distances are horizontal.</p> : null}
       <table>
         <thead>
           <tr>
@@ -1362,6 +1435,7 @@ export function PocketCard({ labelled = true }: { labelled?: boolean }) {
             <th>{settings.adjUnit}</th>
             <th>Clicks</th>
             <th>Drift in</th>
+            <th>TOF s</th>
           </tr>
         </thead>
         <tbody>
@@ -1374,11 +1448,182 @@ export function PocketCard({ labelled = true }: { labelled?: boolean }) {
                 <td>{fmt(row.elev, 2)}</td>
                 <td>{fmt(turretClicks(elevTurret, gun.click), 1)}</td>
                 <td>{fmt(row.driftIn, 1)}</td>
+                <td>{fmt(row.time, 2)}</td>
               </tr>
             );
           })}
         </tbody>
       </table>
     </article>
+  );
+}
+
+function withCurrent<T extends { id: string }>(list: T[], current: T | undefined): T[] {
+  if (!current || list.some((x) => x.id === current.id)) return list;
+  return [current, ...list];
+}
+
+function MakerSelect({ guns, locked = false }: { guns: Gun[]; locked?: boolean }) {
+  const field = useField();
+  const makers = makerCounts(guns);
+  const value = makers.some((m) => m.maker === field.session.makerFilter) ? field.session.makerFilter : "All";
+  return (
+    <label className="field">
+      <span>Manufacturer</span>
+      <select value={value} disabled={locked} onChange={(e) => field.setSession({ makerFilter: e.target.value })}>
+        <option value="All">All ({guns.length})</option>
+        {makers.map((m) => (
+          <option key={m.maker} value={m.maker}>
+            {m.maker} ({m.count})
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+function PairNotice() {
+  const field = useField();
+  const pair = field.pair;
+  if (!pair) return null;
+  if (pair.blocked) return <p className="rule std" role="alert">{pair.blockReason} No DOPE is shown for this pair.</p>;
+  if (pair.needsDisclaimer) return <p className="rule caution" role="alert"><strong>CAUTION</strong>Accept the firearm's high-pressure disclaimer before DOPE is shown.</p>;
+  if (!pair.cautions.length) return null;
+  return (
+    <div className="rule caution" role="note">
+      <strong>CAUTION</strong>
+      {pair.cautions.map((c) => (
+        <p key={c}>{c}</p>
+      ))}
+    </div>
+  );
+}
+
+function BasisToggle() {
+  const field = useField();
+  return (
+    <fieldset className="choice">
+      <legend>Distance is</legend>
+      <div className="seg" role="group" aria-label="Distance basis">
+        <button type="button" aria-pressed={field.distBasis === "los"} onClick={() => field.setSession({ distBasis: "los" })}>Line of sight</button>
+        <button type="button" aria-pressed={field.distBasis === "horizontal"} onClick={() => field.setSession({ distBasis: "horizontal" })}>Horizontal</button>
+      </div>
+      <p className="hint">Line of sight is what a plain rangefinder reads. Horizontal is an angle-compensated or map distance.{field.incline ? "" : " On a level shot both are the same."}</p>
+    </fieldset>
+  );
+}
+
+function holdAt(field: ReturnType<typeof useField>, yd: number) {
+  const { card, gun, settings } = field;
+  if (!card || !gun) return null;
+  const losYd = losDistance(yd, field.incline, field.distBasis);
+  const p = atDist(card.sol.traj, losYd * 3);
+  const dropIn = p.n * 12;
+  const elev = Math.atan(-p.n / (losYd * 3)) * angularFactor(settings.adjUnit);
+  const elevTurret = Math.atan(-p.n / (losYd * 3)) * angularFactor(gun.unit);
+  const cross = field.windMph * Math.sin((field.windDeg * Math.PI) / 180);
+  const lag = p.t - (losYd * 3) / card.em.mv;
+  const driftIn = cross * 1.46667 * lag * 12;
+  const windHold = Math.atan(driftIn / (losYd * 36)) * angularFactor(settings.adjUnit);
+  const windTurret = Math.atan(driftIn / (losYd * 36)) * angularFactor(gun.unit);
+  return { p, dropIn, elev, elevTurret, driftIn, windHold, windTurret, losYd };
+}
+
+function ReticleTool() {
+  const field = useField();
+  const { settings, session, quickYd } = field;
+  const h = holdAt(field, quickYd);
+  if (!h) return null;
+  const windSide = h.windHold > 0.005 ? "hold right" : h.windHold < -0.005 ? "hold left" : "no wind hold";
+  return (
+    <div>
+      <MeasureField
+        label={"Distance (" + distLabel(settings.distUnit) + ")"}
+        internal={session.quickRange}
+        digits={0}
+        toDisplay={(n) => displayDist(n, settings.distUnit)}
+        toInternal={(n) => parseDist(n, settings.distUnit)}
+        onCommit={(quickRange) => field.setSession({ quickRange })}
+      />
+      <Reticle unit={settings.adjUnit} elev={h.elev} wind={h.windHold} />
+      <p className="summary">
+        Put the target on the circle: {fmt(Math.abs(h.elev), 1)} {settings.adjUnit} {h.elev >= 0 ? "hold over" : "hold under"} · {fmt(Math.abs(h.windHold), 1)} {settings.adjUnit} {windSide}.
+      </p>
+      <p className="hint">Generic {settings.adjUnit} hash reticle with marks every {settings.adjUnit === "MIL" ? "0.5 MIL" : "2 MOA"}. Holds assume a second-focal-plane scope at the magnification where its marks are true, or any first-focal-plane scope. Switch MOA/MIL in Settings.</p>
+    </div>
+  );
+}
+
+function TruingTool() {
+  const field = useField();
+  const { gun, load, settings, session } = field;
+  const [msg, setMsg] = useState<string | null>(null);
+  if (!gun || !load || !field.ready) return null;
+  const tune = readLoadTune(field.safe, gun.id, load.id);
+  const trued = pairTrueMv(field.safe, gun.id, load.id);
+  const baseMv = pairBaseMv(field.safe, gun.id, load.id, field.safe.notes[gun.id]);
+  const rangeYd = parseDist(parseFloat(session.trueRange) || 0, settings.distUnit);
+  function run() {
+    if (!gun || !load) return;
+    const obs = parseFloat(session.trueObserved);
+    if (!Number.isFinite(obs) || obs <= 0) {
+      setMsg("Enter how much you had to come up (or how far it dropped).");
+      return;
+    }
+    const observed = session.trueKind === "angle" ? obs : Math.atan((settings.distUnit === "m" ? obs / 2.54 : obs) / (rangeYd * 36)) * angularFactor(settings.adjUnit);
+    const res = trueMuzzleVelocity({ gun, load, tempF: field.tempF, altFt: field.altFt, pressureInHg: field.pressure, humidity: field.humidity, zeroYd: field.zeroYd, rangeYd, observed, unit: settings.adjUnit, customMv: baseMv });
+    if (!res) {
+      setMsg("No sensible speed matches that. Check the distance (it must be past your zero) and the amount.");
+      return;
+    }
+    const from = fmt(displayDist(rangeYd, settings.distUnit), 0) + " " + distLabel(settings.distUnit) + " · " + fmt(observed, 2) + " " + settings.adjUnit;
+    field.setSafe((prev) => writeLoadTune(prev, gun.id, load.id, { trueMv: String(Math.round(res.mv59)), trueFrom: from }));
+    setMsg("Before: " + fmt(res.beforeMv59, 0) + " fps (" + fmt(res.beforeElev, 2) + " " + settings.adjUnit + "). After: " + fmt(res.mv59, 0) + " fps (" + fmt(observed, 2) + " " + settings.adjUnit + ").");
+  }
+  return (
+    <div>
+      <h3>Truing</h3>
+      <p className="hint">Shoot at a known distance past your zero, then enter what it really took. The app adjusts this rifle and load's muzzle speed (stored as a 59°F value) to match.</p>
+      <MeasureField label={"Known distance (" + distLabel(settings.distUnit) + ")"} internal={session.trueRange} digits={0} toDisplay={(n) => n} toInternal={(n) => n} onCommit={(trueRange) => field.setSession({ trueRange })} disabled={settings.lockFirearm} />
+      <div className="seg" role="group" aria-label="What you measured">
+        <button type="button" aria-pressed={session.trueKind === "angle"} onClick={() => field.setSession({ trueKind: "angle" })}>Come-up ({settings.adjUnit})</button>
+        <button type="button" aria-pressed={session.trueKind === "drop"} onClick={() => field.setSession({ trueKind: "drop" })}>Drop ({dropLabel(settings.distUnit)})</button>
+      </div>
+      <MeasureField label={session.trueKind === "angle" ? "Come-up that hit (" + settings.adjUnit + ")" : "Drop below aim (" + dropLabel(settings.distUnit) + ")"} internal={session.trueObserved} digits={2} toDisplay={(n) => n} toInternal={(n) => Math.abs(n)} onCommit={(trueObserved) => field.setSession({ trueObserved })} disabled={settings.lockFirearm} />
+      <div className="split">
+        <button type="button" className="primary" onClick={run} disabled={settings.lockFirearm}>True it</button>
+        <button type="button" className="ghost" disabled={settings.lockFirearm || trued == null} onClick={() => { field.setSafe((prev) => writeLoadTune(prev, gun.id, load.id, { trueMv: undefined, trueFrom: undefined })); setMsg("Truing reset."); }}>Reset truing</button>
+      </div>
+      <p className="hint">{trued != null ? "Trued: " + fmt(trued, 0) + " fps from " + (tune.trueFrom ?? "a field check") + "." : "Not trued yet."} Without truing: {baseMv != null ? fmt(baseMv, 0) + " fps (saved)" : "catalog estimate"}.</p>
+      {msg ? <p className="summary">{msg}</p> : null}
+    </div>
+  );
+}
+
+function MinExpField({ loadId, loads }: { loadId: string; loads: Load[] }) {
+  const field = useField();
+  const load = loads.find((l) => l.id === loadId);
+  if (!load) return null;
+  const me = minExpFor(field.safe, load);
+  return (
+    <div>
+      <MeasureField
+        label={"Min expansion speed (fps, default " + (load.minExp > 0 ? load.minExp : "n/a") + ")"}
+        internal={field.safe.minExp[load.id] ?? ""}
+        digits={0}
+        toDisplay={(n) => n}
+        toInternal={(n) => Math.max(0, Math.min(3500, n))}
+        disabled={field.settings.lockFirearm}
+        onCommit={(value) =>
+          field.setSafe((prev) => {
+            const next = { ...prev.minExp };
+            if (value === "") delete next[load.id];
+            else next[load.id] = value;
+            return { ...prev, minExp: next };
+          })
+        }
+      />
+      <p className="hint">{me.user ? "Your value also tightens the game verdicts for this load." : "Leave blank for the default. Check the bullet maker's figure."}</p>
+    </div>
   );
 }

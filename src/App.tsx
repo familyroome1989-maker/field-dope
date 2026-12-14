@@ -25,6 +25,12 @@ function Shell() {
               </div>
             </div>
           </header>
+          {field.saveError ? (
+            <div className="banner error save-banner" role="alert">
+              Couldn't save to this phone's storage. Your changes work for now but may be lost when the app closes. Export a backup from Settings.{" "}
+              <button type="button" className="ghost" onClick={() => field.dismissSaveError()}>Dismiss</button>
+            </div>
+          ) : null}
           <main className="shell">
             <div className="shell-inner">
               {tab === "setup" ? <SetupPanel /> : null}

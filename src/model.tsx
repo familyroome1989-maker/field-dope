@@ -12,7 +12,10 @@ import {
   type Gun,
   type Load,
 } from "./ballistics/catalog";
-import { computeMpbr, dopeRows, driftWay, fmt, muzzleEnergy, num, relativeWindFrom, sightInClicks, solveCard, trajectorySeries, turretClicks, type DopeRow, type DriftWay } from "./ballistics/solver";
+import { computeMpbrDetail, densityAltitudeFt, dopeRows, driftWay, expansionLimitYd, fmt, losDistance, muzzleEnergy, num, relativeWindFrom, sightInClicks, solveCard, trajectorySeries, turretClicks, type DopeRow, type DriftWay, type MpbrResult } from "./ballistics/solver";
+import { checkPair, type PairCheck } from "./ballistics/safety";
+import { clampReport, clampTo } from "./limits";
+import { setKeepAwake } from "./native";
 import { evaluateSuitability, verdictCounts, type SuitRow } from "./ballistics/suitability";
 import { loadFieldConditions, sessionFromWeather, type FieldConditions } from "./weather";
 import {
@@ -31,6 +34,8 @@ import {
   type Session,
   type Settings,
   type TabId,
+  TABLE_RANGES,
+  TABLE_STEPS,
 } from "./storage";
 import {
   displayAlt,
@@ -56,8 +61,10 @@ function parseOptional(value: string): number | null {
 
 export function applyNote(gun: Gun, note: GunNote | undefined): Gun {
   if (!note) return gun;
-  const sh = parseOptional(note.sightHeightIn);
-  const click = parseOptional(note.clickValue);
+  const shRaw = parseOptional(note.sightHeightIn);
+  const clickRaw = parseOptional(note.clickValue);
+  const sh = shRaw != null && shRaw > 0 ? clampTo("sightHeightIn", shRaw) : null;
+  const click = clickRaw != null && clickRaw > 0 ? clampTo("clickValue", clickRaw) : null;
   const unit = note.turretUnit === "MOA" || note.turretUnit === "MIL" ? note.turretUnit : gun.unit;
   const nextClick = click != null && click > 0 ? click : gun.click;
   return {
@@ -71,13 +78,13 @@ export function applyNote(gun: Gun, note: GunNote | undefined): Gun {
 
 export function zeroFor(gun: Gun, note: GunNote | undefined): number {
   const saved = note ? parseOptional(note.zeroYd) : null;
-  if (saved != null && saved > 0) return saved;
+  if (saved != null && saved > 0) return clampTo("zeroYd", saved);
   return gun.zero;
 }
 
 export function customMvFor(note: GunNote | undefined): number | null {
   const saved = note ? parseOptional(note.customMv) : null;
-  return saved != null && saved > 0 ? saved : null;
+  return saved != null && saved > 0 ? clampTo("muzzleFps", saved) : null;
 }
 
 type FieldValue = {
@@ -128,6 +135,18 @@ type FieldValue = {
   resumeCompass: () => void;
   applyWeather: (conditions: import("./weather").FieldConditions) => void;
   restoreAll: (settings: Settings, safe: SafeData, session: Session) => void;
+  pair: PairCheck | null;
+  dopeOk: boolean;
+  mpbrDetail: MpbrResult | null;
+  densityAlt: number | null;
+  minExp: { fps: number; user: boolean } | null;
+  expLimitYd: number;
+  stepYd: number;
+  distBasis: "los" | "horizontal";
+  clampedFields: string[];
+  saveError: boolean;
+  dismissSaveError: () => void;
+  wakeNote: string | null;
 };
 
 const FieldContext = createContext<FieldValue | null>(null);
@@ -137,15 +156,33 @@ function inCaliber(cal: string, selected: string | null): boolean {
   return cal === selected;
 }
 
-export function pairChrono(safe: SafeData, gunId: string, loadId: string, note: GunNote | undefined): number | null {
+/** Saved speed before truing: chrono for this gun+load, else the rifle's saved speed. */
+export function pairBaseMv(safe: SafeData, gunId: string, loadId: string, note: GunNote | undefined): number | null {
   const saved = parseOptional(readLoadTune(safe, gunId, loadId).chronoMv ?? "");
-  if (saved != null && saved > 0) return saved;
+  if (saved != null && saved > 0) return clampTo("muzzleFps", saved);
   return customMvFor(note);
+}
+
+export function pairTrueMv(safe: SafeData, gunId: string, loadId: string): number | null {
+  const trued = parseOptional(readLoadTune(safe, gunId, loadId).trueMv ?? "");
+  return trued != null && trued > 0 ? clampTo("muzzleFps", trued) : null;
+}
+
+/** Speed used for the solve: trued speed, else chrono, else the rifle's saved speed. */
+export function pairChrono(safe: SafeData, gunId: string, loadId: string, note: GunNote | undefined): number | null {
+  return pairTrueMv(safe, gunId, loadId) ?? pairBaseMv(safe, gunId, loadId, note);
 }
 
 export function pairMoa(safe: SafeData, gunId: string, loadId: string): number | null {
   const saved = parseOptional(readLoadTune(safe, gunId, loadId).moa ?? "");
-  return saved != null && saved > 0 ? saved : null;
+  return saved != null && saved > 0 ? clampTo("moa", saved) : null;
+}
+
+/** Minimum expansion speed: the user's value for this load, else the load's default. */
+export function minExpFor(safe: SafeData, load: Load): { fps: number; user: boolean } {
+  const saved = parseOptional(safe.minExp[load.id] ?? "");
+  if (saved != null && saved >= 0) return { fps: clampTo("minExpFps", saved), user: true };
+  return { fps: load.minExp, user: false };
 }
 
 export function FieldProvider({ children }: { children: ReactNode }) {
@@ -153,9 +190,21 @@ export function FieldProvider({ children }: { children: ReactNode }) {
   const [safe, setSafeState] = useState<SafeData>(() => loadSafe());
   const [session, setSessionState] = useState<Session>(() => loadSession(loadSettings()));
   const [compassTracking, setCompassTracking] = useState(false);
+  const [saveError, setSaveError] = useState(false);
+  const [wakeNote, setWakeNote] = useState<string | null>(null);
 
   useEffect(() => {
-    saveSettings(settings);
+    let alive = true;
+    setKeepAwake(settings.keepAwake).then((note) => {
+      if (alive) setWakeNote(note);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [settings.keepAwake]);
+
+  useEffect(() => {
+    if (!saveSettings(settings)) setSaveError(true);
     const mode = settings.theme;
     document.documentElement.dataset.theme = mode;
     const color = mode === "dawn" ? "#140000" : mode === "dark" ? "#101510" : "#1e2a1c";
@@ -163,11 +212,11 @@ export function FieldProvider({ children }: { children: ReactNode }) {
   }, [settings]);
 
   useEffect(() => {
-    saveSafe(safe);
+    if (!saveSafe(safe)) setSaveError(true);
   }, [safe]);
 
   useEffect(() => {
-    saveSession(session);
+    if (!saveSession(session)) setSaveError(true);
   }, [session]);
 
   useEffect(() => {
@@ -243,6 +292,8 @@ export function FieldProvider({ children }: { children: ReactNode }) {
   }, [gun, safe.caliber]);
   const ammoBlocked = gun != null && loads.length === 0;
   const load = gun ? (loads.find((l) => l.id === session.loadId) ?? loads[0] ?? null) : null;
+  const pair = gun && load ? checkPair(gun, load, safe.hpAccepted) : null;
+  const dopeOk = pair != null && !pair.blocked && !pair.needsDisclaimer;
 
   const guns = useMemo(() => {
     return GUNS.filter((g) => inCaliber(g.cal, safe.caliber)).filter((g) => settings.firearmList === "library" || safe.ownedIds.includes(g.id));
@@ -255,22 +306,30 @@ export function FieldProvider({ children }: { children: ReactNode }) {
   const compareLoads = compareGun ? compatibleLoads(compareGun) : [];
   const compareLoad = compareGun ? (compareLoads.find((l) => l.id === session.compareLoadId) ?? compareLoads[0] ?? null) : null;
 
-  const tempN = parseOptional(session.temp);
-  const altN = parseOptional(session.alt);
-  const pressureN = parseOptional(session.pressure);
-  const windN = parseOptional(session.wind);
+  const clampedFields: string[] = [];
+  const clampField = (label: string, key: Parameters<typeof clampReport>[0], v: number | null) => {
+    const r = clampReport(key, v);
+    if (r.clamped) clampedFields.push(label);
+    return r.value;
+  };
+  const tempN = clampField("temperature", "tempF", parseOptional(session.temp));
+  const altN = clampField("altitude", "altFt", parseOptional(session.alt));
+  const pressureN = clampField("pressure", "pressureInHg", parseOptional(session.pressure));
+  const windN = clampField("wind", "windMph", parseOptional(session.wind));
   const inclineN = parseOptional(session.incline);
   const humidityN = parseOptional(session.humidity);
-  const ready = gun != null && load != null && tempN != null && altN != null && pressureN != null;
+  const ready = gun != null && load != null && dopeOk && tempN != null && altN != null && pressureN != null;
   const tempF = tempN ?? 59;
   const altFt = altN ?? 0;
   const pressure = pressureN ?? 29.92;
   const windMph = windN ?? 0;
   const incline = Math.max(-45, Math.min(45, inclineN ?? 0));
   const humidity = humidityN == null ? 50 : Math.max(0, Math.min(100, humidityN));
-  const maxYd = [100, 200, 300, 500].includes(parseInt(session.maxRange, 10)) ? parseInt(session.maxRange, 10) : 300;
-  const quickYd = Math.min(1000, Math.max(1, parseOptional(session.quickRange) ?? 100));
-  const vital = Math.min(20, Math.max(2, parseOptional(session.vitalIn) ?? 6));
+  const maxYd = TABLE_RANGES.includes(parseInt(session.maxRange, 10)) ? parseInt(session.maxRange, 10) : 300;
+  const stepYd = TABLE_STEPS.includes(parseInt(session.tableStep, 10)) ? parseInt(session.tableStep, 10) : 25;
+  const distBasis = session.distBasis === "horizontal" ? "horizontal" : "los";
+  const quickYd = clampTo("distanceYd", parseOptional(session.quickRange) ?? 100);
+  const vital = clampTo("vitalIn", parseOptional(session.vitalIn) ?? 6);
   const windDeg = relativeWindFrom(session.shootingDeg || 0, session.windFromDeg || 0);
   const drift = driftWay(windDeg);
 
@@ -283,7 +342,7 @@ export function FieldProvider({ children }: { children: ReactNode }) {
       altFt,
       pressureInHg: pressure,
       zeroYd,
-      maxYd: Math.max(maxYd, quickYd),
+      maxYd: Math.ceil(losDistance(Math.max(maxYd, quickYd), incline, distBasis)),
       windMph,
       windDirDeg: windDeg,
       unit: settings.adjUnit,
@@ -291,24 +350,29 @@ export function FieldProvider({ children }: { children: ReactNode }) {
       inclineDeg: incline,
       humidity,
     });
-  }, [ready, tunedGun, load, tempF, altFt, pressure, zeroYd, maxYd, quickYd, windMph, windDeg, settings.adjUnit, customMv, incline, humidity]);
+  }, [ready, tunedGun, load, tempF, altFt, pressure, zeroYd, maxYd, quickYd, windMph, windDeg, settings.adjUnit, customMv, incline, humidity, distBasis]);
 
   const rows = useMemo(() => {
     if (!card || !gun || !load) return [];
     return dopeRows(
-      { gun, load, tempF, altFt, pressureInHg: pressure, zeroYd, maxYd, windMph, windDirDeg: windDeg, unit: settings.adjUnit, customMv, inclineDeg: incline, humidity },
+      { gun, load, tempF, altFt, pressureInHg: pressure, zeroYd, maxYd, windMph, windDirDeg: windDeg, unit: settings.adjUnit, customMv, inclineDeg: incline, humidity, stepYd, distBasis },
       card,
     );
-  }, [card, gun, load, tempF, altFt, pressure, zeroYd, maxYd, windMph, windDeg, settings.adjUnit, customMv, incline, humidity]);
+  }, [card, gun, load, tempF, altFt, pressure, zeroYd, maxYd, windMph, windDeg, settings.adjUnit, customMv, incline, humidity, stepYd, distBasis]);
 
   const suit = useMemo(() => {
     if (!ready || !tunedGun || !load) return [];
-    return evaluateSuitability(tunedGun, load, tempF, altFt, zeroYd, pressure, customMv, incline, humidity);
-  }, [ready, tunedGun, load, tempF, altFt, zeroYd, pressure, customMv, incline, humidity]);
+    const me = minExpFor(safe, load);
+    return evaluateSuitability(tunedGun, load, tempF, altFt, zeroYd, pressure, customMv, incline, humidity, me.user ? me.fps : null);
+  }, [ready, tunedGun, load, tempF, altFt, zeroYd, pressure, customMv, incline, humidity, safe.minExp]);
 
   const counts = useMemo(() => verdictCounts(suit), [suit]);
-  const mpbr = useMemo(() => (ready && gun && load ? computeMpbr(gun, load, tempF, altFt, vital, pressure) : null), [ready, gun, load, tempF, altFt, vital, pressure]);
+  const mpbrDetail = useMemo(() => (ready && gun && load ? computeMpbrDetail(gun, load, tempF, altFt, vital, pressure, customMv, humidity) : null), [ready, gun, load, tempF, altFt, vital, pressure, customMv, humidity]);
+  const mpbr = mpbrDetail ? mpbrDetail.farYd : null;
   const series = useMemo(() => (card ? trajectorySeries(card, maxYd) : null), [card, maxYd]);
+  const densityAlt = ready ? densityAltitudeFt(tempF, altFt, humidity, pressure) : null;
+  const minExp = load ? minExpFor(safe, load) : null;
+  const expLimitYd = card && minExp ? expansionLimitYd(card.sol.traj, minExp.fps) : Infinity;
 
   const compareCard = useMemo(() => {
     if (!ready || !compareGun || !compareLoad || !compareRaw) return null;
@@ -335,8 +399,8 @@ export function FieldProvider({ children }: { children: ReactNode }) {
   }, [ready, tunedCompare, compareGun, compareLoad, compareRaw, safe.notes, safe.loadData, tempF, altFt, pressure, incline, humidity]);
 
   const compareMpbr = useMemo(
-    () => (ready && compareGun && compareLoad ? computeMpbr(compareGun, compareLoad, tempF, altFt, vital, pressure) : null),
-    [ready, compareGun, compareLoad, tempF, altFt, vital, pressure],
+    () => (ready && compareGun && compareLoad && compareRaw ? computeMpbrDetail(compareGun, compareLoad, tempF, altFt, vital, pressure, pairChrono(safe, compareRaw.id, compareLoad.id, safe.notes[compareRaw.id]), humidity)?.farYd ?? null : null),
+    [ready, compareGun, compareLoad, compareRaw, safe, tempF, altFt, vital, pressure, humidity],
   );
 
   const value: FieldValue = {
@@ -412,6 +476,18 @@ export function FieldProvider({ children }: { children: ReactNode }) {
       setSafeState(nextSafe);
       setSessionState(nextSession);
     },
+    pair,
+    dopeOk,
+    mpbrDetail,
+    densityAlt,
+    minExp,
+    expLimitYd,
+    stepYd,
+    distBasis,
+    clampedFields,
+    saveError,
+    dismissSaveError: () => setSaveError(false),
+    wakeNote,
   };
 
   return <FieldContext.Provider value={value}>{children}</FieldContext.Provider>;

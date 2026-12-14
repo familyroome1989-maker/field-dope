@@ -1,4 +1,4 @@
-import { GUNS, LOADS, POWER_SHOK_ID, XPR_ID, compatibleLoads, gunById, preferredLoad } from "./ballistics/catalog";
+import { GUNS, LOADS, XPR_ID, compatibleLoads, gunById, preferredLoad } from "./ballistics/catalog";
 import type { AdjUnit, DistUnit, PressureUnit, TempUnit, WindUnit } from "./units";
 
 export const SETTINGS_KEY = "field-dope-settings";
@@ -10,7 +10,7 @@ export type StartupMode = "last" | "blank";
 export type ListMode = "safe" | "library";
 export type GameMode = "mine" | "all";
 export type TabId = "setup" | "dope" | "game" | "safe" | "settings";
-export type DopeTool = "hold" | "chart" | "table" | "compare" | "sight";
+export type DopeTool = "hold" | "chart" | "table" | "compare" | "sight" | "reticle";
 
 export type WeatherSource = "auto" | "manual";
 export type WeatherRefreshMin = 0 | 5 | 10 | 15 | 30 | 60;
@@ -35,6 +35,7 @@ export type Settings = {
   lockWeather: boolean;
   lockCompass: boolean;
   appMode: AppMode;
+  keepAwake: boolean;
 };
 
 export type GunNote = {
@@ -47,7 +48,8 @@ export type GunNote = {
 };
 
 export type AppMode = "hunting" | "range";
-export type LoadTune = { chronoMv?: string; moa?: string };
+/** chronoMv: measured speed. trueMv: speed from truing (wins over chrono). Both are 59°F values. */
+export type LoadTune = { chronoMv?: string; moa?: string; trueMv?: string; trueFrom?: string };
 
 export type SafeData = {
   ownedIds: string[];
@@ -55,6 +57,10 @@ export type SafeData = {
   notes: Record<string, GunNote>;
   myGameIds: string[];
   loadData: Record<string, Record<string, LoadTune>>;
+  /** User-set minimum expansion speed (fps) per load id. */
+  minExp: Record<string, string>;
+  /** Custom firearms whose one-time high-pressure disclaimer was accepted (reserved for custom firearms). */
+  hpAccepted: string[];
 };
 
 export type Session = {
@@ -84,6 +90,14 @@ export type Session = {
   compassOverride: boolean;
   tab: TabId;
   tool: DopeTool;
+  tableStep: string;
+  distBasis: "los" | "horizontal";
+  makerFilter: string;
+  gunSearch: string;
+  loadSearch: string;
+  trueRange: string;
+  trueObserved: string;
+  trueKind: "angle" | "drop";
 };
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -103,6 +117,7 @@ export const DEFAULT_SETTINGS: Settings = {
     lockWeather: false,
     lockCompass: false,
     appMode: "hunting",
+    keepAwake: false,
   };
 
 export function emptyNote(): GunNote {
@@ -113,7 +128,10 @@ export function writeGunNote(notes: Record<string, GunNote>, id: string, patch: 
   return { ...notes, [id]: { ...(notes[id] ?? emptyNote()), ...patch } };
 }
 
-export const DEFAULT_SAFE: SafeData = { ownedIds: [], caliber: null, notes: {}, myGameIds: [], loadData: {} };
+export const DEFAULT_SAFE: SafeData = { ownedIds: [], caliber: null, notes: {}, myGameIds: [], loadData: {}, minExp: {}, hpAccepted: [] };
+
+export const TABLE_RANGES = [100, 200, 300, 500, 600, 800, 1000];
+export const TABLE_STEPS = [10, 25, 50, 100];
 
 function sessionShape(gunId: string, loadId: string): Session {
   return {
@@ -143,6 +161,14 @@ function sessionShape(gunId: string, loadId: string): Session {
     compassOverride: false,
     tab: "setup",
     tool: "hold",
+    tableStep: "25",
+    distBasis: "los",
+    makerFilter: "All",
+    gunSearch: "",
+    loadSearch: "",
+    trueRange: "300",
+    trueObserved: "",
+    trueKind: "angle",
   };
 }
 
@@ -157,7 +183,7 @@ export function blankSession(): Session {
 }
 
 const TABS: TabId[] = ["setup", "dope", "game", "safe", "settings"];
-const TOOLS: DopeTool[] = ["hold", "chart", "table", "compare", "sight"];
+const TOOLS: DopeTool[] = ["hold", "chart", "table", "compare", "sight", "reticle"];
 
 function readJson<T>(key: string): T | null {
   try {
@@ -169,8 +195,18 @@ function readJson<T>(key: string): T | null {
   }
 }
 
+function asObject<T>(value: unknown): T | null {
+  return value && typeof value === "object" && !Array.isArray(value) ? (value as T) : null;
+}
+
+const str = (v: unknown): string | undefined => (typeof v === "string" ? v : typeof v === "number" && Number.isFinite(v) ? String(v) : undefined);
+
 export function loadSettings(): Settings {
-  const raw = readJson<Partial<Settings>>(SETTINGS_KEY);
+  return sanitizeSettings(readJson<unknown>(SETTINGS_KEY));
+}
+
+export function sanitizeSettings(input: unknown): Settings {
+  const raw = asObject<Partial<Settings>>(input);
   const theme: ThemeChoice = raw?.theme === "dark" || raw?.theme === "dawn" || raw?.theme === "light" ? raw.theme : "light";
   return {
     startup: raw?.startup === "blank" ? "blank" : "last",
@@ -189,22 +225,35 @@ export function loadSettings(): Settings {
     lockWeather: raw?.lockWeather === true,
     lockCompass: raw?.lockCompass === true,
     appMode: raw?.appMode === "range" ? "range" : "hunting",
+    keepAwake: raw?.keepAwake === true,
   };
 }
 
 export function loadSafe(): SafeData {
-  const raw = readJson<Partial<SafeData>>(SAFE_KEY);
+  return sanitizeSafe(readJson<unknown>(SAFE_KEY));
+}
+
+export function sanitizeSafe(input: unknown): SafeData {
+  const raw = asObject<Partial<SafeData>>(input);
   const ownedIds = Array.isArray(raw?.ownedIds) ? raw.ownedIds.filter((id) => GUNS.some((g) => g.id === id)) : [];
-  const myGameIds = Array.isArray(raw?.myGameIds) ? raw.myGameIds.filter((id) => typeof id === "string") : [];
+  const myGameIds = Array.isArray(raw?.myGameIds) ? raw.myGameIds.filter((id): id is string => typeof id === "string") : [];
   const legacyCalibers = (raw as { calibers?: unknown } | null)?.calibers;
   let caliber: string | null = null;
   if (typeof raw?.caliber === "string" && raw.caliber) caliber = raw.caliber;
   else if (Array.isArray(legacyCalibers) && legacyCalibers.length === 1 && typeof legacyCalibers[0] === "string") caliber = legacyCalibers[0];
   const notes: Record<string, GunNote> = {};
   if (raw?.notes && typeof raw.notes === "object") {
-    for (const [id, note] of Object.entries(raw.notes)) {
+    for (const [id, value] of Object.entries(raw.notes)) {
+      const note = asObject<Record<string, unknown>>(value);
       if (!GUNS.some((g) => g.id === id) || !note) continue;
-      notes[id] = { ...emptyNote(), ...note, turretUnit: note.turretUnit === "MOA" || note.turretUnit === "MIL" ? note.turretUnit : "" };
+      notes[id] = {
+        zeroYd: str(note.zeroYd) ?? "",
+        sightHeightIn: str(note.sightHeightIn) ?? "",
+        customMv: str(note.customMv) ?? "",
+        clickValue: str(note.clickValue) ?? "",
+        turretUnit: note.turretUnit === "MOA" || note.turretUnit === "MIL" ? note.turretUnit : "",
+        notes: str(note.notes) ?? "",
+      };
     }
   }
   const loadData: SafeData["loadData"] = {};
@@ -212,16 +261,24 @@ export function loadSafe(): SafeData {
     for (const [gunId, tunes] of Object.entries(raw.loadData)) {
       if (!tunes || typeof tunes !== "object") continue;
       loadData[gunId] = {};
-      for (const [loadId, tune] of Object.entries(tunes)) {
-        if (!tune || typeof tune !== "object") continue;
+      for (const [loadId, value] of Object.entries(tunes as Record<string, unknown>)) {
+        const tune = asObject<Record<string, unknown>>(value);
+        if (!tune) continue;
         loadData[gunId][loadId] = {
-          chronoMv: typeof tune.chronoMv === "string" ? tune.chronoMv : undefined,
-          moa: typeof tune.moa === "string" ? tune.moa : undefined,
+          chronoMv: str(tune.chronoMv),
+          moa: str(tune.moa),
+          trueMv: str(tune.trueMv),
+          trueFrom: str(tune.trueFrom),
         };
       }
     }
   }
-  return { ownedIds, caliber, notes, myGameIds, loadData };
+  const minExp: Record<string, string> = {};
+  const rawMin = asObject<Record<string, unknown>>(raw?.minExp);
+  if (rawMin) for (const [id, v] of Object.entries(rawMin)) if (LOADS.some((l) => l.id === id) && str(v) != null) minExp[id] = str(v)!;
+  // Only custom firearms can carry a disclaimer acceptance; built-in firearms never do.
+  const hpAccepted = Array.isArray(raw?.hpAccepted) ? raw.hpAccepted.filter((id): id is string => typeof id === "string" && !GUNS.some((g) => g.id === id)) : [];
+  return { ownedIds, caliber, notes, myGameIds, loadData, minExp, hpAccepted };
 }
 
 export function readLoadTune(safe: SafeData, gunId: string, loadId: string): LoadTune {
@@ -245,8 +302,9 @@ function wrapDeg(value: unknown, fallback: number): number {
   return ((n % 360) + 360) % 360;
 }
 
-export function resolveStartupSession(settings: Settings, stored: Partial<Session> | null): Session {
+export function resolveStartupSession(settings: Settings, input: Partial<Session> | null): Session {
   if (settings.startup === "blank") return blankSession();
+  const stored = asObject<Partial<Session>>(input);
   if (!stored?.gunId || !GUNS.some((g) => g.id === stored.gunId)) return blankSession();
   const gun = GUNS.find((g) => g.id === stored.gunId)!;
   const loads = compatibleLoads(gun);
@@ -274,6 +332,25 @@ export function resolveStartupSession(settings: Settings, stored: Partial<Sessio
     weatherOverride: stored.weatherOverride === true,
     compassOverride: stored.compassOverride === true,
     region: typeof stored.region === "string" ? stored.region : "All",
+    wind: str(stored.wind) ?? "10",
+    incline: str(stored.incline) ?? "0",
+    temp: str(stored.temp) ?? "59",
+    alt: str(stored.alt) ?? "0",
+    pressure: str(stored.pressure) ?? "29.92",
+    maxRange: TABLE_RANGES.includes(Number(stored.maxRange)) ? String(Number(stored.maxRange)) : "300",
+    tableStep: TABLE_STEPS.includes(Number(stored.tableStep)) ? String(Number(stored.tableStep)) : "25",
+    distBasis: stored.distBasis === "horizontal" ? "horizontal" : "los",
+    makerFilter: typeof stored.makerFilter === "string" ? stored.makerFilter : "All",
+    gunSearch: typeof stored.gunSearch === "string" ? stored.gunSearch : "",
+    loadSearch: typeof stored.loadSearch === "string" ? stored.loadSearch : "",
+    quickRange: str(stored.quickRange) ?? "185",
+    vitalIn: str(stored.vitalIn) ?? "6",
+    sightRange: str(stored.sightRange) ?? "100",
+    sightLow: str(stored.sightLow) ?? "2.5",
+    sightRight: str(stored.sightRight) ?? "1",
+    trueRange: str(stored.trueRange) ?? "300",
+    trueObserved: str(stored.trueObserved) ?? "",
+    trueKind: stored.trueKind === "drop" ? "drop" : "angle",
   };
 }
 
@@ -287,28 +364,26 @@ export function loadSession(settings: Settings): Session {
   return resolveStartupSession(settings, readJson<Partial<Session>>(SESSION_KEY));
 }
 
-export function saveSettings(settings: Settings): void {
+function write(key: string, value: unknown): boolean {
   try {
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    localStorage.setItem(key, JSON.stringify(value));
+    return true;
   } catch {
-    // Storage can be blocked in private mode.
+    // Private mode or a full disk. The caller shows a warning.
+    return false;
   }
 }
 
-export function saveSafe(safe: SafeData): void {
-  try {
-    localStorage.setItem(SAFE_KEY, JSON.stringify(safe));
-  } catch {
-    // Ignore quota errors; the in-memory safe still works.
-  }
+export function saveSettings(settings: Settings): boolean {
+  return write(SETTINGS_KEY, settings);
 }
 
-export function saveSession(session: Session): void {
-  try {
-    localStorage.setItem(SESSION_KEY, JSON.stringify(session));
-  } catch {
-    // Ignore quota errors.
-  }
+export function saveSafe(safe: SafeData): boolean {
+  return write(SAFE_KEY, safe);
+}
+
+export function saveSession(session: Session): boolean {
+  return write(SESSION_KEY, session);
 }
 
 export type BackupFile = { kind: "field-dope"; settings: Settings; safe: SafeData; session: Session };
@@ -317,15 +392,21 @@ export function exportBackup(settings: Settings, safe: SafeData, session: Sessio
   return { kind: "field-dope", settings, safe, session };
 }
 
+/**
+ * Reads a backup file and runs every part through the same checks as app startup, so an old,
+ * partial, or hand-edited backup cannot crash the app or restore a blocked gun/load pair.
+ */
 export function parseBackup(text: string): BackupFile | null {
+  let raw: Record<string, unknown> | null;
   try {
-    const raw = JSON.parse(text) as Partial<BackupFile>;
-    if (raw.kind !== "field-dope" || !raw.settings || !raw.safe || !raw.session) return null;
-    return raw as BackupFile;
+    raw = asObject<Record<string, unknown>>(JSON.parse(text));
   } catch {
     return null;
   }
+  if (!raw || raw.kind !== "field-dope") return null;
+  if (!raw.settings && !raw.safe && !raw.session) return null;
+  const settings = sanitizeSettings(raw.settings);
+  const safe = sanitizeSafe(raw.safe);
+  const session = resolveStartupSession({ ...settings, startup: "last" }, asObject<Partial<Session>>(raw.session));
+  return { kind: "field-dope", settings, safe, session };
 }
-
-export const POWER_SHOK = POWER_SHOK_ID;
-export const ANY_LOAD = LOADS;

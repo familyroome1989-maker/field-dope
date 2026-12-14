@@ -1,20 +1,10 @@
-import type { Gun, Load } from "./catalog";
+import { isBlockedPair, type Gun, type Load } from "./catalog";
 import { DRAG } from "./drag";
 
 export type Sample = { s: number; n: number; v: number; t: number };
 
 export const STANDARD_PRESSURE_INHG = 29.92;
 export const HUMIDITY_PERCENT = 50;
-
-/** hPa (millibar) → inches of mercury. 1013.25 hPa = 29.92 inHg. */
-export function hPaToInHg(hPa: number): number {
-  return hPa * 0.029529983071445;
-}
-
-/** Meters → feet. */
-export function metersToFeet(meters: number): number {
-  return meters * 3.280839895013123;
-}
 
 export function cdAt(mach: number, g7: boolean): number {
   const col = g7 ? 2 : 1;
@@ -44,6 +34,13 @@ export function densityRatio(tempF: number, altFt: number, rh: number, pressureI
   const c = ((tempF - 32) * 5) / 9;
   const pv = 0.18034 * Math.exp((17.27 * c) / (c + 237.3));
   return ((p - 0.3783 * (rh / 100) * pv) / 29.92) * (518.67 / (tempF + 459.67));
+}
+
+/** Density altitude (ft) from the same air-density model the solver uses. */
+export function densityAltitudeFt(tempF: number, altFt: number, rh: number, pressureInHg = STANDARD_PRESSURE_INHG): number {
+  const sigma = densityRatio(tempF, altFt, rh, pressureInHg);
+  if (!(sigma > 0)) return NaN;
+  return 145442.16 * (1 - Math.pow(sigma, 0.234969));
 }
 
 export function speedOfSound(tempF: number): number {
@@ -142,7 +139,20 @@ export type CardInput = {
   customMv?: number | null;
   inclineDeg?: number;
   humidity?: number;
+  /** Table spacing in yards (10, 25, 50, or 100). */
+  stepYd?: number;
+  /** "horizontal": row distances are horizontal; the solve uses the longer line-of-sight distance. */
+  distBasis?: DistBasis;
 };
+
+export type DistBasis = "los" | "horizontal";
+
+/** Line-of-sight distance for a distance given on the chosen basis. */
+export function losDistance(yd: number, inclineDeg: number, basis: DistBasis = "los"): number {
+  if (basis !== "horizontal") return yd;
+  const c = Math.cos((Math.abs(inclineDeg) * Math.PI) / 180);
+  return c > 0.05 ? yd / c : yd;
+}
 
 export type CardSolution = {
   rho: number;
@@ -154,7 +164,9 @@ export type CardSolution = {
 };
 
 /** The displayed card integrates at least to 500 yd, level-zeroed, then fired at the incline. */
-export function solveCard(input: CardInput): CardSolution {
+export function solveCard(input: CardInput): CardSolution | null {
+  // Final safety guard: a blocked gun/load pair never produces DOPE, even when called directly.
+  if (isBlockedPair(input.gun, input.load)) return null;
   const rho = densityRatio(input.tempF, input.altFt, input.humidity ?? HUMIDITY_PERCENT, input.pressureInHg);
   const sos = speedOfSound(input.tempF);
   const em = effectiveMv(input.gun, input.load, input.tempF, input.customMv);
@@ -173,6 +185,8 @@ export type DopeRow = {
   driftIn: number;
   windHold: number;
   time: number;
+  /** Line-of-sight distance actually solved for this row. */
+  losYd: number;
 };
 
 export function angularFactor(unit: "MOA" | "MIL"): number {
@@ -183,7 +197,9 @@ export function dopeRows(input: CardInput, card: CardSolution): DopeRow[] {
   const cross = input.windMph * Math.sin((input.windDirDeg * Math.PI) / 180);
   const ang = angularFactor(input.unit);
   const rows: DopeRow[] = [];
-  for (let r = 25; r <= input.maxYd; r += 25) {
+  const step = [10, 25, 50, 100].includes(input.stepYd ?? 25) ? (input.stepYd ?? 25) : 25;
+  for (let label = step; label <= input.maxYd + 1e-9; label += step) {
+    const r = losDistance(label, input.inclineDeg ?? 0, input.distBasis);
     const p = atDist(card.sol.traj, r * 3);
     const dropIn = p.n * 12;
     const distIn = r * 36;
@@ -192,16 +208,22 @@ export function dopeRows(input: CardInput, card: CardSolution): DopeRow[] {
     const driftIn = cross * 1.46667 * lag * 12;
     const windHold = Math.atan(driftIn / distIn) * ang;
     const energy = muzzleEnergy(input.load.wt, p.v);
-    rows.push({ yards: r, velocity: p.v, energy, dropIn, elev, driftIn, windHold, time: p.t });
+    rows.push({ yards: label, velocity: p.v, energy, dropIn, elev, driftIn, windHold, time: p.t, losYd: r });
   }
   return rows;
+}
+
+/** A round label spacing (a multiple of the chart step) giving about 4–6 labels for any range. */
+export function chartLabelStep(maxYd: number): number {
+  const candidates = maxYd > 300 ? [50, 100, 200, 250, 500] : [25, 50, 100];
+  return candidates.find((c) => maxYd / c <= 6) ?? candidates[candidates.length - 1];
 }
 
 export type ChartPoint = { yards: number; dropIn: number; label: string };
 
 export function trajectorySeries(card: CardSolution, maxYd: number): { points: ChartPoint[]; floor: number; ceiling: number } {
   const chartStep = maxYd > 300 ? 10 : 5;
-  const labelEvery = maxYd / 5;
+  const labelEvery = chartLabelStep(maxYd);
   const points: ChartPoint[] = [];
   for (let r = 0; r <= maxYd; r += chartStep) {
     const p = atDist(card.sol.traj, r * 3);
@@ -219,20 +241,24 @@ export function trajectorySeries(card: CardSolution, maxYd: number): { points: C
   return { points, floor, ceiling };
 }
 
+export type MpbrResult = { farYd: number; nearYd: number; bestZeroYd: number; nearZeroYd: number; peakYd: number; peakIn: number };
+
 // Max point-blank range for a vital zone: find the far zero whose trajectory peak equals +vital/2,
 // then the distance past the far zero where the path falls to -vital/2.
-export function computeMpbr(gun: Gun, load: Load, tempF: number, altFt: number, vital: number, pressureInHg = STANDARD_PRESSURE_INHG): number {
-  const rho = densityRatio(tempF, altFt, HUMIDITY_PERCENT, pressureInHg);
+export function computeMpbrDetail(gun: Gun, load: Load, tempF: number, altFt: number, vital: number, pressureInHg = STANDARD_PRESSURE_INHG, customMv?: number | null, rh = HUMIDITY_PERCENT): MpbrResult | null {
+  if (isBlockedPair(gun, load)) return null;
+  const rho = densityRatio(tempF, altFt, rh, pressureInHg);
   const sos = speedOfSound(tempF);
-  const em = effectiveMv(gun, load, tempF);
+  const em = effectiveMv(gun, load, tempF, customMv);
   const g7 = load.drag === "G7";
   const bc = g7 ? load.g7 : load.g1;
   const halfFt = vital / 2 / 12;
-  const peakOf = (zeroYd: number): { peak: number; traj: Sample[] } => {
-    const sol = solveTrajectory(em.mv, bc, g7, rho, sos, zeroYd, gun.sh, 600);
+  const peakOf = (zeroYd: number): { peak: number; peakS: number; traj: Sample[] } => {
+    const sol = solveTrajectory(em.mv, bc, g7, rho, sos, zeroYd, gun.sh, 1000);
     let peak = -Infinity;
-    for (const p of sol.traj) if (p.n > peak) peak = p.n;
-    return { peak, traj: sol.traj };
+    let peakS = 0;
+    for (const p of sol.traj) if (p.n > peak) { peak = p.n; peakS = p.s; }
+    return { peak, peakS, traj: sol.traj };
   };
   let lo = 10;
   let hi = 600;
@@ -244,18 +270,94 @@ export function computeMpbr(gun: Gun, load: Load, tempF: number, altFt: number, 
       else lo = mid;
     }
   }
-  const traj = peakOf(lo).traj;
+  const best = peakOf(lo);
+  const traj = best.traj;
   let far = 0;
+  let near = 0;
+  let nearZero = 0;
   let seenPeak = false;
   for (let i = 1; i < traj.length; i++) {
-    if (traj[i].n >= halfFt * 0.5) seenPeak = true;
-    if (seenPeak && traj[i - 1].n >= -halfFt && traj[i].n < -halfFt) {
-      const f = (traj[i - 1].n + halfFt) / (traj[i - 1].n - traj[i].n);
-      far = (traj[i - 1].s + f * (traj[i].s - traj[i - 1].s)) / 3;
+    const a = traj[i - 1];
+    const b = traj[i];
+    if (near === 0 && a.n < -halfFt && b.n >= -halfFt) near = (a.s + ((-halfFt - a.n) / (b.n - a.n)) * (b.s - a.s)) / 3;
+    if (nearZero === 0 && a.n < 0 && b.n >= 0) nearZero = (a.s + (-a.n / (b.n - a.n)) * (b.s - a.s)) / 3;
+    if (b.n >= halfFt * 0.5) seenPeak = true;
+    if (seenPeak && a.n >= -halfFt && b.n < -halfFt) {
+      const f = (a.n + halfFt) / (a.n - b.n);
+      far = (a.s + f * (b.s - a.s)) / 3;
       break;
     }
   }
-  return far;
+  return { farYd: far, nearYd: near, bestZeroYd: lo, nearZeroYd: nearZero, peakYd: best.peakS / 3, peakIn: best.peak * 12 };
+}
+
+export function computeMpbr(gun: Gun, load: Load, tempF: number, altFt: number, vital: number, pressureInHg = STANDARD_PRESSURE_INHG, customMv?: number | null, rh = HUMIDITY_PERCENT): number {
+  return computeMpbrDetail(gun, load, tempF, altFt, vital, pressureInHg, customMv, rh)?.farYd ?? 0;
+}
+
+/** Farthest distance (yd, line of sight) where the bullet is still at or above minExp fps. Infinity if never below within the trajectory. */
+export function expansionLimitYd(traj: Sample[], minExp: number): number {
+  if (!(minExp > 0)) return Infinity;
+  for (let i = 1; i < traj.length; i++) {
+    if (traj[i].v < minExp) {
+      const a = traj[i - 1];
+      const b = traj[i];
+      if (a.v < minExp) return a.s / 3;
+      const f = (a.v - minExp) / (a.v - b.v);
+      return (a.s + f * (b.s - a.s)) / 3;
+    }
+  }
+  return Infinity;
+}
+
+export type TruingInput = {
+  gun: Gun;
+  load: Load;
+  tempF: number;
+  altFt: number;
+  pressureInHg: number;
+  humidity: number;
+  zeroYd: number;
+  rangeYd: number;
+  /** Observed come-up at rangeYd, in unit (positive = dial up / hold over). */
+  observed: number;
+  unit: "MOA" | "MIL";
+  customMv?: number | null;
+};
+
+/** Elevation (in unit) needed at rangeYd for a given muzzle velocity (actual, at temperature). */
+function elevAt(mv: number, t: TruingInput): number {
+  const rho = densityRatio(t.tempF, t.altFt, t.humidity, t.pressureInHg);
+  const sos = speedOfSound(t.tempF);
+  const g7 = t.load.drag === "G7";
+  const bc = g7 ? t.load.g7 : t.load.g1;
+  const sol = solveTrajectory(mv, bc, g7, rho, sos, t.zeroYd, t.gun.sh, Math.max(t.rangeYd, 300));
+  const p = atDist(sol.traj, t.rangeYd * 3);
+  return Math.atan(-p.n / (t.rangeYd * 3)) * angularFactor(t.unit);
+}
+
+/**
+ * Truing: finds the muzzle velocity that reproduces the observed come-up at a known distance.
+ * Returns the trued velocity as a 59°F value (same convention as saved chrono speeds), or null if no
+ * velocity between 40% and 160% of the current one fits.
+ */
+export function trueMuzzleVelocity(t: TruingInput): { mv59: number; beforeMv59: number; beforeElev: number } | null {
+  if (isBlockedPair(t.gun, t.load)) return null;
+  if (!(t.rangeYd > t.zeroYd) || !Number.isFinite(t.observed)) return null;
+  const now = effectiveMv(t.gun, t.load, t.tempF, t.customMv).mv;
+  const tempAdj = (t.tempF - 59) * t.load.tc;
+  let lo = Math.max(300, now * 0.4);
+  let hi = Math.min(6000, now * 1.6);
+  const fLo = elevAt(lo, t) - t.observed;
+  const fHi = elevAt(hi, t) - t.observed;
+  if (!(fLo >= 0 && fHi <= 0)) return null;
+  for (let i = 0; i < 40; i++) {
+    const mid = (lo + hi) / 2;
+    if (elevAt(mid, t) - t.observed > 0) lo = mid;
+    else hi = mid;
+  }
+  const mv = (lo + hi) / 2;
+  return { mv59: mv - tempAdj, beforeMv59: now - tempAdj, beforeElev: elevAt(now, t) };
 }
 
 /** Degrees clockwise from the line of fire to the direction the wind comes from. 90° is from the shooter's right. */

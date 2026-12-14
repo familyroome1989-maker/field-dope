@@ -73,3 +73,41 @@ export async function shareNativeCard(blob: Blob, text: string): Promise<NativeS
     return "fallback";
   }
 }
+
+let wakeSentinel: { release: () => Promise<void> } | null = null;
+let wakeWanted = false;
+
+async function requestWebWakeLock(): Promise<boolean> {
+  const nav = navigator as Navigator & { wakeLock?: { request: (type: "screen") => Promise<{ release: () => Promise<void> }> } };
+  if (!nav.wakeLock) return false;
+  try {
+    wakeSentinel = await nav.wakeLock.request("screen");
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Keeps the screen on while the app is open (Settings toggle). Uses the Screen Wake Lock API,
+ * which iOS WebViews and Safari support. The lock drops when the app is hidden, so it is
+ * requested again when the app comes back. Returns a note when it is not available.
+ */
+export async function setKeepAwake(on: boolean): Promise<string | null> {
+  wakeWanted = on;
+  if (typeof document === "undefined") return null;
+  if (!on) {
+    const s = wakeSentinel;
+    wakeSentinel = null;
+    await s?.release().catch(() => undefined);
+    return null;
+  }
+  const ok = await requestWebWakeLock();
+  return ok ? null : "Keep screen awake isn't supported on this device. Set Auto-Lock longer in iPhone Settings instead.";
+}
+
+if (typeof document !== "undefined") {
+  document.addEventListener("visibilitychange", () => {
+    if (wakeWanted && document.visibilityState === "visible") void requestWebWakeLock();
+  });
+}

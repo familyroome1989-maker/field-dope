@@ -611,3 +611,19 @@ textarea { width: 100%; font: inherit; font-size: 16px; color: inherit; backgrou
   .switch { margin-top: 12px; }
   .seg.presets { grid-template-columns: 1fr 1fr; }
 }
+
+/* v1.1 additions */
+.pill.caution { background: var(--warn-bg); color: var(--warn); border: 1px solid var(--warn); }
+.rule.caution { background: var(--warn-bg); color: var(--warn); border-left: 4px solid var(--warn); }
+.rule.caution strong { display: block; letter-spacing: 0.08em; }
+.dope-table tr.beyond-exp td, .range-card.beyond-exp { background: var(--bad-bg); color: var(--bad); }
+.reticle { display: block; width: 100%; max-width: 320px; margin: 8px auto; aspect-ratio: 1; }
+.ret-ring { fill: var(--field); stroke: var(--line); stroke-width: 2; }
+.ret-line { stroke: var(--ink); stroke-width: 1.4; }
+.ret-num { fill: var(--muted); font-size: 11px; }
+.ret-hold { fill: none; stroke: var(--accent); stroke-width: 3; }
+.ret-hold-dot { fill: var(--accent); }
+.search-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+@media (max-width: 380px) { .search-row { grid-template-columns: minmax(0, 1fr); } }
+.save-banner { margin: 8px 12px 0; }
+.version { color: var(--muted); font-size: 0.85rem; }

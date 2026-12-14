@@ -8,9 +8,10 @@ type Props = {
   zeroYd: number;
   maxYd: number;
   vitalIn?: number;
+  distUnit?: "yd" | "m";
 };
 
-export function TrajectoryChart({ points, floor, ceiling, zeroYd, maxYd, vitalIn = 0 }: Props) {
+export function TrajectoryChart({ points, floor, ceiling, zeroYd, maxYd, vitalIn = 0, distUnit = "yd" }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(340);
 
@@ -76,14 +77,14 @@ export function TrajectoryChart({ points, floor, ceiling, zeroYd, maxYd, vitalIn
         <path className="trace" d={line} />
         {xLabels.map((p) => (
           <text key={p.yards} className="axis" x={xOf(p.yards)} y={h - 26} textAnchor="middle">
-            {p.label}
+            {distUnit === "m" ? Math.round(p.yards * 0.9144) : p.label}
           </text>
         ))}
         <text className="axis-title" x={14} y={pad.t + innerH / 2} transform={`rotate(-90 14 ${pad.t + innerH / 2})`} textAnchor="middle">
           Drop (in)
         </text>
         <text className="axis-title" x={pad.l + innerW / 2} y={h - 8} textAnchor="middle">
-          Distance (yd)
+          Distance ({distUnit})
         </text>
       </svg>
     </div>
