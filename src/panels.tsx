@@ -366,55 +366,13 @@ export function TableTool() {
   const { rows, gun, settings, session } = field;
   const [open, setOpen] = useState(false);
   const [full, setFull] = useState(false);
+  const [opts, setOpts] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   if (!gun) return null;
   // Expansion only matters on game: no shading in range (paper / steel) mode.
   const beyond = (row: DopeRow) => settings.appMode === "hunting" && field.minExp != null && field.minExp.fps > 0 && row.velocity < field.minExp.fps;
   return (
     <div>
-      <fieldset className="choice">
-        <legend>Table out to ({distLabel(settings.distUnit)})</legend>
-        <div className="seg wrap" role="group" aria-label="Table length">
-          {TABLE_RANGES.map((r) => (
-            <button key={r} type="button" aria-pressed={session.maxRange === String(r)} onClick={() => field.setSession({ maxRange: String(r) })}>
-              {settings.distUnit === "m" ? Math.round(displayDist(r, "m")) : r}
-            </button>
-          ))}
-        </div>
-      </fieldset>
-      <fieldset className="choice">
-        <legend>Step</legend>
-        <div className="seg" role="group" aria-label="Table step">
-          {TABLE_STEPS.map((s) => (
-            <button key={s} type="button" aria-pressed={session.tableStep === String(s)} onClick={() => field.setSession({ tableStep: String(s) })}>
-              {s}
-            </button>
-          ))}
-        </div>
-      </fieldset>
-      <BasisToggle />
-      {settings.appMode === "hunting" && field.minExp && field.minExp.fps > 0 ? <p className="hint"><strong>Expansion limit {Number.isFinite(field.expLimitYd) ? "about " + fmt(displayDist(field.expLimitYd, settings.distUnit), 0) + " " + distLabel(settings.distUnit) : "beyond the table"}.</strong> Shaded rows are below {fmt(field.minExp.fps, 0)} fps, {field.minExp.user ? "the minimum expansion speed you set" : field.expInfo?.estimate ? "a conservative estimate plus a safety margin (no maker figure)" : "the bullet maker's minimum plus a safety margin"}.</p> : null}
-      <div className="split">
-        <button type="button" className="ghost" onClick={() => setOpen(true)}>
-          Print / Save PDF
-        </button>
-        <button
-          type="button"
-          className="ghost"
-          onClick={() => {
-            const csv = dopeCsv(field);
-            void shareText(csv, "field-dope-table.csv", "text/csv").then((r) => setNote(r === "copied" ? "Copied the table as CSV." : r === "failed" ? "Couldn't export. Try Print / Save PDF." : null));
-          }}
-        >
-          Export CSV
-        </button>
-      </div>
-      {note ? <p className="hint">{note}</p> : null}
-      {open ? <PocketModal onClose={() => setOpen(false)} /> : null}
-      <div className="compact-head">
-        <span className="hint">{full ? "All columns. Scroll sideways." : "Hold, clicks, and wind. Tap All columns for the rest."}</span>
-        <button type="button" className="ghost small" aria-pressed={full} onClick={() => setFull((v) => !v)}>{full ? "Fewer columns" : "All columns"}</button>
-      </div>
       {!full ? (
         <div className="table-scroll compact-table">
           <table>
@@ -480,10 +438,63 @@ export function TableTool() {
           </tbody>
         </table>
       </div>
+      <div className="table-bar">
+        <span className="table-summary">
+          {"Out to " + fmt(displayDist(parseFloat(session.maxRange) || 0, settings.distUnit), 0) + " " + distLabel(settings.distUnit) + " · every " + session.tableStep + " " + distLabel(settings.distUnit)}
+        </span>
+        <span className="table-bar-actions">
+          <button type="button" className="ghost small" aria-expanded={opts} aria-controls="table-options" onClick={() => setOpts((v) => !v)}>{opts ? "Done" : "Table options"}</button>
+          <button type="button" className="ghost small" aria-pressed={full} onClick={() => setFull((v) => !v)}>{full ? "Fewer columns" : "All columns"}</button>
+        </span>
+      </div>
+      {opts ? (
+        <div className="table-options" id="table-options">
+        <fieldset className="choice">
+          <legend>Table out to ({distLabel(settings.distUnit)})</legend>
+          <div className="seg wrap" role="group" aria-label="Table length">
+            {TABLE_RANGES.map((r) => (
+              <button key={r} type="button" aria-pressed={session.maxRange === String(r)} onClick={() => field.setSession({ maxRange: String(r) })}>
+                {settings.distUnit === "m" ? Math.round(displayDist(r, "m")) : r}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+        <fieldset className="choice">
+          <legend>Step</legend>
+          <div className="seg" role="group" aria-label="Table step">
+            {TABLE_STEPS.map((s) => (
+              <button key={s} type="button" aria-pressed={session.tableStep === String(s)} onClick={() => field.setSession({ tableStep: String(s) })}>
+                {s}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+        <BasisToggle />
+        <div className="split">
+          <button type="button" className="ghost" onClick={() => setOpen(true)}>
+            Print / Save PDF
+          </button>
+          <button
+            type="button"
+            className="ghost"
+            onClick={() => {
+              const csv = dopeCsv(field);
+              void shareText(csv, "field-dope-table.csv", "text/csv").then((r) => setNote(r === "copied" ? "Copied the table as CSV." : r === "failed" ? "Couldn't export. Try Print / Save PDF." : null));
+            }}
+          >
+            Export CSV
+          </button>
+        </div>
+        {note ? <p className="hint">{note}</p> : null}
+        {open ? <PocketModal onClose={() => setOpen(false)} /> : null}
+        </div>
+      ) : null}
+      {settings.appMode === "hunting" && field.minExp && field.minExp.fps > 0 ? <p className="hint"><strong>Expansion limit {Number.isFinite(field.expLimitYd) ? "about " + fmt(displayDist(field.expLimitYd, settings.distUnit), 0) + " " + distLabel(settings.distUnit) : "beyond the table"}.</strong> Shaded rows are below {fmt(field.minExp.fps, 0)} fps, {field.minExp.user ? "the minimum expansion speed you set" : field.expInfo?.estimate ? "a conservative estimate plus a safety margin (no maker figure)" : "the bullet maker's minimum plus a safety margin"}.</p> : null}
       <p className="hint">{dopeLegend({ distUnit: settings.distUnit, adjUnit: settings.adjUnit, click: gun.click, turretUnit: gun.unit, energy: true, shaded: settings.appMode === "hunting" && field.minExp != null && field.minExp.fps > 0 })}</p>
     </div>
   );
 }
+
 
 export function CompareTool() {
   const field = useField();
