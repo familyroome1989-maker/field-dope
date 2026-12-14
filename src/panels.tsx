@@ -1,10 +1,10 @@
 import { useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { ALL_CALIBERS, CALIBERS, COVERAGE_TIERS, GAME, GUNS, calibersMatch, compatibleLoads, chamberFromCalLabel, is223Family, type Chamber, type CustomGunData, type CustomLoadData, type LoadKind, filterGuns, filterLoads, makerCounts, type Gun, type Load } from "./ballistics/catalog";
+import { ALL_CALIBERS, CALIBERS, COVERAGE_TIERS, GAME, GUNS, calibersMatch, compatibleLoads, chamberFromCalLabel, customLoadSpeedCheck, type LoadSpeedCheck, is223Family, type Chamber, type CustomGunData, type CustomLoadData, type LoadKind, filterGuns, filterLoads, makerCounts, type Gun, type Load } from "./ballistics/catalog";
 import { expansionBand, expansionInfo, expansionSourceText, userMinCaution } from "./ballistics/expansion";
 import { atDist, angularFactor, effectiveMv, fmt, losDistance, muzzleEnergy, sightCorrection, trueMuzzleVelocity, turretClicks, type DopeRow } from "./ballistics/solver";
 import { Reticle } from "./components/Reticle";
-import { HP_DISCLAIMER, checkPair } from "./ballistics/safety";
+import { HP_DISCLAIMER, checkPair, savedSpeedBlock, speedEntryCheck } from "./ballistics/safety";
 import { APP_BUILD, APP_VERSION } from "./version";
 import { dopeCsv, shareText } from "./exporting";
 import { VERDICT_COUNT_KEYS, evaluateSuitability, rowsForGameList, topRecommendedNames, verdictCounts, verdictTone } from "./ballistics/suitability";
@@ -1043,10 +1043,24 @@ function NoteFields({
           <span>Sight height (in, blank uses {catalogSh})</span>
           <input value={current.sightHeightIn} disabled={locked} onChange={(e) => field.updateNote(gunId, { sightHeightIn: e.target.value })} />
         </label>
-        <label className="field">
-          <span>Saved muzzle velocity (fps at 59°F)</span>
-          <input value={current.customMv} disabled={locked} onChange={(e) => field.updateNote(gunId, { customMv: e.target.value })} />
-        </label>
+        <MeasureField
+          label="Saved muzzle velocity (fps at 59°F)"
+          internal={current.customMv}
+          digits={0}
+          toDisplay={(n) => n}
+          toInternal={(n) => n}
+          disabled={locked}
+          onCommit={(customMv) => field.updateNote(gunId, { customMv })}
+          check={(internal) => {
+            // This speed applies to whichever load is picked: not saved when it is too fast for every load of this gun.
+            const g = field.allGuns.find((x) => x.id === gunId);
+            const v = parseFloat(internal);
+            if (!g || !(v > 0)) return null;
+            const checks = compatibleLoads(g, field.allLoads).map((l) => speedEntryCheck(g, l, v));
+            if (checks.length && checks.every((c) => c.block)) return { block: checks[0].block };
+            return { caution: checks.find((c) => c.caution)?.caution ?? null };
+          }}
+        />
       </div>
       <div className="split">
         <label className="field">
@@ -1309,6 +1323,13 @@ function LoadTuneFields({ gunId, loads, loadId }: { gunId: string; loads: Load[]
   const active = loads.some((l) => l.id === chosen) ? chosen : loads[0]?.id ?? "";
   const tune = readLoadTune(field.safe, gunId, active);
   if (!loads.length || !active) return null;
+  const tuneGun = field.allGuns.find((g) => g.id === gunId);
+  const tuneLoad = loads.find((l) => l.id === active);
+  // Under the box: a too-fast speed on a Std-Pressure Only firearm is not saved; other high speeds get a caution.
+  const speedCheck = (internal: string) => {
+    const v = parseFloat(internal);
+    return tuneGun && tuneLoad && v > 0 ? speedEntryCheck(tuneGun, tuneLoad, v) : null;
+  };
   return (
     <div>
       {fixed ? null : (
@@ -1331,6 +1352,7 @@ function LoadTuneFields({ gunId, loads, loadId }: { gunId: string; loads: Load[]
         toInternal={(n) => n}
         disabled={field.settings.lockFirearm}
         onCommit={(chronoMv) => field.setSafe((prev) => writeLoadTune(prev, gunId, active, { chronoMv }))}
+        check={speedCheck}
       />
       <MeasureField
         label="Accuracy (MOA)"
@@ -1631,6 +1653,12 @@ function TruingTool() {
       setMsg("No sensible speed matches that. Check the distance (it must be past your zero) and the amount.");
       return;
     }
+    // A trued speed that is too fast for a Std-Pressure Only firearm is not saved.
+    const tooFast = savedSpeedBlock(gun, load, res.mv59);
+    if (tooFast) {
+      setMsg("Not saved. Truing gave " + fmt(res.mv59, 0) + " fps. " + tooFast.reason + " Check the distance and the amount you entered.");
+      return;
+    }
     const from = fmt(displayDist(rangeYd, settings.distUnit), 0) + " " + distLabel(settings.distUnit) + " · " + fmt(observed, 2) + " " + settings.adjUnit;
     field.setSafe((prev) => writeLoadTune(prev, gun.id, load.id, { trueMv: String(Math.round(res.mv59)), trueFrom: from }));
     setMsg("Before: " + fmt(res.beforeMv59, 0) + " fps (" + fmt(res.beforeElev, 2) + " " + settings.adjUnit + "). After: " + fmt(res.mv59, 0) + " fps (" + fmt(observed, 2) + " " + settings.adjUnit + ").");
@@ -1687,6 +1715,13 @@ function MinExpField({ loadId, loads }: { loadId: string; loads: Load[] }) {
   );
 }
 
+function loadSpeedMessage(c: LoadSpeedCheck, mv: number, highPressure: boolean): string {
+  const v = Math.round(mv);
+  const why = c.basis === "saami" ? "the SAAMI limit for this cartridge and bullet weight (the fastest speed SAAMI lists plus its 90 fps tolerance)" : "5% above the fastest standard-pressure factory load of similar weight";
+  if (c.status === "refuse") return "Can't be saved: " + v + " fps is more than 5% above " + why + " (" + c.limit + " fps), too fast for a real load in this cartridge. Check the speed, bullet weight, and caliber for a typo.";
+  return v + " fps is above " + why + " (" + c.limit + " fps). " + (highPressure ? "" : "It can't be saved as not high pressure, so it will be saved as a high-pressure load and blocked on standard-pressure firearms. ") + "Check the speed for a typo.";
+}
+
 type GunDraft = { maker: string; model: string; cal: string; barrel: string; twist: string; sh: string; click: string; unit: "MOA" | "MIL"; zero: string; std: "" | "yes" | "no"; chamber: "" | Chamber };
 type LoadDraft = { name: string; cal: string; wt: string; bc: string; drag: "G1" | "G7"; mv: string; hp: "" | "yes" | "no"; kind: "" | LoadKind; jacket: "" | "yes" | "no" | "unsure"; modern: "" | "yes" | "no" };
 const CHAMBER_LABEL: Record<Chamber, string> = { "223rem": ".223 Rem", "556": "5.56 NATO", wylde: ".223 Wylde", unknown: "Not sure" };
@@ -1702,6 +1737,7 @@ function CustomSection() {
   const [msg, setMsg] = useState<string | null>(null);
   const tg = (k: keyof GunDraft) => (e: { target: { value: string } }) => setGun((d) => (d ? { ...d, [k]: e.target.value } : d));
   const tl = (k: keyof LoadDraft) => (e: { target: { value: string } }) => setLoad((d) => (d ? { ...d, [k]: e.target.value } : d));
+  const liveSpeed = load ? customLoadSpeedCheck(load.cal.trim(), parseFloat(load.wt), parseFloat(load.mv), load.hp === "yes") : { status: "ok" as const, limit: null, basis: null };
   function saveGun() {
     if (!gun) return;
     if (!gun.model.trim() || !gun.cal.trim()) return setMsg("Enter at least a model and a caliber.");
@@ -1717,10 +1753,12 @@ function CustomSection() {
     if (!load) return;
     if (!load.name.trim() || !load.cal.trim() || !(parseFloat(load.wt) > 0) || !(parseFloat(load.bc) > 0) || !(parseFloat(load.mv) > 0)) return setMsg("Enter name, caliber, weight, BC, and velocity.");
     if (!load.hp) return setMsg("Answer the high-pressure question.");
+    const speed = customLoadSpeedCheck(load.cal.trim(), parseFloat(load.wt), parseFloat(load.mv), load.hp === "yes");
+    if (speed.status === "refuse") return setMsg(loadSpeedMessage(speed, parseFloat(load.mv), load.hp === "yes"));
     if (!load.kind) return setMsg("Choose the bullet type.");
     if (!load.jacket) return setMsg("Answer the jacket question.");
     if (load.cal.trim() === ".45-70" && !load.modern) return setMsg("Answer the modern lever action question.");
-    const data = sanitizeCustomLoads([{ id: newCustomId("cl"), name: load.name, cal: load.cal, wt: load.wt, bc: load.bc, drag: load.drag, mv: load.mv, hp: load.hp === "yes", kind: load.kind, lead: load.jacket !== "yes", ...(load.cal.trim() === ".45-70" ? { modernOnly: load.modern !== "no" } : {}) }])[0] as CustomLoadData | undefined;
+    const data = sanitizeCustomLoads([{ id: newCustomId("cl"), name: load.name, cal: load.cal, wt: load.wt, bc: load.bc, drag: load.drag, mv: load.mv, hp: load.hp === "yes" || speed.status !== "ok", kind: load.kind, lead: load.jacket !== "yes", ...(load.cal.trim() === ".45-70" ? { modernOnly: load.modern !== "no" } : {}) }])[0] as CustomLoadData | undefined;
     if (!data) return setMsg("Check the entries.");
     field.setSafe((prev) => ({ ...prev, customLoads: [...prev.customLoads, data] }));
     setLoad(null);
@@ -1799,7 +1837,11 @@ function CustomSection() {
           <label className="field"><span>Caliber (pick or type)</span><input list="cal-list" value={load.cal} onChange={tl("cal")} /></label>
           <div className="split">
             <label className="field"><span>Bullet weight (gr)</span><input inputMode="decimal" value={load.wt} onChange={tl("wt")} /></label>
-            <label className="field"><span>Muzzle velocity (fps)</span><input inputMode="decimal" value={load.mv} onChange={tl("mv")} /></label>
+            <label className="field">
+              <span>Muzzle velocity (fps)</span>
+              <input inputMode="decimal" value={load.mv} onChange={tl("mv")} aria-invalid={liveSpeed.status === "refuse" || undefined} />
+              {liveSpeed.status !== "ok" ? <small className="entry-note blocked" role="alert">{loadSpeedMessage(liveSpeed, parseFloat(load.mv), load.hp === "yes")}</small> : null}
+            </label>
           </div>
           <div className="split">
             <label className="field"><span>BC</span><input inputMode="decimal" value={load.bc} onChange={tl("bc")} /></label>

@@ -48,21 +48,66 @@ export function speedBlockReasonFor(load: Partial<Pick<Load, "cal" | "wt">>): st
   return speedBlockIsSaami(load) ? SAAMI_SPEED_BLOCK_REASON : SPEED_BLOCK_REASON;
 }
 
+/** Catalog speed at 59 F for a gun's barrel (same barrel adjustment as the solver's catalog estimate). */
+export function catalogSpeed59(gun: Gun, load: Load): number {
+  return load.mv + (load.ref > 0 ? (gun.barrel - load.ref) * 18 : 0);
+}
+
+export type SpeedBlock = { limit: number; reason: string };
+
+/**
+ * Std-Pressure Only firearm with a speed the user saved, measured, or trued (or any speed being entered) that is too fast.
+ * The limit is barrel-adjusted, because the speed comes from the user's own barrel.
+ * - Custom load: blocked above the SAAMI ceiling for the cartridge and bullet weight. Where SAAMI lists no velocity, blocked
+ *   more than 5% above the fastest comparable factory load.
+ * - Factory catalog load: blocked more than 5% above the SAAMI ceiling (up to 5% over stays a STRONG CAUTION, since
+ *   barrels and chronographs vary). Where SAAMI lists no velocity, blocked more than 10% above the catalog speed.
+ * null when not blocked (modern firearm, or speed within the limit).
+ */
+export function savedSpeedBlock(gun: Gun, load: Load, speedFps: number): SpeedBlock | null {
+  if (gun.std === false || !(speedFps > 0)) return null;
+  const v = Math.round(speedFps);
+  let limit: number | null = null;
+  let basis = "";
+  const c = saamiCeiling(load.cal, load.wt, gun.barrel);
+  if (c) {
+    limit = load.custom === true ? c.ceiling : Math.round(c.ceiling * SPEED_MARGIN);
+    basis = "the fastest speed SAAMI lists for " + c.cartridge + " with a bullet near " + Math.round(load.wt) + " gr, adjusted for your " + gun.barrel + " in barrel";
+  } else if (load.custom === true) {
+    const ref = factoryReferenceSpeed(load.cal, load.wt, load.hp);
+    limit = ref == null ? 0 : Math.round(ref * SPEED_MARGIN);
+    basis = ref == null ? "the factory loads for this cartridge (none to compare with)" : "5% above the fastest factory load of similar weight in this cartridge";
+  } else {
+    const cat = catalogSpeed59(gun, load);
+    if (cat > 0) {
+      limit = Math.round(cat * 1.1);
+      basis = "10% above this load's catalog speed (SAAMI lists no velocity for it)";
+    }
+  }
+  if (limit == null || v <= limit) return null;
+  return {
+    limit,
+    reason: "Blocked on a Std-Pressure Only firearm: " + v + " fps is above the " + limit + " fps limit (" + basis + "). This is too fast for an older firearm, or a typing or chronograph error. Check the speed. No DOPE is shown for this pair.",
+  };
+}
+
+/** Inline check for a speed being typed into a speed field: a block (not saved) or a caution (saved, shown under the field). */
+export function speedEntryCheck(gun: Gun, load: Load, speedFps: number): { block: string | null; caution: string | null } {
+  const b = savedSpeedBlock(gun, load, speedFps);
+  if (b) return { block: "Not saved. " + b.reason, caution: null };
+  return { block: null, caution: speedCaution(gun, load, speedFps, catalogSpeed59(gun, load)) };
+}
+
 /**
  * True when a Std-Pressure Only firearm (built-in, or custom and answered standard-pressure only) is paired with a
- * custom load whose speed is too fast for it. The typed speed (usually load-manual data from a test barrel) uses the
- * limit without a barrel deduction. A speed the user later saved, measured, or trued on their own barrel uses the
- * barrel-adjusted limit.
+ * load whose speed is too fast for it. A custom load's typed speed (usually load-manual data from a test barrel) uses the
+ * limit without a barrel deduction. A speed the user saved, measured, or trued on their own barrel uses the barrel-adjusted
+ * limit, for custom and factory loads alike (see savedSpeedBlock).
  */
-export function isCustomSpeedBlocked(gun: Gun, load: Load, speedFps: number | null = null): boolean {
-  if (load.custom !== true || gun.std === false) return false;
-  if (isSpeedBlocked(gun, load)) return true;
-  if (speedFps == null || !(speedFps > 0) || load.hp !== false) return false;
-  // Measured from the user's own barrel: a shorter barrel gives less speed at the same pressure, so the
-  // barrel-adjusted ceiling (the caution ceiling) applies.
-  const c = saamiCeiling(load.cal, load.wt, gun.barrel);
-  if (c) return speedFps > c.ceiling;
-  return isSpeedBlocked(gun, { ...load, mv: speedFps });
+export function isSpeedBlockedFor(gun: Gun, load: Load, speedFps: number | null = null): boolean {
+  if (gun.std === false) return false;
+  if (load.custom === true && isSpeedBlocked(gun, load)) return true;
+  return speedFps != null && speedFps > 0 && savedSpeedBlock(gun, load, speedFps) != null;
 }
 
 export function checkPair(gun: Gun, load: Load, acceptedGunIds: readonly string[] = []): PairCheck {

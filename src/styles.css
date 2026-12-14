@@ -303,6 +303,8 @@ h2 {
 
 .field { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }
 .field span, legend { font-size: 0.92rem; font-weight: 650; }
+.field .entry-note { font-size: 0.92rem; font-weight: 500; color: var(--muted); }
+.field .entry-note.blocked { padding: 8px 10px; border-radius: 10px; background: var(--warn-bg); color: var(--warn); font-weight: 650; }
 
 input, select {
   width: 100%;

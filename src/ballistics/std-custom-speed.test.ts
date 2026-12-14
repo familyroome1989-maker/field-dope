@@ -55,7 +55,8 @@ describe("custom loads above the SAAMI ceiling on Std-Pressure Only firearms", (
     const chrono = { ...sanitizeSafe(null), loadData: { [rem742.id]: { [ok.id]: { chronoMv: "3500" } } } };
     const st = pairState(rem742, ok, chrono);
     expect(st.ok).toBe(false);
-    expect(st.pair).toMatchObject({ blocked: true, blockReason: SAAMI_SPEED_BLOCK_REASON });
+    expect(st.pair).toMatchObject({ blocked: true, cautions: [] });
+    expect(st.pair.blockReason).toMatch(/Std-Pressure Only firearm.*fps limit/);
     const trued = pairState(rem742, ok, { ...sanitizeSafe(null), loadData: { [rem742.id]: { [ok.id]: { trueMv: "3500" } } } });
     expect(trued.pair.blocked).toBe(true);
     const fine = pairState(rem742, ok, { ...sanitizeSafe(null), loadData: { [rem742.id]: { [ok.id]: { chronoMv: "2950" } } } });
@@ -71,7 +72,7 @@ describe("custom loads above the SAAMI ceiling on Std-Pressure Only firearms", (
     expect(pairState(rem742, typed, sanitizeSafe(null)).pair.blocked).toBe(false);
     // The same speed saved from the user's own 22 in barrel: blocked.
     const saved = { ...sanitizeSafe(null), loadData: { [rem742.id]: { [typed.id]: { chronoMv: String(short + 30) } } } };
-    expect(pairState(rem742, typed, saved).pair).toMatchObject({ blocked: true, blockReason: SAAMI_SPEED_BLOCK_REASON });
+    expect(pairState(rem742, typed, saved).pair).toMatchObject({ blocked: true, cautions: [] });
     const trued = { ...sanitizeSafe(null), loadData: { [rem742.id]: { [typed.id]: { trueMv: String(full - 10) } } } };
     expect(pairState(rem742, typed, trued).pair.blocked).toBe(true);
     // A saved speed at or under the adjusted limit is not blocked.
@@ -86,14 +87,19 @@ describe("custom loads above the SAAMI ceiling on Std-Pressure Only firearms", (
     expect(pairState(modern, typed, saved).pair.blocked).toBe(false);
   });
 
-  it("keeps STRONG CAUTION (not a block) for saved, chrono, or trued speeds on catalog loads", () => {
+  it("keeps STRONG CAUTION for a factory load up to 5% over the limit, and blocks beyond that", () => {
     const load = LOADS.find((l) => l.id === "a-017")!;
-    const safe = { ...sanitizeSafe(null), loadData: { [rem742.id]: { [load.id]: { chronoMv: "3400" } } } };
-    const st = pairState(rem742, load, safe);
+    const ceiling = saamiCeiling(load.cal, load.wt, rem742.barrel)!.ceiling;
+    const mk = (mv: number) => ({ ...sanitizeSafe(null), loadData: { [rem742.id]: { [load.id]: { chronoMv: String(mv) } } } });
     expect(isBlockedPair(rem742, load)).toBe(false);
-    expect(st.pair.blocked).toBe(false);
-    expect(st.pair.cautions.join(" ")).toMatch(/STRONG CAUTION/);
-    expect(st.ok).toBe(true);
+    const near = pairState(rem742, load, mk(ceiling + 40));
+    expect(near.pair.blocked).toBe(false);
+    expect(near.pair.cautions.join(" ")).toMatch(/STRONG CAUTION/);
+    expect(near.ok).toBe(true);
+    const far = pairState(rem742, load, mk(3800));
+    expect(far.pair.blocked).toBe(true);
+    expect(far.pair.cautions).toEqual([]);
+    expect(far.ok).toBe(false);
   });
 
   it("still uses the factory-speed reason where SAAMI lists no velocity", () => {

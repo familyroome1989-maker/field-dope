@@ -1,5 +1,5 @@
 import { GAME, SPECIES_ROWS, isBlockedPair, isPressureBlocked, isSpeedBlocked, type Gun, type Load, type SpeciesRow } from "./catalog";
-import { isCustomSpeedBlocked, speedBlockReasonFor } from "./safety";
+import { isSpeedBlockedFor, speedBlockReasonFor } from "./safety";
 import { classUnsuitable, expansionInfo, gameGroup } from "./expansion";
 import { HUMIDITY_PERCENT, STANDARD_PRESSURE_INHG, atDist, densityRatio, effectiveMv, integrate, muzzleEnergy, solveTrajectory, speedOfSound, type Solution } from "./solver";
 
@@ -39,10 +39,10 @@ export function verdictTone(v: string): "all" | "fast" | "warn" | "bad" | "neutr
 
 // 25 yd scan from 0 to 1,000 yd.
 export function evaluateSuitability(gun: Gun, load: Load, tempF: number, altFt: number, zeroYd: number, pressureInHg = STANDARD_PRESSURE_INHG, customMv?: number | null, inclineDeg = 0, rh = HUMIDITY_PERCENT, minExpOverride: number | null = null): SuitRow[] {
-  if (isBlockedPair(gun, load) || isCustomSpeedBlocked(gun, load, customMv ?? null)) {
+  if (isBlockedPair(gun, load) || isSpeedBlockedFor(gun, load, customMv ?? null)) {
     // Safety guard: no trajectory is computed for a blocked pair.
     const pressure = isPressureBlocked(gun, load);
-    const speed = !pressure && (isSpeedBlocked(gun, load) || isCustomSpeedBlocked(gun, load, customMv ?? null));
+    const speed = !pressure && (isSpeedBlocked(gun, load) || isSpeedBlockedFor(gun, load, customMv ?? null));
     const verdict = pressure ? "Unsafe (High-Pressure)" : speed ? "Unsafe (Fast Custom Load)" : "Unsafe (5.56 in .223 Chamber)";
     const note = pressure ? "High-pressure load on Std-Pressure Only firearm" : speed ? speedBlockReasonFor(load) : "5.56 NATO ammunition in a chamber marked .223 Rem";
     return SPECIES_ROWS.map((sp, idx) => ({ idx, name: sp[0], region: sp[1], verdict, note, band: "—", maxEth: "—", limit: "—", sortKey: 600000 + (idx + 1) / 10000, rank: "—" }));

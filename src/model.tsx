@@ -17,7 +17,7 @@ import {
   type Load,
 } from "./ballistics/catalog";
 import { computeMpbrDetail, densityAltitudeFt, effectiveMv, dopeRows, driftWay, expansionLimitYd, fmt, losDistance, muzzleEnergy, num, relativeWindFrom, sightInClicks, solveCard, trajectorySeries, turretClicks, type DopeRow, type DriftWay, type MpbrResult } from "./ballistics/solver";
-import { checkPair, isCustomSpeedBlocked, speedBlockReasonFor, speedCaution, withSpeedCaution, type PairCheck } from "./ballistics/safety";
+import { checkPair, savedSpeedBlock, speedCaution, withSpeedCaution, type PairCheck } from "./ballistics/safety";
 import { expansionInfo, userMinCaution, type ExpansionInfo } from "./ballistics/expansion";
 import { clampReport, clampTo } from "./limits";
 import { setKeepAwake } from "./native";
@@ -179,6 +179,17 @@ export function pairTrueMv(safe: SafeData, gunId: string, loadId: string): numbe
   return trued != null && trued > 0 ? clampTo("muzzleFps", trued) : null;
 }
 
+/** Every speed the user saved for this gun and load: trued, chrono, and the rifle's saved speed (all 59 F values). */
+export function pairSavedSpeeds(safe: SafeData, gunId: string, loadId: string, note: GunNote | undefined): number[] {
+  const tune = readLoadTune(safe, gunId, loadId);
+  const out: number[] = [];
+  for (const raw of [tune.trueMv ?? "", tune.chronoMv ?? "", note?.customMv ?? ""]) {
+    const n = parseOptional(raw);
+    if (n != null && n > 0) out.push(clampTo("muzzleFps", n));
+  }
+  return out;
+}
+
 /** Speed used for the solve: trued speed, else chrono, else the rifle's saved speed. */
 export function pairChrono(safe: SafeData, gunId: string, loadId: string, note: GunNote | undefined): number | null {
   return pairTrueMv(safe, gunId, loadId) ?? pairBaseMv(safe, gunId, loadId, note);
@@ -196,13 +207,19 @@ export function pairMoa(safe: SafeData, gunId: string, loadId: string): number |
  */
 export function pairState(gun: Gun, load: Load, safe: SafeData, note?: GunNote | null): { pair: PairCheck; ok: boolean } {
   // Only speeds the user saved, measured, or trued (or typed for a custom load) get the SAAMI speed check.
-  const userMv = pairChrono(safe, gun.id, load.id, note ?? undefined) ?? (load.custom ? load.mv : null);
+  // Every saved speed counts, not only the one used for the solve, so a trued speed can't hide a too-fast chrono.
+  const saved = pairSavedSpeeds(safe, gun.id, load.id, note ?? undefined);
+  const userMv = saved.length || load.custom ? Math.max(0, ...saved, load.custom ? load.mv : 0) : null;
   const me = minExpFor(safe, load);
   let pair = withSpeedCaution(withSpeedCaution(checkPair(gun, load, safe.hpAccepted), speedCaution(gun, load, userMv, effectiveMv(gun, load, 59).mv)), userMinCaution(expansionInfo(load), me.user ? me.fps : null));
   // Std-Pressure Only firearm with a custom load whose saved, measured, or trued speed is too fast: hard block.
-  // Only a speed the user saved, measured, or trued counts as measured; the typed speed was already checked above.
-  const measuredMv = pairChrono(safe, gun.id, load.id, note ?? undefined);
-  if (!pair.blocked && isCustomSpeedBlocked(gun, load, measuredMv)) pair = { blocked: true, blockReason: speedBlockReasonFor(load), needsDisclaimer: false, cautions: [] };
+  // Std-Pressure Only firearm with a saved, measured, or trued speed that is too fast: hard block, no DOPE, no cautions.
+  if (!pair.blocked) {
+    for (const s of saved.sort((a, b) => b - a)) {
+      const b = savedSpeedBlock(gun, load, s);
+      if (b) { pair = { blocked: true, blockReason: b.reason, needsDisclaimer: false, cautions: [] }; break; }
+    }
+  }
   return { pair, ok: !pair.blocked && !pair.needsDisclaimer };
 }
 

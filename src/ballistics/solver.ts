@@ -1,5 +1,5 @@
 import { isBlockedPair, type Gun, type Load } from "./catalog";
-import { isCustomSpeedBlocked } from "./safety";
+import { isSpeedBlockedFor } from "./safety";
 import { fToC } from "../units";
 import { LIMITS } from "../limits";
 import { DRAG } from "./drag";
@@ -191,7 +191,7 @@ export function cardInputValid(input: CardInput): boolean {
 
 export function solveCard(input: CardInput): CardSolution | null {
   // Final safety guard: a blocked gun/load pair never produces DOPE, even when called directly.
-  if (isBlockedPair(input.gun, input.load) || isCustomSpeedBlocked(input.gun, input.load, input.customMv ?? null)) return null;
+  if (isBlockedPair(input.gun, input.load) || isSpeedBlockedFor(input.gun, input.load, input.customMv ?? null)) return null;
   if (!cardInputValid(input)) return null;
   const rho = densityRatio(input.tempF, input.altFt, input.humidity ?? HUMIDITY_PERCENT, input.pressureInHg);
   const sos = speedOfSound(input.tempF);
@@ -272,7 +272,7 @@ export type MpbrResult = { farYd: number; nearYd: number; bestZeroYd: number; ne
 // Max point-blank range for a vital zone: find the far zero whose trajectory peak equals +vital/2,
 // then the distance past the far zero where the path falls to -vital/2.
 export function computeMpbrDetail(gun: Gun, load: Load, tempF: number, altFt: number, vital: number, pressureInHg = STANDARD_PRESSURE_INHG, customMv?: number | null, rh = HUMIDITY_PERCENT): MpbrResult | null {
-  if (isBlockedPair(gun, load) || isCustomSpeedBlocked(gun, load, customMv ?? null)) return null;
+  if (isBlockedPair(gun, load) || isSpeedBlockedFor(gun, load, customMv ?? null)) return null;
   // Same input checks as solveCard: bad numbers give no result rather than a wrong one.
   const g7 = load.drag === "G7";
   const bc = g7 ? load.g7 : load.g1;
@@ -380,7 +380,7 @@ function elevAt(mv: number, t: TruingInput): number {
  * velocity between 40% and 160% of the current one fits.
  */
 export function trueMuzzleVelocity(t: TruingInput): { mv59: number; beforeMv59: number; beforeElev: number } | null {
-  if (isBlockedPair(t.gun, t.load) || isCustomSpeedBlocked(t.gun, t.load, t.customMv ?? null)) return null;
+  if (isBlockedPair(t.gun, t.load) || isSpeedBlockedFor(t.gun, t.load, t.customMv ?? null)) return null;
   if (!(t.rangeYd > t.zeroYd) || !Number.isFinite(t.observed) || !(Math.abs(t.inclineDeg ?? 0) < 89)) return null;
   const now = effectiveMv(t.gun, t.load, t.tempF, t.customMv).mv;
   const tempAdj = (t.tempF - 59) * t.load.tc;

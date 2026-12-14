@@ -242,6 +242,37 @@ export function isSpeedBlocked(gun: Pick<Gun, "std">, load: Partial<Pick<Load, "
   return ref == null || load.mv > ref * SPEED_MARGIN;
 }
 
+export type LoadSpeedStatus = "ok" | "flagHighPressure" | "refuse";
+export type LoadSpeedCheck = { status: LoadSpeedStatus; /** Speed limit for a standard-pressure load of this cartridge and weight, or null when nothing to compare with. */ limit: number | null; basis: "saami" | "factory" | null };
+
+/**
+ * Check the typed speed of a load being created, whatever gun it will be used in.
+ * Limit: the SAAMI ceiling for the cartridge and bullet weight (listed speed plus 90 fps), or, where SAAMI lists no velocity,
+ * 5% above the fastest standard-pressure factory load of similar weight.
+ * - at or under the limit: ok.
+ * - over the limit but within 5% of it: the load may not be saved as "not high pressure" (flagHighPressure), so every
+ *   Std-Pressure Only firearm hard-blocks it.
+ * - more than 5% over the limit: refuse (clearly impossible for a standard load). Where there is no SAAMI row, a load
+ *   marked high-pressure is judged against the fastest factory load of any pressure level, so real +P loads can still be added.
+ * No limit available (unknown cartridge): ok.
+ */
+export function customLoadSpeedCheck(cal: string, wt: number, mv: number, highPressure: boolean): LoadSpeedCheck {
+  if (!cal || !(mv > 0) || !(wt > 0)) return { status: "ok", limit: null, basis: null };
+  const saami = saamiBlockCeiling(cal, wt);
+  if (saami != null) {
+    const status: LoadSpeedStatus = mv <= saami ? "ok" : mv <= saami * 1.05 ? (highPressure ? "ok" : "flagHighPressure") : "refuse";
+    return { status, limit: saami, basis: "saami" };
+  }
+  const std = factoryReferenceSpeed(cal, wt, false);
+  const any = factoryReferenceSpeed(cal, wt, true);
+  if (std == null && any == null) return { status: "ok", limit: null, basis: null };
+  const limit = Math.round((std ?? any!) * SPEED_MARGIN);
+  const hardLimit = Math.round((any ?? std!) * SPEED_MARGIN);
+  if (mv > hardLimit * 1.05) return { status: "refuse", limit, basis: "factory" };
+  if (mv > limit) return { status: highPressure ? "ok" : "flagHighPressure", limit, basis: "factory" };
+  return { status: "ok", limit, basis: "factory" };
+}
+
 /** Std-Pressure Only firearm with a high-pressure, +P, or hyper-velocity load. */
 export function isPressureBlocked(gun: Pick<Gun, "std">, load: Pick<Load, "hp">): boolean {
   // Fail safe: anything not explicitly marked modern / standard-pressure is treated as blocked.

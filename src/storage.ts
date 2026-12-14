@@ -1,4 +1,4 @@
-import { XPR_ID, compatibleLoads, gunById, chamberFromCalLabel, is223Family, libraryGuns, libraryLoads, preferredLoad, type Chamber, type CustomGunData, type CustomLoadData, type LoadKind } from "./ballistics/catalog";
+import { XPR_ID, compatibleLoads, gunById, chamberFromCalLabel, customLoadSpeedCheck, is223Family, libraryGuns, libraryLoads, preferredLoad, type Chamber, type CustomGunData, type CustomLoadData, type LoadKind } from "./ballistics/catalog";
 import { clampTo } from "./limits";
 import type { AdjUnit, DistUnit, PressureUnit, TempUnit, WindUnit } from "./units";
 
@@ -473,7 +473,8 @@ export function sanitizeCustomLoads(input: unknown): CustomLoadData[] {
       bc: numIn(l.bc, "bc", 0.4),
       drag: l.drag === "G7" ? "G7" : "G1",
       mv: numIn(l.mv, "muzzleFps", 2700),
-      hp: l.hp !== false,
+      // A load faster than the limit for its cartridge cannot be "not high pressure" (older saves and restored backups too).
+      hp: l.hp !== false || customLoadSpeedCheck(cal, numIn(l.wt, "bulletGr", 150), numIn(l.mv, "muzzleFps", 2700), false).status !== "ok",
       // Bullet type, jacket, and modern-lever answers. Older saves have none: the name decides the type, and the
       // bullet is treated as lead (a caution on gas-operated pistols only).
       ...(l.kind === "expanding" || l.kind === "fmj" || l.kind === "solid" || l.kind === "cast" ? { kind: l.kind as LoadKind } : {}),
