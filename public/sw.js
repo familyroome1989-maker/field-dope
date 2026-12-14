@@ -1,4 +1,4 @@
-const CACHE = "field-dope-v4";
+const CACHE = "field-dope-v5";
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -24,13 +24,22 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET") return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+  const save = (response) => {
+    if (response && response.ok) {
+      const copy = response.clone();
+      caches.open(CACHE).then((cache) => cache.put(request, copy)).catch(() => {});
+    }
+    return response;
+  };
+  // Built files under /assets/ have content-hashed names and never change: serve from cache first.
+  if (url.pathname.startsWith("/assets/")) {
+    event.respondWith(caches.match(request).then((cached) => cached || fetch(request).then(save)));
+    return;
+  }
+  // Pages and other files: network first so updates arrive, cache when offline.
   event.respondWith(
     fetch(request)
-      .then((response) => {
-        const copy = response.clone();
-        caches.open(CACHE).then((cache) => cache.put(request, copy)).catch(() => {});
-        return response;
-      })
+      .then(save)
       .catch(() => caches.match(request).then((cached) => cached || caches.match("/index.html"))),
   );
 });

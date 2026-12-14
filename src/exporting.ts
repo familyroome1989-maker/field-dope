@@ -33,7 +33,7 @@ export function dopeCsv(f: CsvSource): string {
   lines.push(cell("Field DOPE") + "," + cell(gun.name) + "," + cell(f.load.name));
   lines.push(cell("Zero " + Math.round(f.zeroYd) + " yd; " + Math.round(f.tempF) + " F; " + Math.round(f.altFt) + " ft; " + f.pressure.toFixed(2) + " inHg; RH " + Math.round(f.humidity) + "%; wind " + Math.round(f.windMph) + " mph; angle " + Math.round(f.incline) + " deg; distances " + (f.distBasis === "horizontal" ? "horizontal" : "line of sight")));
   for (const c of f.pair?.cautions ?? []) lines.push(cell("CAUTION: " + c));
-  lines.push(["Yards", "LOS yards", "Velocity fps", "Energy ft-lb", "Drop in", "Elevation " + unit, "Clicks", "Drift in", "Wind " + unit, "Time s", "Expands"].join(","));
+  lines.push(["Yards", "LOS yards", "Velocity fps", "Energy ft-lb", "Drop in", "Elevation " + unit, "Clicks (" + gun.click + " " + unit + ")", "Drift in", "Wind " + unit, "Time s", "Expands"].join(","));
   for (const r of f.rows) {
     const elevTurret = (r.elev * angularFactor(gun.unit)) / angularFactor(unit);
     const expands = f.minExp && f.minExp.fps > 0 ? (r.velocity >= f.minExp.fps ? "yes" : "no") : "";

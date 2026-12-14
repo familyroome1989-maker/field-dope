@@ -1,4 +1,5 @@
-import { hpaToInHg as hPaToInHg, metersToFeetExact as metersToFeet } from "./units";
+import { isNativeApp } from "./native";
+import { hpaToInHg, metersToFeetExact } from "./units";
 
 /** The weather lookup gives up after this long so a weak signal can't leave it hanging. */
 export const WEATHER_TIMEOUT_MS = 8000;
@@ -12,7 +13,6 @@ export async function fetchWithTimeout(url: URL | string, ms = WEATHER_TIMEOUT_M
     clearTimeout(timer);
   }
 }
-import { isNativeApp } from "./native";
 
 /** About 0.02° is 1–2 miles. Weather requests use this grid, not the raw GPS fix. */
 export function roundCoordinate(value: number, step = 0.02): number {
@@ -140,7 +140,7 @@ export async function loadFieldConditions(): Promise<FieldConditions> {
   let altitudeFt: number | null = null;
   let altitudeSource: AltitudeSource = "none";
   if (pos.coords.altitude != null && Number.isFinite(pos.coords.altitude)) {
-    altitudeFt = metersToFeet(pos.coords.altitude);
+    altitudeFt = metersToFeetExact(pos.coords.altitude);
     altitudeSource = "gps";
   }
 
@@ -188,7 +188,7 @@ export async function loadFieldConditions(): Promise<FieldConditions> {
   }
 
   if (altitudeFt == null && typeof body.elevation === "number" && Number.isFinite(body.elevation)) {
-    altitudeFt = metersToFeet(body.elevation);
+    altitudeFt = metersToFeetExact(body.elevation);
     altitudeSource = "elevation";
   }
 
@@ -214,9 +214,9 @@ export async function loadFieldConditions(): Promise<FieldConditions> {
 
   let pressureInHg: number | null = null;
   if (typeof current?.pressure_msl === "number" && Number.isFinite(current.pressure_msl)) {
-    pressureInHg = hPaToInHg(current.pressure_msl);
+    pressureInHg = hpaToInHg(current.pressure_msl);
   } else if (typeof current?.surface_pressure === "number" && Number.isFinite(current.surface_pressure)) {
-    const surface = hPaToInHg(current.surface_pressure);
+    const surface = hpaToInHg(current.surface_pressure);
     pressureInHg = altitudeFt == null ? surface : seaLevelFromSurface(surface, altitudeFt);
   }
   if (pressureInHg == null) {
