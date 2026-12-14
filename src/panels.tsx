@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { ALL_CALIBERS, CALIBERS, COVERAGE_TIERS, GAME, GUNS, compatibleLoads, is223Family, type Chamber, type CustomGunData, type CustomLoadData, type LoadKind, filterGuns, filterLoads, makerCounts, type Gun, type Load } from "./ballistics/catalog";
+import { ALL_CALIBERS, CALIBERS, COVERAGE_TIERS, GAME, GUNS, compatibleLoads, chamberFromCalLabel, is223Family, type Chamber, type CustomGunData, type CustomLoadData, type LoadKind, filterGuns, filterLoads, makerCounts, type Gun, type Load } from "./ballistics/catalog";
 import { expansionBand, expansionInfo, expansionSourceText, userMinCaution } from "./ballistics/expansion";
 import { atDist, angularFactor, effectiveMv, fmt, losDistance, muzzleEnergy, sightCorrection, trueMuzzleVelocity, turretClicks, type DopeRow } from "./ballistics/solver";
 import { Reticle } from "./components/Reticle";
@@ -11,10 +11,10 @@ import { VERDICT_COUNT_KEYS, evaluateSuitability, rowsForGameList, topRecommende
 import { TrajectoryChart } from "./components/TrajectoryChart";
 import { MeasureField } from "./components/MeasureField";
 import { WindCompass } from "./components/WindCompass";
-import { applyNote, customMvFor, minExpFor, pairBaseMv, pairChrono, pairMoa, pairTrueMv, selectGun, useField, zeroFor, type SuitRow } from "./model";
+import { applyNote, minExpFor, pairBaseMv, pairChrono, pairMoa, pairState, pairTrueMv, selectGun, useField, zeroFor, type SuitRow } from "./model";
 import { isNativeApp, shareNativeCard } from "./native";
 import { TABLE_RANGES, TABLE_STEPS, newCustomId, sanitizeCustomGuns, sanitizeCustomLoads, emptyNote, exportBackup, parseBackup, readLoadTune, writeLoadTune, type GunNote, type SafeData } from "./storage";
-import { altLabel, displayAlt, displayDist, displayDrop, displayPressure, displayTemp, displayWind, distLabel, dropLabel, parseAlt, parseDist, parsePressure, parseTemp, parseWind, pressureLabel, tempLabel, windLabel } from "./units";
+import { altLabel, displayAlt, displayDist, displayDrop, displayPressure, displayTemp, displayWind, distLabel, dropLabel, inchesToCm, parseAlt, parseDist, parsePressure, parseTemp, parseWind, pressureLabel, tempLabel, windLabel } from "./units";
 import { FieldError, describeConditions, loadFieldConditions } from "./weather";
 
 function speedTag(safe: SafeData, gun: Gun, load: Load, tempF: number): string {
@@ -877,15 +877,16 @@ export function SafePanel() {
   const ownedGuns = [...safe.ownedIds.map((id) => GUNS.find((g) => g.id === id)).filter((g): g is (typeof GUNS)[number] => g != null), ...field.allGuns.filter((g) => g.custom)];
   const matrix = useMemo(() => {
     if (!ready) return [];
-    return safe.ownedIds.map((id) => {
+    return ownedGuns.map((g) => g.id).map((id) => {
       const raw = field.allGuns.find((g) => g.id === id);
       if (!raw) return null;
       const shaped = applyNote(raw, safe.notes[id]);
-      const loads = compatibleLoads(shaped, field.allLoads).filter((l) => l.hunt && !checkPair(shaped, l, safe.hpAccepted).needsDisclaimer).slice(0, 8);
+      const loads = compatibleLoads(shaped, field.allLoads).filter((l) => l.hunt && !checkPair(shaped, l, safe.hpAccepted).needsDisclaimer && pairState(shaped, l, safe, safe.notes[id]).ok).slice(0, 8);
       const covered: Record<string, boolean> = {};
       for (const tier of COVERAGE_TIERS) covered[tier] = false;
       for (const load of loads) {
-        const suit = evaluateSuitability(shaped, load, tempF, altFt, zeroFor(raw, safe.notes[id]), pressure, customMvFor(safe.notes[id]), incline);
+        const me = minExpFor(safe, load);
+        const suit = evaluateSuitability(shaped, load, tempF, altFt, zeroFor(raw, safe.notes[id]), pressure, pairChrono(safe, id, load.id, safe.notes[id]), incline, undefined, me.user ? me.fps : null);
         for (const tier of COVERAGE_TIERS) {
           const row = suit.find((r) => r.name === tier);
           if (row?.verdict.startsWith("Recommended")) covered[tier] = true;
@@ -893,7 +894,7 @@ export function SafePanel() {
       }
       return { id, name: raw.name, covered };
     }).filter((row): row is { id: string; name: string; covered: Record<string, boolean> } => row != null);
-  }, [ready, safe.ownedIds, safe.notes, tempF, altFt, pressure, incline]);
+  }, [ready, ownedGuns, safe, field.allGuns, field.allLoads, tempF, altFt, pressure, incline]);
 
   return (
     <section className="card" aria-labelledby="safe-heading">
@@ -1460,7 +1461,7 @@ export function PocketCard({ labelled = true }: { labelled?: boolean }) {
         {gun.name} · {load.name}
       </p>
       <p>
-        Zero {fmt(field.zeroYd, 0)} yd · {fmt(field.tempF, 0)} °F · {fmt(field.altFt, 0)} ft · {fmt(field.pressure, 2)} inHg · RH {fmt(field.humidity, 0)}% · wind {fmt(field.windMph, 0)} mph · {field.drift}
+        Zero {fmt(displayDist(field.zeroYd, settings.distUnit), 0)} {distLabel(settings.distUnit)} · {fmt(displayTemp(field.tempF, settings.tempUnit), 0)} {tempLabel(settings.tempUnit)} · {fmt(displayAlt(field.altFt, settings.distUnit), 0)} {altLabel(settings.distUnit)} · {fmt(displayPressure(field.pressure, settings.pressureUnit), settings.pressureUnit === "hPa" ? 0 : 2)} {pressureLabel(settings.pressureUnit)} · RH {fmt(field.humidity, 0)}% · wind {fmt(displayWind(field.windMph, settings.windUnit), 0)} {windLabel(settings.windUnit)} · {field.drift}
         {card ? " · " + fmt(card.em.mv, 0) + " fps · " + (card.em.source === "saved" ? "Chrono" : "Est.") : ""}
         {moa ? " · " + fmt(moa, 2) + " MOA" : ""}
       </p>
@@ -1470,11 +1471,11 @@ export function PocketCard({ labelled = true }: { labelled?: boolean }) {
       <table>
         <thead>
           <tr>
-            <th>yd</th>
+            <th>{distLabel(settings.distUnit)}</th>
             <th>fps</th>
             <th>{settings.adjUnit}</th>
             <th>Clicks</th>
-            <th>Drift in</th>
+            <th>Drift {dropLabel(settings.distUnit)}</th>
             <th>TOF s</th>
           </tr>
         </thead>
@@ -1483,11 +1484,11 @@ export function PocketCard({ labelled = true }: { labelled?: boolean }) {
             const elevTurret = (row.elev * angularFactor(gun.unit)) / angularFactor(settings.adjUnit);
             return (
               <tr key={row.yards}>
-                <td>{row.yards}</td>
+                <td>{fmt(displayDist(row.yards, settings.distUnit), settings.distUnit === "m" ? 0 : 0)}</td>
                 <td>{fmt(row.velocity, 0)}</td>
                 <td>{fmt(row.elev, 2)}</td>
                 <td>{fmt(turretClicks(elevTurret, gun.click), 1)}</td>
-                <td>{fmt(row.driftIn, 1)}</td>
+                <td>{fmt(displayDrop(row.driftIn, settings.distUnit), 1)}</td>
                 <td>{fmt(row.time, 2)}</td>
               </tr>
             );
@@ -1624,7 +1625,7 @@ function TruingTool() {
       setMsg("Enter how much you had to come up (or how far it dropped).");
       return;
     }
-    const observed = session.trueKind === "angle" ? obs : Math.atan((settings.distUnit === "m" ? obs / 2.54 : obs) / (losDistance(rangeYd, field.incline, field.distBasis) * 36)) * angularFactor(settings.adjUnit);
+    const observed = session.trueKind === "angle" ? obs : Math.atan((settings.distUnit === "m" ? inchesToCm(obs) : obs) / (losDistance(rangeYd, field.incline, field.distBasis) * 36)) * angularFactor(settings.adjUnit);
     const res = trueMuzzleVelocity({ gun, load, tempF: field.tempF, altFt: field.altFt, pressureInHg: field.pressure, humidity: field.humidity, zeroYd: field.zeroYd, rangeYd, observed, unit: settings.adjUnit, customMv: baseMv, inclineDeg: field.incline, distBasis: field.distBasis });
     if (!res) {
       setMsg("No sensible speed matches that. Check the distance (it must be past your zero) and the amount.");
@@ -1705,8 +1706,8 @@ function CustomSection() {
     if (!gun) return;
     if (!gun.model.trim() || !gun.cal.trim()) return setMsg("Enter at least a model and a caliber.");
     if (!gun.std) return setMsg("Answer the standard-pressure question.");
-    if (is223Family(gun.cal.trim()) && gun.cal.trim() !== "5.56" && !gun.chamber) return setMsg("Answer the barrel stamp question.");
-    const data = sanitizeCustomGuns([{ id: newCustomId("cg"), maker: gun.maker, model: gun.model, cal: gun.cal, barrel: gun.barrel, twist: gun.twist, sh: gun.sh, click: gun.click, unit: gun.unit, zero: gun.zero, std: gun.std === "yes", chamber: gun.chamber || (gun.cal.trim() === "5.56" ? "556" : "unknown") }])[0] as CustomGunData | undefined;
+    if (is223Family(gun.cal.trim()) && chamberFromCalLabel(gun.cal.trim()) == null && !gun.chamber) return setMsg("Answer the barrel stamp question.");
+    const data = sanitizeCustomGuns([{ id: newCustomId("cg"), maker: gun.maker, model: gun.model, cal: gun.cal, barrel: gun.barrel, twist: gun.twist, sh: gun.sh, click: gun.click, unit: gun.unit, zero: gun.zero, std: gun.std === "yes", chamber: gun.chamber || chamberFromCalLabel(gun.cal.trim()) || "unknown" }])[0] as CustomGunData | undefined;
     if (!data) return setMsg("Check the entries.");
     field.setSafe((prev) => ({ ...prev, customGuns: [...prev.customGuns, data] }));
     setGun(null);
@@ -1774,7 +1775,7 @@ function CustomSection() {
                   <button key={c} type="button" aria-pressed={gun.chamber === c} onClick={() => setGun({ ...gun, chamber: c })}>{CHAMBER_LABEL[c]}</button>
                 ))}
               </div>
-              <p className="hint">5.56 NATO ammunition in a .223 Rem chamber is an unsafe combination (SAAMI). 5.56 NATO loads stay blocked unless the barrel is stamped 5.56 NATO or .223 Wylde. .223 Rem ammunition is fine in all of them.</p>
+              <p className="hint">5.56 NATO ammunition in a .223 Rem chamber is an unsafe combination (SAAMI). 5.56 NATO loads stay blocked unless the barrel is stamped 5.56 NATO or .223 Wylde. If you pick "Not sure", 5.56 NATO loads stay blocked. .223 Rem ammunition is fine in all of them.</p>
             </fieldset>
           ) : null}
           <fieldset className="choice">

@@ -66,16 +66,30 @@ export type Species = {
 
 export type SpeciesRow = [string, string, number, number, number, number, number, number];
 
-const FAMILY_223 = new Set([".223", ".223 Rem", ".223Rem", "5.56"]);
+/** Lower case, single spaces, no spaces next to dots or slashes: "5.56 NATO", "5.56nato" and " .223  Rem " compare equal to their plain forms. */
+function normCal(cal: string): string {
+  return cal.toLowerCase().replace(/\s+/g, " ").trim().replace(/\s*([./])\s*/g, "$1");
+}
+
+const FAMILY_223 = new Set([".223", ".223 rem", ".223 remington", ".223rem", ".223 wylde", ".223wylde", "5.56", "5.56 nato", "5.56nato", "5.56x45", "5.56x45mm", "5.56 x 45", "5.56 x 45mm", "5.56 mm", "5.56mm"].map(normCal));
 
 export function caliberFamily(cal: string): string {
-  if (FAMILY_223.has(cal)) return "223/5.56";
+  if (FAMILY_223.has(normCal(cal))) return "223/5.56";
   return cal;
 }
 
 /** True for the .223 Rem / 5.56 NATO cartridge family. */
 export function is223Family(cal: string): boolean {
-  return FAMILY_223.has(cal);
+  return FAMILY_223.has(normCal(cal));
+}
+
+/** Barrel stamp implied by a caliber label: "5.56" / "5.56 NATO" means 5.56 NATO, ".223 Wylde" means Wylde. null when the label says nothing. */
+export function chamberFromCalLabel(cal: string): Chamber | null {
+  const n = normCal(cal);
+  if (!FAMILY_223.has(n)) return null;
+  if (n.includes("wylde")) return "wylde";
+  if (n.startsWith("5.56")) return "556";
+  return null;
 }
 
 /**
@@ -83,7 +97,7 @@ export function is223Family(cal: string): boolean {
  * combination (higher pressure). Only a 5.56 NATO or .223 Wylde chamber accepts 5.56 ammunition.
  */
 export function isChamberBlocked(gun: Partial<Pick<Gun, "cal" | "chamber">>, load: Partial<Pick<Load, "cal">>): boolean {
-  if (load.cal !== "5.56" || gun.cal == null || !FAMILY_223.has(gun.cal)) return false;
+  if (load.cal == null || normCal(load.cal) !== "5.56" || gun.cal == null || !is223Family(gun.cal)) return false;
   return !(gun.chamber === "556" || gun.chamber === "wylde");
 }
 
@@ -120,7 +134,7 @@ export const GUNS: Gun[] = raw.firearms.map((g) => {
     std: g.stdPressureOnly,
     group: g.groupMoa,
     gasPistol: g.gasOperatedPistol === true,
-    ...(FAMILY_223.has(g.caliber) ? { chamber: (g.caliber === "5.56" ? "556" : "223rem") as Chamber } : {}),
+    ...(is223Family(g.caliber) ? { chamber: (g.caliber === "5.56" ? "556" : "223rem") as Chamber } : {}),
   };
 });
 
@@ -308,7 +322,7 @@ export function effectiveLoadKind(d: Pick<CustomLoadData, "name" | "kind">): Loa
 const STANDARD_4570_MAX_FPS = Math.max(0, ...LOADS.filter((l) => l.cal === ".45-70" && !l.modernOnly).map((l) => l.mv));
 
 export function customGun(d: CustomGunData): Gun {
-  return { id: d.id, name: (d.maker + " " + d.model).trim(), maker: d.maker || "Custom", cal: d.cal, barrel: d.barrel, sh: d.sh, zero: d.zero, twist: d.twist, unit: d.unit, click: d.click, scope: d.click + " " + d.unit + " per click", std: d.std !== false, group: 1.5, gasPistol: false, custom: true, ...(FAMILY_223.has(d.cal) ? { chamber: d.chamber ?? (d.cal === "5.56" ? "556" : "unknown") } : {}) };
+  return { id: d.id, name: (d.maker + " " + d.model).trim(), maker: d.maker || "Custom", cal: d.cal, barrel: d.barrel, sh: d.sh, zero: d.zero, twist: d.twist, unit: d.unit, click: d.click, scope: d.click + " " + d.unit + " per click", std: d.std !== false, group: 1.5, gasPistol: false, custom: true, ...(is223Family(d.cal) ? { chamber: d.chamber ?? chamberFromCalLabel(d.cal) ?? "unknown" } : {}) };
 }
 
 export function customLoad(d: CustomLoadData): Load {

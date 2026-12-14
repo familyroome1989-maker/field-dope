@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { ChartPoint } from "../ballistics/solver";
+import { displayDist } from "../units";
 
 type Props = {
   points: ChartPoint[];
@@ -77,7 +78,7 @@ export function TrajectoryChart({ points, floor, ceiling, zeroYd, maxYd, vitalIn
         <path className="trace" d={line} />
         {xLabels.map((p) => (
           <text key={p.yards} className="axis" x={xOf(p.yards)} y={h - 26} textAnchor="middle">
-            {distUnit === "m" ? Math.round(p.yards * 0.9144) : p.label}
+            {distUnit === "m" ? Math.round(displayDist(p.yards, "m")) : p.label}
           </text>
         ))}
         <text className="axis-title" x={14} y={pad.t + innerH / 2} transform={`rotate(-90 14 ${pad.t + innerH / 2})`} textAnchor="middle">

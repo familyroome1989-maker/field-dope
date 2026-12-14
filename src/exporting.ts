@@ -2,12 +2,13 @@ import { angularFactor, turretClicks, type DopeRow } from "./ballistics/solver";
 import type { Gun, Load } from "./ballistics/catalog";
 import { expansionBand, expansionInfo } from "./ballistics/expansion";
 import { isNativeApp } from "./native";
+import { altLabel, displayAlt, displayDist, displayDrop, displayPressure, displayTemp, displayWind, distLabel, dropLabel, pressureLabel, tempLabel, windLabel, type DistUnit, type PressureUnit, type TempUnit, type WindUnit } from "./units";
 
 type CsvSource = {
   gun: Gun | null;
   load: Load | null;
   rows: DopeRow[];
-  settings: { adjUnit: "MOA" | "MIL"; appMode?: "hunting" | "range" };
+  settings: { adjUnit: "MOA" | "MIL"; appMode?: "hunting" | "range"; distUnit?: DistUnit; tempUnit?: TempUnit; windUnit?: WindUnit; pressureUnit?: PressureUnit };
   zeroYd: number;
   tempF: number;
   altFt: number;
@@ -25,23 +26,33 @@ function cell(v: string | number): string {
   return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
 }
 
-/** The DOPE table as CSV text (yards, inches, fps, ft-lb, and the chosen adjustment unit). */
+/**
+ * The DOPE table as CSV text. Distances, altitude, temperature, wind, and pressure follow the user's unit settings
+ * (yards, inches, F, mph, inHg when no setting is given). Velocity stays in fps and energy in ft-lb.
+ * Elevation and wind holds use the chosen adjustment unit; clicks are the turret's own clicks, labelled with the turret's unit.
+ */
 export function dopeCsv(f: CsvSource): string {
   if (!f.gun || !f.load) return "";
   const gun = f.gun;
   const unit = f.settings.adjUnit;
+  const du: DistUnit = f.settings.distUnit ?? "yd";
+  const tu: TempUnit = f.settings.tempUnit ?? "F";
+  const wu: WindUnit = f.settings.windUnit ?? "mph";
+  const pu: PressureUnit = f.settings.pressureUnit ?? "inHg";
+  const d1 = distLabel(du);
+  const drop = dropLabel(du);
   const lines: string[] = [];
   lines.push(cell("Field DOPE") + "," + cell(gun.name) + "," + cell(f.load.name));
-  lines.push(cell("Zero " + Math.round(f.zeroYd) + " yd; " + Math.round(f.tempF) + " F; " + Math.round(f.altFt) + " ft; " + f.pressure.toFixed(2) + " inHg; RH " + Math.round(f.humidity) + "%; wind " + Math.round(f.windMph) + " mph; angle " + Math.round(f.incline) + " deg; distances " + (f.distBasis === "horizontal" ? "horizontal" : "line of sight")));
+  lines.push(cell("Zero " + Math.round(displayDist(f.zeroYd, du)) + " " + d1 + "; " + Math.round(displayTemp(f.tempF, tu)) + " " + tempLabel(tu) + "; " + Math.round(displayAlt(f.altFt, du)) + " " + altLabel(du) + "; " + (pu === "hPa" ? Math.round(displayPressure(f.pressure, pu)) : f.pressure.toFixed(2)) + " " + pressureLabel(pu) + "; RH " + Math.round(f.humidity) + "%; wind " + Math.round(displayWind(f.windMph, wu)) + " " + windLabel(wu) + "; angle " + Math.round(f.incline) + " deg; distances " + (f.distBasis === "horizontal" ? "horizontal" : "line of sight")));
   for (const c of f.pair?.cautions ?? []) lines.push(cell("CAUTION: " + c));
-  lines.push(["Yards", "LOS yards", "Velocity fps", "Energy ft-lb", "Drop in", "Elevation " + unit, "Clicks (" + gun.click + " " + unit + ")", "Drift in", "Wind " + unit, "Time s", "Expansion"].join(","));
+  lines.push([(du === "m" ? "Meters" : "Yards"), "LOS " + (du === "m" ? "meters" : "yards"), "Velocity fps", "Energy ft-lb", "Drop " + drop, "Elevation " + unit, "Clicks (" + gun.click + " " + gun.unit + ")", "Drift " + drop, "Wind " + unit, "Time s", "Expansion"].join(","));
   const info = expansionInfo(f.load);
   const userMin = f.minExp?.user ? f.minExp.fps : null;
   for (const r of f.rows) {
     const elevTurret = (r.elev * angularFactor(gun.unit)) / angularFactor(unit);
     const b = expansionBand(info, r.velocity, userMin);
     const expands = f.settings.appMode === "range" || b.band === "na" ? "" : b.band === "notExpected" ? "not expected" : b.band === "marginal" ? "marginal" : info.estimate ? "within estimated range" : "within maker's range";
-    lines.push([r.yards, r.losYd.toFixed(1), r.velocity.toFixed(0), r.energy.toFixed(0), r.dropIn.toFixed(2), r.elev.toFixed(2), turretClicks(elevTurret, gun.click).toFixed(1), r.driftIn.toFixed(2), r.windHold.toFixed(2), r.time.toFixed(3), expands].map(cell).join(","));
+    lines.push([Math.round(displayDist(r.yards, du)), displayDist(r.losYd, du).toFixed(1), r.velocity.toFixed(0), r.energy.toFixed(0), displayDrop(r.dropIn, du).toFixed(2), r.elev.toFixed(2), turretClicks(elevTurret, gun.click).toFixed(1), displayDrop(r.driftIn, du).toFixed(2), r.windHold.toFixed(2), r.time.toFixed(3), expands].map(cell).join(","));
   }
   return lines.join("\n") + "\n";
 }

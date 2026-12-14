@@ -1,4 +1,4 @@
-import { XPR_ID, compatibleLoads, gunById, is223Family, libraryGuns, libraryLoads, preferredLoad, type Chamber, type CustomGunData, type CustomLoadData, type LoadKind } from "./ballistics/catalog";
+import { XPR_ID, compatibleLoads, gunById, chamberFromCalLabel, is223Family, libraryGuns, libraryLoads, preferredLoad, type Chamber, type CustomGunData, type CustomLoadData, type LoadKind } from "./ballistics/catalog";
 import { clampTo } from "./limits";
 import type { AdjUnit, DistUnit, PressureUnit, TempUnit, WindUnit } from "./units";
 
@@ -450,7 +450,7 @@ export function sanitizeCustomGuns(input: unknown): CustomGunData[] {
       std: g.std !== false,
       // .223 / 5.56 family: barrel stamp; anything missing or unknown keeps 5.56 NATO blocked.
       // A caliber labelled exactly "5.56" (5.56 NATO) with no stamp answer defaults to 556; ".223" and the rest stay unknown.
-      ...(is223Family(cal) ? { chamber: (["223rem", "556", "wylde"].includes(g.chamber as string) ? g.chamber : g.chamber === undefined && cal === "5.56" ? "556" : "unknown") as Chamber } : {}),
+      ...(is223Family(cal) ? { chamber: (["223rem", "556", "wylde"].includes(g.chamber as string) ? g.chamber : g.chamber === undefined ? chamberFromCalLabel(cal) ?? "unknown" : "unknown") as Chamber } : {}),
     });
   }
   return out.slice(0, 200);
