@@ -8,6 +8,11 @@ import { DEFAULT_SETTINGS, exportBackup, parseBackup, resolveStartupSession, san
 import { customGun, customLoad, libraryGuns, libraryLoads } from "./ballistics/catalog";
 import { LIMITS, clampTo } from "./limits";
 import { fetchWithTimeout } from "./weather";
+import { pairState } from "./model";
+import { speedCaution } from "./ballistics/safety";
+import { holdOffset } from "./components/Reticle";
+import { dopeCsv } from "./exporting";
+import { atDist, cardInputValid, losDistance, solveTrajectory, densityRatio } from "./ballistics/solver";
 import { APP_BUILD, APP_VERSION } from "./version";
 
 const STD_IDS = ["f-007", "f-080", "f-081", "f-082", "f-083"];
@@ -321,5 +326,94 @@ describe("custom firearms and loads", () => {
     expect(customLoad(safe.customLoads[0]).custom).toBe(true);
     const card = solveCard(input(modern, pool.find((l) => l.id === "cl-mild")!));
     expect(card).not.toBeNull();
+  });
+});
+
+describe("v1.1 review fixes", () => {
+  const modern = customGun({ id: "cg-modern", maker: "Shop", model: "Bolt 308", cal: ".308 Win", barrel: 22, sh: 1.5, zero: 100, twist: 10, unit: "MOA", click: 0.25, std: false } as never);
+  const hot = customLoad({ id: "cl-hot", name: "Hot 150", cal: ".308 Win", wt: 150, bc: 0.4, drag: "G1", mv: 2900, hp: true } as never);
+  const safeWith = () => sanitizeSafe({});
+
+  it("Compare uses the same gate: no DOPE until the custom high-pressure disclaimer is accepted", () => {
+    const before = pairState(modern, hot, safeWith());
+    expect(before.ok).toBe(false);
+    expect(before.pair.needsDisclaimer).toBe(true);
+    const after = pairState(modern, hot, { ...safeWith(), hpAccepted: ["cg-modern"] });
+    expect(after.ok).toBe(true);
+    expect(after.pair.cautions.length).toBeGreaterThan(0);
+    const std = gunById("f-007")!;
+    for (const load of LOADS.filter((l) => calibersMatch(std.cal, l.cal) && l.hp)) expect(pairState(std, load, safeWith()).ok).toBe(false);
+  });
+
+  it("cautions (does not block) when a saved speed is far above the catalog on a Std-Pressure gun", () => {
+    const cooey = gunById("f-007")!;
+    const mini = loadById("a-180")!;
+    const cat = effectiveMv(cooey, mini, 59).mv;
+    expect(speedCaution(cooey, cat * 1.05, cat)).toBeNull();
+    expect(speedCaution(cooey, cat * 1.2, cat)).toMatch(/Std-Pressure/);
+    expect(speedCaution(modern, 9999, 2900)).toBeNull();
+    expect(isBlockedPair(cooey, mini)).toBe(false);
+  });
+
+  it("trues with the shot angle and distance basis, and caps the speed at the app limit", () => {
+    const gun = gunById(XPR_ID)!;
+    const load = compatibleLoads(gun)[0];
+    const base = { gun, load, tempF: 59, altFt: 0, pressureInHg: 29.92, humidity: 50, zeroYd: 100, rangeYd: 400, unit: "MOA" as const };
+    const angledIn = input(gun, load, { maxYd: 600, inclineDeg: 30, windMph: 0, stepYd: 50 });
+    const angled = solveCard(angledIn)!;
+    const losYd = losDistance(400, 30, "horizontal");
+    const row = dopeRows(angledIn, angled).find((r) => Math.abs(r.yards - 400) < 1) ?? null;
+    expect(row).not.toBeNull();
+    // Truing the angled, line-of-sight come-up at 400 should give back the catalog speed.
+    {
+      if (!row) return;
+      const res = trueMuzzleVelocity({ ...base, observed: row.elev, inclineDeg: 30, distBasis: "los" })!;
+      expect(Math.abs(res.mv59 - effectiveMv(gun, load, 59).mv)).toBeLessThan(15);
+      // Ignoring the angle would give a different answer.
+      const flat = trueMuzzleVelocity({ ...base, observed: row.elev })!;
+      expect(Math.abs(flat.mv59 - res.mv59)).toBeGreaterThan(15);
+    }
+    expect(losYd).toBeGreaterThan(400);
+    const tiny = trueMuzzleVelocity({ ...base, observed: -50 });
+    expect(tiny === null || tiny.mv59 <= LIMITS.muzzleFps[1]).toBe(true);
+  });
+
+  it("guards the solver against impossible inputs", () => {
+    const gun = gunById(XPR_ID)!;
+    const load = compatibleLoads(gun)[0];
+    expect(cardInputValid(input(gun, load))).toBe(true);
+    expect(solveCard(input(gun, load, { zeroYd: 0 }))).toBeNull();
+    expect(solveCard(input(gun, load, { tempF: -500 }))).toBeNull();
+    expect(solveCard(input(gun, load, { altFt: 200000 }))).toBeNull();
+    expect(solveCard({ ...input(gun, { ...load, g1: 0, g7: 0 }) })).toBeNull();
+    expect(solveCard(input(gun, load, { customMv: -10 }))).toBeNull();
+    const slow = solveTrajectory(200, 0.05, false, 1, 1116, 25, 1.5, 1000);
+    expect(slow.traj.every((p) => Number.isFinite(p.n) && Number.isFinite(p.v))).toBe(true);
+  });
+
+  it("zeroes so the path crosses the sight line at the zero distance", () => {
+    const sol = solveTrajectory(1200, 0.12, false, densityRatio(59, 0, 50, 29.92), 1116, 200, 1.5, 300);
+    expect(Math.abs(atDist(sol.traj, 600).n * 12)).toBeLessThan(0.01);
+  });
+
+  it("draws the reticle hold where the target goes: below for hold over, left for hold right", () => {
+    expect(holdOffset(3, 0).y).toBeGreaterThan(0);
+    expect(holdOffset(0, 2).x).toBeLessThan(0);
+    expect(holdOffset(0, -2).x).toBeGreaterThan(0);
+  });
+
+  it("labels CSV clicks with the turret click size", () => {
+    const gun = gunById(XPR_ID)!;
+    const load = compatibleLoads(gun)[0];
+    const cin = input(gun, load);
+    const card = solveCard(cin)!;
+    const csv = dopeCsv({ gun, load, card, rows: dopeRows(cin, card), settings: { ...DEFAULT_SETTINGS, adjUnit: "MOA" }, zeroYd: 100, tempF: 59, altFt: 0, pressure: 29.92, humidity: 50, windMph: 10, incline: 0, distBasis: "los", pair: null } as never);
+    expect(csv).toContain("Clicks (" + gun.click + " MOA)");
+  });
+
+  it("serves built assets cache-first in the web app", () => {
+    const sw = readFileSync("public/sw.js", "utf8");
+    expect(sw).toMatch(/startsWith\("\/assets\/"\)/);
+    expect(sw).toMatch(/response\.ok/);
   });
 });

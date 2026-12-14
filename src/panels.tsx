@@ -593,11 +593,14 @@ function CompareTool() {
     const p = atDist(solved.sol.traj, at * 3);
     const cross = field.windMph * Math.sin((field.windDeg * Math.PI) / 180);
     const lag = p.t - (at * 3) / solved.em.mv;
-    return { drop: p.n * 12, drift: cross * 1.46667 * lag * 12, energy: muzzleEnergy(at === 0 ? 0 : 0, 0) + (solved === card ? load.wt : compareLoad.wt) * p.v * p.v / 450240 };
+    return { drop: p.n * 12, drift: cross * 1.46667 * lag * 12, energy: muzzleEnergy(solved === card ? load.wt : compareLoad.wt, p.v) };
   };
   const yard = Math.min(maxYd, 300);
-  const a = card ? row(card, yard) : null;
-  const b = compareCard ? row(compareCard, yard) : null;
+  // The trajectory is along the line of sight; convert the shown distance the same way the DOPE table does.
+  const yardLos = losDistance(yard, field.incline, field.distBasis);
+  const a = card ? row(card, yardLos) : null;
+  const b = compareCard ? row(compareCard, yardLos) : null;
+  const cp = field.comparePair;
   const names = selectedGameNames(field.safe.myGameIds);
   const top = (rows: SuitRow[]) => {
     const result = topRecommendedNames(rows, settings.gameList, names);
@@ -625,6 +628,23 @@ function CompareTool() {
           ))}
         </select>
       </label>
+      {cp?.blocked ? <p className="rule std" role="alert">{cp.blockReason} No DOPE is shown for this pair.</p> : null}
+      {cp && !cp.blocked && cp.needsDisclaimer ? (
+        <div className="rule caution" role="alert">
+          <strong>CAUTION: HIGH-PRESSURE LOAD</strong>
+          <p>This is a high-pressure, +P, or hyper-velocity load on a firearm you added. The app can't know what your firearm is rated for. No comparison is shown until you accept.</p>
+          <p>{HP_DISCLAIMER}</p>
+          <button type="button" className="danger" onClick={() => field.setSafe((prev) => ({ ...prev, hpAccepted: [...new Set([...prev.hpAccepted, compareGun.id])] }))}>I accept for this firearm</button>
+        </div>
+      ) : null}
+      {cp && !cp.blocked && !cp.needsDisclaimer && cp.cautions.length ? (
+        <div className="rule caution" role="note">
+          <strong>CAUTION ({compareGun.name})</strong>
+          {cp.cautions.map((c) => (
+            <p key={c}>{c}</p>
+          ))}
+        </div>
+      ) : null}
       <div className="table-scroll" style={{ display: "block" }}>
         <table className="compare">
           <thead>
@@ -641,7 +661,7 @@ function CompareTool() {
               <td>{compareLoad.name}{speedTag(field.safe, compareGun, compareLoad, field.tempF)}</td>
             </tr>
             <tr>
-              <td>Drop at {fmt(displayDist(yard, settings.distUnit), 0)}</td>
+              <td>Drop at {fmt(displayDist(yard, settings.distUnit), 0)}{field.incline && field.distBasis === "horizontal" ? " (horizontal)" : ""}</td>
               <td>{a ? fmt(displayDrop(a.drop, settings.distUnit), 2) : "—"}</td>
               <td>{b ? fmt(displayDrop(b.drop, settings.distUnit), 2) : "—"}</td>
             </tr>
@@ -1562,7 +1582,7 @@ function ReticleTool() {
       />
       <Reticle unit={settings.adjUnit} elev={h.elev} wind={h.windHold} />
       <p className="summary">
-        Put the target on the circle: {fmt(Math.abs(h.elev), 1)} {settings.adjUnit} {h.elev >= 0 ? "hold over" : "hold under"} · {fmt(Math.abs(h.windHold), 1)} {settings.adjUnit} {windSide}.
+        Put the target on the circle, so the crosshair sits above it and into the wind: {fmt(Math.abs(h.elev), 1)} {settings.adjUnit} {h.elev >= 0 ? "hold over" : "hold under"} · {fmt(Math.abs(h.windHold), 1)} {settings.adjUnit} {windSide}.
       </p>
       <p className="hint">Plain, unbranded {settings.adjUnit} hash reticle with marks every {settings.adjUnit === "MIL" ? "0.5 MIL" : "2 MOA"}. Holds assume a second-focal-plane scope at the magnification where its marks are true, or any first-focal-plane scope. Switch MOA/MIL in Settings.</p>
     </div>
@@ -1577,7 +1597,8 @@ function TruingTool() {
   const tune = readLoadTune(field.safe, gun.id, load.id);
   const trued = pairTrueMv(field.safe, gun.id, load.id);
   const baseMv = pairBaseMv(field.safe, gun.id, load.id, field.safe.notes[gun.id]);
-  const rangeYd = parseDist(parseFloat(session.trueRange) || 0, settings.distUnit);
+  // session.trueRange is stored in yards; the field below converts for display.
+  const rangeYd = parseFloat(session.trueRange) || 0;
   function run() {
     if (!gun || !load) return;
     const obs = parseFloat(session.trueObserved);
@@ -1585,8 +1606,8 @@ function TruingTool() {
       setMsg("Enter how much you had to come up (or how far it dropped).");
       return;
     }
-    const observed = session.trueKind === "angle" ? obs : Math.atan((settings.distUnit === "m" ? obs / 2.54 : obs) / (rangeYd * 36)) * angularFactor(settings.adjUnit);
-    const res = trueMuzzleVelocity({ gun, load, tempF: field.tempF, altFt: field.altFt, pressureInHg: field.pressure, humidity: field.humidity, zeroYd: field.zeroYd, rangeYd, observed, unit: settings.adjUnit, customMv: baseMv });
+    const observed = session.trueKind === "angle" ? obs : Math.atan((settings.distUnit === "m" ? obs / 2.54 : obs) / (losDistance(rangeYd, field.incline, field.distBasis) * 36)) * angularFactor(settings.adjUnit);
+    const res = trueMuzzleVelocity({ gun, load, tempF: field.tempF, altFt: field.altFt, pressureInHg: field.pressure, humidity: field.humidity, zeroYd: field.zeroYd, rangeYd, observed, unit: settings.adjUnit, customMv: baseMv, inclineDeg: field.incline, distBasis: field.distBasis });
     if (!res) {
       setMsg("No sensible speed matches that. Check the distance (it must be past your zero) and the amount.");
       return;
@@ -1599,7 +1620,7 @@ function TruingTool() {
     <div>
       <h3>Truing</h3>
       <p className="hint">Shoot at a known distance past your zero, then enter what it really took. The app adjusts this rifle and load's muzzle speed (stored as a 59°F value) to match.</p>
-      <MeasureField label={"Known distance (" + distLabel(settings.distUnit) + ")"} internal={session.trueRange} digits={0} toDisplay={(n) => n} toInternal={(n) => n} onCommit={(trueRange) => field.setSession({ trueRange })} disabled={settings.lockFirearm} />
+      <MeasureField label={"Known distance (" + distLabel(settings.distUnit) + ")"} internal={session.trueRange} digits={0} toDisplay={(n) => displayDist(n, settings.distUnit)} toInternal={(n) => parseDist(n, settings.distUnit)} onCommit={(trueRange) => field.setSession({ trueRange })} disabled={settings.lockFirearm} />
       <div className="seg" role="group" aria-label="What you measured">
         <button type="button" aria-pressed={session.trueKind === "angle"} onClick={() => field.setSession({ trueKind: "angle" })}>Come-up ({settings.adjUnit})</button>
         <button type="button" aria-pressed={session.trueKind === "drop"} onClick={() => field.setSession({ trueKind: "drop" })}>Drop ({dropLabel(settings.distUnit)})</button>

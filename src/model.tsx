@@ -15,8 +15,8 @@ import {
   type Gun,
   type Load,
 } from "./ballistics/catalog";
-import { computeMpbrDetail, densityAltitudeFt, dopeRows, driftWay, expansionLimitYd, fmt, losDistance, muzzleEnergy, num, relativeWindFrom, sightInClicks, solveCard, trajectorySeries, turretClicks, type DopeRow, type DriftWay, type MpbrResult } from "./ballistics/solver";
-import { checkPair, type PairCheck } from "./ballistics/safety";
+import { computeMpbrDetail, densityAltitudeFt, effectiveMv, dopeRows, driftWay, expansionLimitYd, fmt, losDistance, muzzleEnergy, num, relativeWindFrom, sightInClicks, solveCard, trajectorySeries, turretClicks, type DopeRow, type DriftWay, type MpbrResult } from "./ballistics/solver";
+import { checkPair, speedCaution, withSpeedCaution, type PairCheck } from "./ballistics/safety";
 import { clampReport, clampTo } from "./limits";
 import { setKeepAwake } from "./native";
 import { evaluateSuitability, verdictCounts, type SuitRow } from "./ballistics/suitability";
@@ -152,6 +152,8 @@ type FieldValue = {
   wakeNote: string | null;
   allGuns: Gun[];
   allLoads: Load[];
+  comparePair: PairCheck | null;
+  compareOk: boolean;
 };
 
 const FieldContext = createContext<FieldValue | null>(null);
@@ -184,6 +186,15 @@ export function pairMoa(safe: SafeData, gunId: string, loadId: string): number |
 }
 
 /** Minimum expansion speed: the user's value for this load, else the load's default. */
+/**
+ * One gate for every place that shows DOPE (main card, Compare): hard block, custom high-pressure
+ * disclaimer, and cautions including a saved speed far above the catalog on a Std-Pressure gun.
+ */
+export function pairState(gun: Gun, load: Load, safe: SafeData, note?: GunNote | null): { pair: PairCheck; ok: boolean } {
+  const pair = withSpeedCaution(checkPair(gun, load, safe.hpAccepted), speedCaution(gun, pairChrono(safe, gun.id, load.id, note ?? undefined), effectiveMv(gun, load, 59).mv));
+  return { pair, ok: !pair.blocked && !pair.needsDisclaimer };
+}
+
 export function minExpFor(safe: SafeData, load: Load): { fps: number; user: boolean } {
   const saved = parseOptional(safe.minExp[load.id] ?? "");
   if (saved != null && saved >= 0) return { fps: clampTo("minExpFps", saved), user: true };
@@ -299,8 +310,9 @@ export function FieldProvider({ children }: { children: ReactNode }) {
   }, [gun, safe.caliber, allLoads]);
   const ammoBlocked = gun != null && loads.length === 0;
   const load = gun ? (loads.find((l) => l.id === session.loadId) ?? loads[0] ?? null) : null;
-  const pair = gun && load ? checkPair(gun, load, safe.hpAccepted) : null;
-  const dopeOk = pair != null && !pair.blocked && !pair.needsDisclaimer;
+  const mainState = gun && load ? pairState(gun, load, safe, activeNote) : null;
+  const pair = mainState?.pair ?? null;
+  const dopeOk = mainState?.ok ?? false;
 
   const guns = useMemo(() => {
     return allGuns.filter((g) => inCaliber(g.cal, safe.caliber)).filter((g) => settings.firearmList === "library" || g.custom || safe.ownedIds.includes(g.id));
@@ -381,8 +393,13 @@ export function FieldProvider({ children }: { children: ReactNode }) {
   const minExp = load ? minExpFor(safe, load) : null;
   const expLimitYd = card && minExp ? expansionLimitYd(card.sol.traj, minExp.fps) : Infinity;
 
+  // Same gate as the main card: blocked pairs and unaccepted custom high-pressure pairs get no DOPE.
+  const compareState = compareGun && compareLoad && compareRaw ? pairState(compareGun, compareLoad, safe, safe.notes[compareRaw.id]) : null;
+  const comparePair = compareState?.pair ?? null;
+  const compareOk = compareState?.ok ?? false;
+
   const compareCard = useMemo(() => {
-    if (!ready || !compareGun || !compareLoad || !compareRaw) return null;
+    if (!ready || !compareOk || !compareGun || !compareLoad || !compareRaw) return null;
     return solveCard({
       gun: tunedCompare ?? compareGun,
       load: compareLoad,
@@ -390,7 +407,7 @@ export function FieldProvider({ children }: { children: ReactNode }) {
       altFt,
       pressureInHg: pressure,
       zeroYd: zeroFor(compareRaw, safe.notes[compareRaw.id]),
-      maxYd,
+      maxYd: Math.ceil(losDistance(maxYd, incline, distBasis)),
       windMph,
       windDirDeg: windDeg,
       unit: settings.adjUnit,
@@ -398,16 +415,17 @@ export function FieldProvider({ children }: { children: ReactNode }) {
       inclineDeg: incline,
       humidity,
     });
-  }, [ready, tunedCompare, compareGun, compareLoad, compareRaw, safe.notes, safe.loadData, tempF, altFt, pressure, maxYd, windMph, windDeg, settings.adjUnit, incline, humidity]);
+  }, [ready, compareOk, tunedCompare, compareGun, compareLoad, compareRaw, safe.notes, safe.loadData, tempF, altFt, pressure, maxYd, windMph, windDeg, settings.adjUnit, incline, humidity, distBasis]);
 
   const compareSuit = useMemo(() => {
-    if (!ready || !compareGun || !compareLoad || !compareRaw) return [];
-    return evaluateSuitability(tunedCompare ?? compareGun, compareLoad, tempF, altFt, zeroFor(compareRaw, safe.notes[compareRaw.id]), pressure, pairChrono(safe, compareRaw.id, compareLoad.id, safe.notes[compareRaw.id]), incline, humidity);
-  }, [ready, tunedCompare, compareGun, compareLoad, compareRaw, safe.notes, safe.loadData, tempF, altFt, pressure, incline, humidity]);
+    if (!ready || !compareOk || !compareGun || !compareLoad || !compareRaw) return [];
+    const me = minExpFor(safe, compareLoad);
+    return evaluateSuitability(tunedCompare ?? compareGun, compareLoad, tempF, altFt, zeroFor(compareRaw, safe.notes[compareRaw.id]), pressure, pairChrono(safe, compareRaw.id, compareLoad.id, safe.notes[compareRaw.id]), incline, humidity, me.user ? me.fps : null);
+  }, [ready, compareOk, tunedCompare, compareGun, compareLoad, compareRaw, safe.notes, safe.loadData, safe.minExp, tempF, altFt, pressure, incline, humidity]);
 
   const compareMpbr = useMemo(
-    () => (ready && compareGun && compareLoad && compareRaw ? computeMpbrDetail(compareGun, compareLoad, tempF, altFt, vital, pressure, pairChrono(safe, compareRaw.id, compareLoad.id, safe.notes[compareRaw.id]), humidity)?.farYd ?? null : null),
-    [ready, compareGun, compareLoad, compareRaw, safe, tempF, altFt, vital, pressure, humidity],
+    () => (ready && compareOk && compareGun && compareLoad && compareRaw ? computeMpbrDetail(compareGun, compareLoad, tempF, altFt, vital, pressure, pairChrono(safe, compareRaw.id, compareLoad.id, safe.notes[compareRaw.id]), humidity)?.farYd ?? null : null),
+    [ready, compareOk, compareGun, compareLoad, compareRaw, safe, tempF, altFt, vital, pressure, humidity],
   );
 
   const value: FieldValue = {
@@ -497,6 +515,8 @@ export function FieldProvider({ children }: { children: ReactNode }) {
     wakeNote,
     allGuns,
     allLoads,
+    comparePair,
+    compareOk,
   };
 
   return <FieldContext.Provider value={value}>{children}</FieldContext.Provider>;

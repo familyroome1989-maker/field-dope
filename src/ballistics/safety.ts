@@ -38,3 +38,18 @@ export function dopeAllowed(gun: Gun, load: Load, acceptedGunIds: readonly strin
   const c = checkPair(gun, load, acceptedGunIds);
   return !c.blocked && !c.needsDisclaimer;
 }
+
+/**
+ * Borderline: on a Std-Pressure Only firearm, a saved, chrono, or trued speed more than 10% above the
+ * catalog estimate can mean a hotter load than intended (or a chrono error). CAUTION, the user decides.
+ */
+export function speedCaution(gun: Gun, savedMv59: number | null, catalogMv59: number): string | null {
+  if (!gun.std || savedMv59 == null || !(catalogMv59 > 0)) return null;
+  if (savedMv59 <= catalogMv59 * 1.1) return null;
+  return "Saved speed " + Math.round(savedMv59) + " fps is more than 10% above this load's " + Math.round(catalogMv59) + " fps estimate on a Std-Pressure Only firearm. Re-check the chronograph or truing, and confirm the ammunition is standard pressure.";
+}
+
+/** Adds the speed caution (if any) to a pair check. */
+export function withSpeedCaution(check: PairCheck, caution: string | null): PairCheck {
+  return caution && !check.blocked ? { ...check, cautions: [...check.cautions, caution] } : check;
+}
