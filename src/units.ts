@@ -40,6 +40,15 @@ export function inchesToCm(inches: number): number {
   return inches * 2.54;
 }
 
+export function cmToInches(cm: number): number {
+  return cm / 2.54;
+}
+
+/** A drop or offset typed in the display unit (inches, or centimeters when distances are in meters) as inches. */
+export function parseDrop(value: number, unit: DistUnit): number {
+  return unit === "m" ? cmToInches(value) : value;
+}
+
 export function feetToMeters(ft: number): number {
   return ft * 0.3048;
 }

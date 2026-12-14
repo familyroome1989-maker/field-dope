@@ -1,6 +1,6 @@
 import raw from "../catalog.json";
 import { expansionInfo, inferLoadKind, nameImpliesLead, type LoadKind } from "./expansion";
-import { saamiBlockCeiling } from "./saamiLookup";
+import { saamiBlockCeiling, standardKey } from "./saamiLookup";
 
 export type { LoadKind };
 
@@ -75,7 +75,14 @@ const FAMILY_223 = new Set([".223", ".223 rem", ".223 remington", ".223rem", ".2
 
 export function caliberFamily(cal: string): string {
   if (FAMILY_223.has(normCal(cal))) return "223/5.56";
-  return cal;
+  // Other spellings of a built-in cartridge (".30-06 Springfield", ".350 Legend") are the same caliber.
+  return standardKey(cal);
+}
+
+/** The built-in spelling of a caliber label when it is a known cartridge, else the label trimmed. */
+export function canonicalCaliber(cal: string): string {
+  if (is223Family(cal)) return chamberFromCalLabel(cal) === "556" ? "5.56" : standardKey(cal) === ".223" ? ".223" : cal.trim();
+  return standardKey(cal);
 }
 
 /** True for the .223 Rem / 5.56 NATO cartridge family. */
@@ -97,7 +104,8 @@ export function chamberFromCalLabel(cal: string): Chamber | null {
  * combination (higher pressure). Only a 5.56 NATO or .223 Wylde chamber accepts 5.56 ammunition.
  */
 export function isChamberBlocked(gun: Partial<Pick<Gun, "cal" | "chamber">>, load: Partial<Pick<Load, "cal">>): boolean {
-  if (load.cal == null || normCal(load.cal) !== "5.56" || gun.cal == null || !is223Family(gun.cal)) return false;
+  // Any 5.56 spelling ("5.56", "5.56 NATO", "5.56x45", "5.56mm") counts as 5.56 NATO ammunition.
+  if (load.cal == null || chamberFromCalLabel(load.cal) !== "556" || gun.cal == null || !is223Family(gun.cal)) return false;
   return !(gun.chamber === "556" || gun.chamber === "wylde");
 }
 

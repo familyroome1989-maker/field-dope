@@ -1,7 +1,7 @@
 import { factoryReferenceSpeed, isChamberBlocked, isPressureBlocked, isSpeedBlocked, SPEED_MARGIN, type Gun, type Load } from "./catalog";
 
 import { CARTRIDGE_STANDARDS } from "./standards";
-import { saamiCeiling, SAAMI_WEIGHT_WINDOW, saamiBlockCeiling } from "./saamiLookup";
+import { saamiCeiling, SAAMI_WEIGHT_WINDOW, saamiBlockCeiling, standardKey } from "./saamiLookup";
 
 /** True when the speed block on this load comes from the SAAMI ceiling rather than the factory-speed comparison. */
 function speedBlockIsSaami(load: Partial<Pick<Load, "cal" | "wt">>): boolean {
@@ -171,7 +171,7 @@ export function withSpeedCaution(check: PairCheck, caution: string | null): Pair
 
 /** SAAMI and CIP pressure limits for a cartridge, for reference only (never used in the speed math). */
 export function pressureLimits(cal: string): { saamiPsi: number | null; cipBar: number | null; cipPsi: number | null; stricterPsi: number | null; saami: string | null; cip: string | null } | null {
-  const s = CARTRIDGE_STANDARDS[cal];
+  const s = CARTRIDGE_STANDARDS[standardKey(cal)];
   if (!s) return null;
   const cipPsi = s.pmaxBar != null ? Math.round(s.pmaxBar * 14.5038) : null;
   const vals = [s.mapPsi, cipPsi].filter((x): x is number => x != null);

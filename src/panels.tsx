@@ -15,7 +15,7 @@ import { WindCompass } from "./components/WindCompass";
 import { applyNote, minExpFor, pairBaseMv, pairChrono, pairMoa, pairState, pairTrueMv, selectGun, useField, zeroFor, type SuitRow } from "./model";
 import { isNativeApp, shareNativeCard } from "./native";
 import { TABLE_RANGES, TABLE_STEPS, newCustomId, sanitizeCustomGuns, sanitizeCustomLoads, emptyNote, exportBackup, parseBackup, readLoadTune, updateCustomGun, writeLoadTune, type GunNote, type SafeData } from "./storage";
-import { altLabel, displayAlt, displayDist, displayDrop, displayPressure, displayTemp, displayWind, distLabel, dropLabel, inchesToCm, parseAlt, parseDist, parsePressure, parseTemp, parseWind, pressureLabel, tempLabel, windLabel } from "./units";
+import { altLabel, displayAlt, displayDist, displayDrop, displayPressure, displayTemp, displayWind, distLabel, dropLabel, parseDrop, parseAlt, parseDist, parsePressure, parseTemp, parseWind, pressureLabel, tempLabel, windLabel } from "./units";
 import { FieldError, describeConditions, loadFieldConditions } from "./weather";
 
 function speedTag(safe: SafeData, gun: Gun, load: Load, tempF: number): string {
@@ -90,7 +90,7 @@ export function SetupPanel() {
       <label className="field">
         <span>Ammo</span>
         <InputRow label="ammo" show={session.loadId !== ""} disabled={settings.lockFirearm} onClear={() => field.setSession({ loadId: "" })}>
-        <select value={session.loadId} onChange={(e) => field.setSession({ loadId: e.target.value, ...(e.target.value ? { loadSearch: "" } : {}) })} disabled={!gun || ammoBlocked || settings.lockFirearm}>
+        <select value={session.loadId === "" ? "" : session.loadId} onChange={(e) => field.setSession({ loadId: e.target.value || "", ...(e.target.value ? { loadSearch: "" } : {}) })} disabled={!gun || ammoBlocked || settings.lockFirearm}>
           <option value="">Select ammo…</option>
           {(ammoBlocked ? [] : withCurrent(filterLoads(loads, session.loadSearch), load ?? undefined)).map((l) => (
             <option key={l.id} value={l.id}>
@@ -282,7 +282,7 @@ export function SetupPanel() {
         </div>
       </dl>
       {gun && load && !settings.lockFirearm ? (
-        <LoadTuneFields gunId={gun.id} loadId={load.id} loads={loads} />
+        <LoadTuneFields key={gun.id + "|" + load.id} gunId={gun.id} loadId={load.id} loads={loads} />
       ) : null}
       </>
       ) : null}
@@ -745,8 +745,9 @@ function SightTool() {
   const { session, gun, settings } = field;
   if (!gun) return null;
   const rangeYd = parseDist(parseFloat(session.sightRange) || 100, settings.distUnit);
-  const vertical = Math.abs(parseFloat(session.sightLow) || 0);
-  const horizontal = Math.abs(parseFloat(session.sightRight) || 0);
+  // Offsets are typed in the display unit (cm when distances are in meters) and worked in inches.
+  const vertical = parseDrop(Math.abs(parseFloat(session.sightLow) || 0), settings.distUnit);
+  const horizontal = parseDrop(Math.abs(parseFloat(session.sightRight) || 0), settings.distUnit);
   const up = sightCorrection(session.sightVert, vertical, rangeYd, gun.click, gun.unit);
   const side = sightCorrection(session.sightHoriz, horizontal, rangeYd, gun.click, gun.unit);
   return (
@@ -762,7 +763,7 @@ function SightTool() {
       />
       <div className="split">
         <label className="field">
-          <span>Vertical offset (in)</span>
+          <span>Vertical offset ({dropLabel(settings.distUnit)})</span>
           <InputRow label="vertical miss" show={session.sightLow !== ""} onClear={() => field.setSession({ sightLow: "" })}><input inputMode="decimal" value={session.sightLow} onChange={(e) => field.setSession({ sightLow: e.target.value.replace("-", "") })} /></InputRow>
         </label>
         <div className="seg" role="group" aria-label="High or low">
@@ -772,7 +773,7 @@ function SightTool() {
       </div>
       <div className="split">
         <label className="field">
-          <span>Horizontal offset (in)</span>
+          <span>Horizontal offset ({dropLabel(settings.distUnit)})</span>
           <InputRow label="horizontal miss" show={session.sightRight !== ""} onClear={() => field.setSession({ sightRight: "" })}><input inputMode="decimal" value={session.sightRight} onChange={(e) => field.setSession({ sightRight: e.target.value.replace("-", "") })} /></InputRow>
         </label>
         <div className="seg" role="group" aria-label="Right or left">
@@ -799,7 +800,7 @@ export function GamePanel() {
   const { suit, settings, session, safe } = field;
   const [pickGame, setPickGame] = useState(false);
   const mine = new Set(safe.myGameIds);
-  if (field.load && isTargetOnlyLoad(field.load)) {
+  if (field.dopeOk && field.load && isTargetOnlyLoad(field.load)) {
     return (
       <section className="card" aria-labelledby="game-heading">
         <h2 id="game-heading">Game</h2>
@@ -936,7 +937,7 @@ export function SafePanel() {
       const raw = field.allGuns.find((g) => g.id === id);
       if (!raw) return null;
       const shaped = applyNote(raw, safe.notes[id]);
-      const loads = compatibleLoads(shaped, field.allLoads).filter((l) => l.hunt && !checkPair(shaped, l, safe.hpAccepted).needsDisclaimer && pairState(shaped, l, safe, safe.notes[id]).ok).slice(0, 8);
+      const loads = compatibleLoads(shaped, field.allLoads).filter((l) => l.hunt && !checkPair(shaped, l, safe.hpAccepted).needsDisclaimer && pairState(shaped, l, safe, safe.notes[id]).ok);
       const covered: Record<string, boolean> = {};
       for (const tier of COVERAGE_TIERS) covered[tier] = false;
       for (const load of loads) {
@@ -955,12 +956,12 @@ export function SafePanel() {
     <section className="card" aria-labelledby="safe-heading">
       <h2 id="safe-heading">My Safe</h2>
       <p className="step-hint">1. Find and check the firearms you own. 2. Tap Edit to save your zero, scope, and chrono speeds. 3. Not in the library? Add your own firearm or load below.</p>
-      <ClearAllButton />
+      <ClearAllButton onClear={() => { setEditingGunId(null); setConfirmRemove(false); setBrowse(false); }} />
       <h3 className="section-head">1. Find firearms you own</h3>
       <p className="hint">{GUNS.length} firearms in the library. Pick a caliber or manufacturer, or type a name, then check the ones you own.</p>
       <CaliberSelect locked={field.settings.lockFirearm} onClear={() => setEditingGunId(null)} onPick={() => setBrowse(true)} />
       <MakerSelect guns={inCal} locked={field.settings.lockFirearm} onPick={() => setBrowse(true)} />
-      <TextField type="search" label="Search firearms" value={field.session.gunSearch} placeholder="e.g. Ruger or 742" onChange={(gunSearch) => field.setSession({ gunSearch })} complete={(t) => makerCompletion(t, makerCounts(inCal).map((m) => m.maker))} />
+      <TextField type="search" label="Search firearms" value={field.session.gunSearch} placeholder="e.g. Ruger or 742" disabled={field.settings.lockFirearm} onChange={(gunSearch) => field.setSession({ gunSearch })} complete={(t) => makerCompletion(t, makerCounts(inCal).map((m) => m.maker))} />
       {listOpen ? (
         <>
           <p className="list-count" role="status">{visible.length === 0 ? "No firearms match." : visible.length + (visible.length === 1 ? " firearm matches" : " firearms match") + (visible.length > LIST_CAP ? "; showing the first " + LIST_CAP + ". Type more to narrow it." : ".")}</p>
@@ -1025,7 +1026,9 @@ export function SafePanel() {
           <button type="button" className="ghost reset" onClick={() => setEditingGunId(null)}>Done</button>
           <NoteFields gunId={editing.id} note={note} catalogZero={editing.zero} catalogSh={editing.sh} catalogClick={editing.click} catalogUnit={editing.unit} locked={field.settings.lockFirearm} />
           <LoadTuneFields key={editing.id} gunId={editing.id} loads={compatibleLoads(editing, field.allLoads)} />
-          {confirmRemove ? (
+          {editing.custom ? (
+            <p className="hint">To remove a firearm you added, use Delete under "3. Your own firearms and loads".</p>
+          ) : confirmRemove ? (
             <div className="rule std">
               <p>Remove {editing.name} from My Safe?</p>
               <div className="split">
@@ -1590,13 +1593,13 @@ export function PocketCard({ labelled = true }: { labelled?: boolean }) {
 }
 
 /** One tap clears caliber filter, maker, firearm, ammo, and both searches. Saved firearms, loads, notes, and settings stay. */
-function ClearAllButton() {
+function ClearAllButton({ onClear }: { onClear?: () => void }) {
   const field = useField();
   const s = field.session;
   const anything = Boolean(field.safe.caliber || s.gunId || s.loadId || s.makerFilter !== "All" || s.gunSearch || s.loadSearch);
   return (
     <>
-      <button type="button" className="ghost clear-all" onClick={() => field.clearAll()} disabled={field.settings.lockFirearm || !anything}>
+      <button type="button" className="ghost clear-all" onClick={() => { field.clearAll(); onClear?.(); }} disabled={field.settings.lockFirearm || !anything}>
         ✕ Clear all selections
       </button>
       <p className="hint">Clears caliber, manufacturer, firearm, ammo, and searches. Your saved firearms, loads, notes, and settings stay.</p>
@@ -1739,7 +1742,7 @@ function TruingTool() {
       setMsg("Enter how much you had to come up (or how far it dropped).", true);
       return;
     }
-    const observed = session.trueKind === "angle" ? obs : Math.atan((settings.distUnit === "m" ? inchesToCm(obs) : obs) / (losDistance(rangeYd, field.incline, field.distBasis) * 36)) * angularFactor(settings.adjUnit);
+    const observed = session.trueKind === "angle" ? obs : Math.atan(parseDrop(obs, settings.distUnit) / (losDistance(rangeYd, field.incline, field.distBasis) * 36)) * angularFactor(settings.adjUnit);
     const res = trueMuzzleVelocity({ gun, load, tempF: field.tempF, altFt: field.altFt, pressureInHg: field.pressure, humidity: field.humidity, zeroYd: field.zeroYd, rangeYd, observed, unit: settings.adjUnit, customMv: baseMv, inclineDeg: field.incline, distBasis: field.distBasis });
     if (!res) {
       setMsg("No sensible speed matches that. Check the distance (it must be past your zero) and the amount.", true);

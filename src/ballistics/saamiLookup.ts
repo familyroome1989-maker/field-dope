@@ -1,5 +1,49 @@
 import { CARTRIDGE_STANDARDS } from "./standards";
 
+/**
+ * Cartridge key for looking up SAAMI data. Built-in keys are returned unchanged. Other spellings of the same cartridge
+ * (typed with "Other (type it)", or from an older save or backup) map to the built-in key: ".223 Rem", ".223 Remington"
+ * and ".223 Wylde" to ".223"; "5.56 NATO", "5.56x45" and "5.56 mm" to "5.56" (which keeps its own logic); full names such as
+ * ".30-06 Springfield", ".308 Winchester", "6.5 Creedmoor" or ".350 Legend" to their built-in key. Anything unknown is
+ * returned trimmed as typed.
+ */
+export function standardKey(cal: string): string {
+  if (cal in CARTRIDGE_STANDARDS) return cal;
+  const n = cal.toLowerCase().replace(/×/g, "x").replace(/\s+/g, " ").trim().replace(/\s*([./-])\s*/g, "$1");
+  if (n in ALIASES) return ALIASES[n];
+  const bare = n.replace(/^[.\s]+/, "");
+  if (bare in ALIASES) return ALIASES[bare];
+  return cal.trim();
+}
+
+const ALIASES: Readonly<Record<string, string>> = (() => {
+  const out: Record<string, string> = {};
+  const norm = (s: string) => s.toLowerCase().replace(/×/g, "x").replace(/\s+/g, " ").trim().replace(/\s*([./-])\s*/g, "$1");
+  for (const [key, std] of Object.entries(CARTRIDGE_STANDARDS)) {
+    if (!std.saami) continue;
+    const full = norm(std.saami);
+    out[full] = key;
+    out[full.replace(/^[.\s]+/, "")] = key;
+  }
+  for (const a of [".223 rem", ".223 remington", ".223rem", ".223 wylde", ".223wylde", "223 rem", "223"]) out[a] = ".223";
+  for (const a of ["5.56 nato", "5.56nato", "5.56x45", "5.56x45mm", "5.56 x 45", "5.56 x 45mm", "5.56 mm", "5.56mm", "5.56 nato mm"]) out[a] = "5.56";
+  Object.assign(out, {
+    "30-06": ".30-06", "30-06 springfield": ".30-06", "30-06 sprg": ".30-06", ".30-06 sprg": ".30-06",
+    "308 win": ".308", "308 winchester": ".308", "300 win mag": ".300WM", "300 winchester magnum": ".300WM", "300 win magnum": ".300WM",
+    "7mm rem mag": "7mmRM", "7mm remington magnum": "7mmRM", "7mm-08 rem": "7mm-08", "6.5 creedmoor": "6.5CM", "6.5creedmoor": "6.5CM",
+    "350 legend": ".350Leg", "400 legend": ".400Leg", "300 blackout": ".300BLK", "300 blk": ".300BLK", "300 aac blackout": ".300BLK", "300aac": ".300BLK",
+    "270 win": ".270", "243 win": ".243", "30-30 win": ".30-30", "45-70 govt": ".45-70", "45-70 gov": ".45-70", "45-70 government": ".45-70", "45 70": ".45-70",
+    "357 magnum": ".357Mag", "44 magnum": ".44Mag", "44 rem mag": ".44Mag", "22 long rifle": ".22LR", "22 lr": ".22LR", ".22 lr": ".22LR", "22 magnum": ".22WMR", "22 wmr": ".22WMR",
+    "17 hmr": ".17HMR", "9mm luger": "9mm", "9x19": "9mm", "9mm para": "9mm", "45 auto": ".45ACP", "45 acp": ".45ACP", ".45 acp": ".45ACP", "10mm auto": "10mm",
+    "6.5 grendel": "6.5Grendel", "6mm creedmoor": "6mmCM", "7.62x39mm": "7.62x39", "7.62 x 39": "7.62x39", "303 british": ".303Brit", "450 bushmaster": ".450BM",
+    "6.8 spc": "6.8SPC", "6.5 prc": "6.5PRC", "300 prc": ".300PRC", "7mm prc": "7mmPRC", "338 lapua": "", "224 valkyrie": ".224Valk", "6mm arc": "6mmARC",
+    "35 whelen": ".35Whelen", "35 remington": ".35Rem", "300 savage": ".300Sav", "338 win mag": ".338WM", "375 h&h": ".375H&H", "375 h&h magnum": ".375H&H",
+  });
+  delete out[""];
+  delete out["338 lapua"];
+  return out;
+})();
+
 /** Weight window around the bullet weight when looking up SAAMI rows. */
 export const SAAMI_WEIGHT_WINDOW = 0.08;
 
@@ -12,7 +56,7 @@ export type SaamiListed = { listedFps: number; testBarrelIn: number; cartridge: 
  * factory ammunition is not flagged only because a lighter row sits just outside the window.
  */
 export function saamiListed(cal: string, weightGr: number): SaamiListed | null {
-  const std = CARTRIDGE_STANDARDS[cal];
+  const std = CARTRIDGE_STANDARDS[standardKey(cal)];
   if (!std || !std.rows.length || std.testBarrelIn == null || !std.saami || !(weightGr > 0)) return null;
   const lo = weightGr * (1 - SAAMI_WEIGHT_WINDOW);
   const hi = weightGr * (1 + SAAMI_WEIGHT_WINDOW);

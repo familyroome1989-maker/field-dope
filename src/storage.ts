@@ -1,4 +1,4 @@
-import { XPR_ID, compatibleLoads, gunById, chamberFromCalLabel, customLoadSpeedCheck, is223Family, libraryGuns, libraryLoads, preferredLoad, type Chamber, type CustomGunData, type CustomLoadData, type LoadKind } from "./ballistics/catalog";
+import { XPR_ID, compatibleLoads, gunById, chamberFromCalLabel, canonicalCaliber, customLoadSpeedCheck, is223Family, libraryGuns, libraryLoads, preferredLoad, type Chamber, type CustomGunData, type CustomLoadData, type LoadKind } from "./ballistics/catalog";
 import { clampTo } from "./limits";
 import type { AdjUnit, DistUnit, PressureUnit, TempUnit, WindUnit } from "./units";
 
@@ -434,7 +434,8 @@ export function sanitizeCustomGuns(input: unknown): CustomGunData[] {
   for (const item of input) {
     const g = asObject<Record<string, unknown>>(item);
     if (!g || typeof g.id !== "string" || !/^cg-[a-z0-9-]{1,40}$/i.test(g.id) || out.some((x) => x.id === g.id)) continue;
-    const cal = text(g.cal, 30);
+    const rawCal = text(g.cal, 30);
+    const cal = canonicalCaliber(rawCal);
     if (!cal) continue;
     out.push({
       id: g.id,
@@ -450,7 +451,7 @@ export function sanitizeCustomGuns(input: unknown): CustomGunData[] {
       std: g.std !== false,
       // .223 / 5.56 family: barrel stamp; anything missing or unknown keeps 5.56 NATO blocked.
       // A caliber labelled exactly "5.56" (5.56 NATO) with no stamp answer defaults to 556; ".223" and the rest stay unknown.
-      ...(is223Family(cal) ? { chamber: (["223rem", "556", "wylde"].includes(g.chamber as string) ? g.chamber : g.chamber === undefined ? chamberFromCalLabel(cal) ?? "unknown" : "unknown") as Chamber } : {}),
+      ...(is223Family(cal) ? { chamber: (["223rem", "556", "wylde"].includes(g.chamber as string) ? g.chamber : g.chamber === undefined ? chamberFromCalLabel(rawCal) ?? "unknown" : "unknown") as Chamber } : {}),
     });
   }
   return out.slice(0, 200);
@@ -463,7 +464,7 @@ export function sanitizeCustomLoads(input: unknown): CustomLoadData[] {
   for (const item of input) {
     const l = asObject<Record<string, unknown>>(item);
     if (!l || typeof l.id !== "string" || !/^cl-[a-z0-9-]{1,40}$/i.test(l.id) || out.some((x) => x.id === l.id)) continue;
-    const cal = text(l.cal, 30);
+    const cal = canonicalCaliber(text(l.cal, 30));
     if (!cal) continue;
     out.push({
       id: l.id,

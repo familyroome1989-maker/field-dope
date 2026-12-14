@@ -343,7 +343,9 @@ export function FieldProvider({ children }: { children: ReactNode }) {
     return all.filter((l) => calibersMatch(l.cal, safe.caliber!));
   }, [gun, safe.caliber, allLoads]);
   const ammoBlocked = gun != null && loads.length === 0;
-  const load = gun ? (loads.find((l) => l.id === session.loadId) ?? loads[0] ?? null) : null;
+  // An empty loadId means the user cleared Ammo (or picked "Select ammo…"): no load, so no DOPE. A saved id that no
+  // longer fits (for example after a caliber change) still falls back to the first compatible load.
+  const load = gun && session.loadId ? (loads.find((l) => l.id === session.loadId) ?? loads[0] ?? null) : null;
   const mainState = gun && load ? pairState(gun, load, safe, activeNote) : null;
   const pair = mainState?.pair ?? null;
   const dopeOk = mainState?.ok ?? false;
