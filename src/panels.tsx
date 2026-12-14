@@ -1198,7 +1198,7 @@ export function SettingsPanel() {
       <p className="hint">The backup holds My Safe, notes, My Game, caliber filters, and these settings. It stays on this phone until you export it.</p>
       <h2 className="section-gap">About</h2>
       <p className="version">Field DOPE {APP_VERSION} ({APP_BUILD})</p>
-      <p className="hint">One purchase, every feature, and every update. No account, no ads, and it works offline.</p>
+      <p className="hint">One purchase unlocks every feature. No account, no ads, and it works offline.</p>
       <p className="hint">Numbers are set in Barlow Condensed by The Barlow Project Authors, used under the SIL Open Font License 1.1. The font is built into the app.</p>
       <p className="legal-links">
         <a href="/privacy.html">Privacy Policy</a>
