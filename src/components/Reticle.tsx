@@ -1,3 +1,13 @@
+/**
+ * Where the hold circle goes, in reticle units from the crosshair (x right, y down, screen axes).
+ * The circle marks where the bullet lands relative to the crosshair, which is where the TARGET is placed.
+ * Positive elev (hold over) puts it below center; positive wind (hold right, wind from the right pushes the
+ * bullet left) puts it left of center, so the crosshair itself ends up right of the target, into the wind.
+ */
+export function holdOffset(elev: number, wind: number): { x: number; y: number } {
+  return { x: -wind, y: elev };
+}
+
 /** Plain, unbranded hash reticle. Draws the hold point for the current distance. */
 export function Reticle({ unit, elev, wind }: { unit: "MOA" | "MIL"; elev: number; wind: number }) {
   // Hash spacing and span in reticle units.
@@ -11,8 +21,9 @@ export function Reticle({ unit, elev, wind }: { unit: "MOA" | "MIL"; elev: numbe
   const ticks: number[] = [];
   for (let v = minor; v <= span + 1e-9; v += minor) ticks.push(v);
   // Hold point = where the bullet lands relative to the crosshair (below for drop, toward the drift).
-  const hx = c - Math.max(-span, Math.min(span, wind)) * scale;
-  const hy = c + Math.max(-span, Math.min(span, elev)) * scale;
+  const ho = holdOffset(Math.max(-span, Math.min(span, elev)), Math.max(-span, Math.min(span, wind)));
+  const hx = c + ho.x * scale;
+  const hy = c + ho.y * scale;
   const off = Math.abs(elev) > span || Math.abs(wind) > span;
   return (
     <svg className="reticle" viewBox={"0 0 " + size + " " + size} role="img" aria-label={"Reticle hold " + elev.toFixed(1) + " " + unit + " elevation, " + wind.toFixed(1) + " " + unit + " wind"}>

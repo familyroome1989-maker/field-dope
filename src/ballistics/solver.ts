@@ -1,4 +1,5 @@
 import { isBlockedPair, type Gun, type Load } from "./catalog";
+import { LIMITS } from "../limits";
 import { DRAG } from "./drag";
 
 export type Sample = { s: number; n: number; v: number; t: number };
@@ -63,6 +64,8 @@ export function integrate(mv: number, bc: number, rho: number, sos: number, thet
   let t = 0;
   const out: Sample[] = [{ s: 0, n, v: mv, t: 0 }];
   for (let i = 0; i < steps; i++) {
+    // Domain guard: stop if the bullet no longer moves forward along the line of sight.
+    if (!(vs > 1) || !Number.isFinite(n)) break;
     const v0 = Math.hypot(vs, vn);
     const cd0 = cdAt(v0 / sos, g7);
     const aS = (-k * cd0 * v0 * vs - gAlong) / vs;
@@ -101,11 +104,16 @@ export function atDist(tr: Sample[], s: number): Sample {
 export type Solution = { mv: number; bc: number; g7: boolean; traj: Sample[]; theta: number };
 
 export function solveTrajectory(mv: number, bc: number, g7: boolean, rho: number, sos: number, zeroYd: number, shIn: number, maxYd: number, inclineDeg = 0): Solution {
-  const zf = zeroYd * 3;
+  const zf = Math.max(1, zeroYd) * 3;
   const p1 = integrate(mv, bc, rho, sos, 0, shIn, zf, 100, g7, 0);
   let theta = Math.atan(-p1[p1.length - 1].n / zf);
-  const p2 = integrate(mv, bc, rho, sos, theta, shIn, zf, 100, g7, 0);
-  theta = theta - p2[p2.length - 1].n / zf;
+  // Refine the bore angle until the path crosses the line of sight at the zero (|miss| < 0.0001 in).
+  for (let pass = 0; pass < 6; pass++) {
+    const p = integrate(mv, bc, rho, sos, theta, shIn, zf, 100, g7, 0);
+    const miss = p[p.length - 1].n;
+    theta = theta - miss / zf;
+    if (Math.abs(miss) < 1e-5) break;
+  }
   const far = Math.max(maxYd, zeroYd, 300);
   const steps = Math.max(300, Math.ceil(far / 2));
   const traj = integrate(mv, bc, rho, sos, theta, shIn, far * 3 + 3, steps, g7, inclineDeg);
@@ -164,9 +172,17 @@ export type CardSolution = {
 };
 
 /** The displayed card integrates at least to 500 yd, level-zeroed, then fired at the incline. */
+/** Inputs the solver can handle. The UI clamps fields; this protects direct calls. */
+export function cardInputValid(input: CardInput): boolean {
+  const bc = input.load.drag === "G7" ? input.load.g7 : input.load.g1;
+  const ok = (v: unknown) => typeof v === "number" && Number.isFinite(v);
+  return ok(input.zeroYd) && input.zeroYd > 0 && ok(bc) && bc > 0 && ok(input.load.mv) && input.load.mv > 0 && ok(input.tempF) && input.tempF > -450 && ok(input.altFt) && input.altFt < 100000 && ok(input.pressureInHg) && input.pressureInHg > 0 && ok(input.maxYd) && input.maxYd > 0 && Math.abs(input.inclineDeg ?? 0) < 89 && (input.customMv == null || (ok(input.customMv) && input.customMv > 0));
+}
+
 export function solveCard(input: CardInput): CardSolution | null {
   // Final safety guard: a blocked gun/load pair never produces DOPE, even when called directly.
   if (isBlockedPair(input.gun, input.load)) return null;
+  if (!cardInputValid(input)) return null;
   const rho = densityRatio(input.tempF, input.altFt, input.humidity ?? HUMIDITY_PERCENT, input.pressureInHg);
   const sos = speedOfSound(input.tempF);
   const em = effectiveMv(input.gun, input.load, input.tempF, input.customMv);
@@ -321,6 +337,10 @@ export type TruingInput = {
   rangeYd: number;
   /** Observed come-up at rangeYd, in unit (positive = dial up / hold over). */
   observed: number;
+  /** Shot angle of the observed shot (degrees, + uphill). */
+  inclineDeg?: number;
+  /** Whether rangeYd is line of sight or horizontal. */
+  distBasis?: DistBasis;
   unit: "MOA" | "MIL";
   customMv?: number | null;
 };
@@ -331,9 +351,10 @@ function elevAt(mv: number, t: TruingInput): number {
   const sos = speedOfSound(t.tempF);
   const g7 = t.load.drag === "G7";
   const bc = g7 ? t.load.g7 : t.load.g1;
-  const sol = solveTrajectory(mv, bc, g7, rho, sos, t.zeroYd, t.gun.sh, Math.max(t.rangeYd, 300));
-  const p = atDist(sol.traj, t.rangeYd * 3);
-  return Math.atan(-p.n / (t.rangeYd * 3)) * angularFactor(t.unit);
+  const los = losDistance(t.rangeYd, t.inclineDeg ?? 0, t.distBasis);
+  const sol = solveTrajectory(mv, bc, g7, rho, sos, t.zeroYd, t.gun.sh, Math.max(Math.ceil(los), 300), t.inclineDeg ?? 0);
+  const p = atDist(sol.traj, los * 3);
+  return Math.atan(-p.n / (los * 3)) * angularFactor(t.unit);
 }
 
 /**
@@ -343,11 +364,14 @@ function elevAt(mv: number, t: TruingInput): number {
  */
 export function trueMuzzleVelocity(t: TruingInput): { mv59: number; beforeMv59: number; beforeElev: number } | null {
   if (isBlockedPair(t.gun, t.load)) return null;
-  if (!(t.rangeYd > t.zeroYd) || !Number.isFinite(t.observed)) return null;
+  if (!(t.rangeYd > t.zeroYd) || !Number.isFinite(t.observed) || !(Math.abs(t.inclineDeg ?? 0) < 89)) return null;
   const now = effectiveMv(t.gun, t.load, t.tempF, t.customMv).mv;
   const tempAdj = (t.tempF - 59) * t.load.tc;
-  let lo = Math.max(300, now * 0.4);
-  let hi = Math.min(6000, now * 1.6);
+  // Search only speeds the app accepts once stored as a 59°F value.
+  const [minFps, maxFps] = LIMITS.muzzleFps;
+  let lo = Math.max(minFps + tempAdj, now * 0.4);
+  let hi = Math.min(maxFps + tempAdj, now * 1.6);
+  if (!(hi > lo)) return null;
   const fLo = elevAt(lo, t) - t.observed;
   const fHi = elevAt(hi, t) - t.observed;
   if (!(fLo >= 0 && fHi <= 0)) return null;
