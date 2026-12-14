@@ -16,7 +16,7 @@ import {
   type Load,
 } from "./ballistics/catalog";
 import { computeMpbrDetail, densityAltitudeFt, effectiveMv, dopeRows, driftWay, expansionLimitYd, fmt, losDistance, muzzleEnergy, num, relativeWindFrom, sightInClicks, solveCard, trajectorySeries, turretClicks, type DopeRow, type DriftWay, type MpbrResult } from "./ballistics/solver";
-import { checkPair, speedCaution, withSpeedCaution, type PairCheck } from "./ballistics/safety";
+import { checkPair, isCustomSpeedBlocked, speedBlockReasonFor, speedCaution, withSpeedCaution, type PairCheck } from "./ballistics/safety";
 import { expansionInfo, userMinCaution, type ExpansionInfo } from "./ballistics/expansion";
 import { clampReport, clampTo } from "./limits";
 import { setKeepAwake } from "./native";
@@ -197,7 +197,9 @@ export function pairState(gun: Gun, load: Load, safe: SafeData, note?: GunNote |
   // Only speeds the user saved, measured, or trued (or typed for a custom load) get the SAAMI speed check.
   const userMv = pairChrono(safe, gun.id, load.id, note ?? undefined) ?? (load.custom ? load.mv : null);
   const me = minExpFor(safe, load);
-  const pair = withSpeedCaution(withSpeedCaution(checkPair(gun, load, safe.hpAccepted), speedCaution(gun, load, userMv, effectiveMv(gun, load, 59).mv)), userMinCaution(expansionInfo(load), me.user ? me.fps : null));
+  let pair = withSpeedCaution(withSpeedCaution(checkPair(gun, load, safe.hpAccepted), speedCaution(gun, load, userMv, effectiveMv(gun, load, 59).mv)), userMinCaution(expansionInfo(load), me.user ? me.fps : null));
+  // Std-Pressure Only firearm with a custom load whose saved, measured, or trued speed is too fast: hard block.
+  if (!pair.blocked && isCustomSpeedBlocked(gun, load, userMv)) pair = { blocked: true, blockReason: speedBlockReasonFor(load), needsDisclaimer: false, cautions: [] };
   return { pair, ok: !pair.blocked && !pair.needsDisclaimer };
 }
 

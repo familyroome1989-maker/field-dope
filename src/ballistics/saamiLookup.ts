@@ -35,3 +35,33 @@ export function saamiListed(cal: string, weightGr: number): SaamiListed | null {
   if (!(listed > 0)) return null;
   return { listedFps: listed, testBarrelIn: std.testBarrelIn, cartridge: std.saami };
 }
+
+/** SAAMI tolerance on nominal velocity for ammunition tested after manufacture (Z299.4). */
+export const SAAMI_VELOCITY_TOLERANCE_FPS = 90;
+/** Barrel shorter than the SAAMI test barrel: lower the ceiling by this much per inch (high end of 25-35 fps/in). */
+export const SHORT_BARREL_FPS_PER_IN = 35;
+
+export type SaamiCeiling = { ceiling: number; listedFps: number; testBarrelIn: number; cartridge: string };
+
+/**
+ * Speed ceiling for a cartridge and bullet weight: the highest SAAMI nominal velocity within +/-8% of the
+ * bullet weight, plus SAAMI's 90 fps tolerance, minus 35 fps per inch the barrel is shorter than the SAAMI
+ * test barrel. No credit for a longer barrel. A weight between two listed rows uses the faster neighbour.
+ * null when SAAMI lists no velocity for it.
+ */
+export function saamiCeiling(cal: string, weightGr: number, barrelIn: number): SaamiCeiling | null {
+  const l = saamiListed(cal, weightGr);
+  if (!l) return null;
+  const short = Number.isFinite(barrelIn) && barrelIn > 0 && barrelIn < l.testBarrelIn ? l.testBarrelIn - barrelIn : 0;
+  return { ceiling: Math.round(l.listedFps + SAAMI_VELOCITY_TOLERANCE_FPS - SHORT_BARREL_FPS_PER_IN * short), listedFps: l.listedFps, testBarrelIn: l.testBarrelIn, cartridge: l.cartridge };
+}
+
+/**
+ * Higher limit used only when blocking a custom load on a Std-Pressure Only firearm: like saamiCeiling, but with
+ * no deduction for a short barrel. A short barrel lowers speed, not pressure, so this avoids blocking a normal
+ * handload only because the barrel is short.
+ */
+export function saamiBlockCeiling(cal: string, weightGr: number): number | null {
+  const l = saamiListed(cal, weightGr);
+  return l ? Math.round(l.listedFps + SAAMI_VELOCITY_TOLERANCE_FPS) : null;
+}

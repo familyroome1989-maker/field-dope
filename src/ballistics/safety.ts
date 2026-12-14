@@ -1,6 +1,13 @@
 import { factoryReferenceSpeed, isChamberBlocked, isPressureBlocked, isSpeedBlocked, SPEED_MARGIN, type Gun, type Load } from "./catalog";
+
 import { CARTRIDGE_STANDARDS } from "./standards";
-import { SAAMI_WEIGHT_WINDOW, saamiListed } from "./saamiLookup";
+import { saamiCeiling, SAAMI_WEIGHT_WINDOW, saamiBlockCeiling } from "./saamiLookup";
+
+/** True when the speed block on this load comes from the SAAMI ceiling rather than the factory-speed comparison. */
+function speedBlockIsSaami(load: Partial<Pick<Load, "cal" | "wt">>): boolean {
+  return !!load.cal && saamiBlockCeiling(load.cal, load.wt ?? 0) != null;
+}
+
 
 export { SAAMI_WEIGHT_WINDOW };
 
@@ -22,15 +29,33 @@ export const BLOCK_REASON = "Std-Pressure Only firearm: high-pressure, +P, and h
 export const SPEED_BLOCK_REASON =
   "Std-Pressure Only firearm: this custom load is faster than comparable factory loads for this cartridge (more than 5% over the fastest standard-pressure factory speed), so it could be a hot load. Re-check the speed, or use a standard-pressure factory load.";
 
+export const SAAMI_SPEED_BLOCK_REASON =
+  "Std-Pressure Only firearm: this custom load is faster than the limit from the fastest speed SAAMI lists for this cartridge and bullet weight, so it could be a hot load. Re-check the speed, or use a standard-pressure factory load.";
+
 export const CHAMBER_BLOCK_REASON =
   "5.56 NATO ammunition in a chamber marked .223 Rem: SAAMI calls this an unsafe combination (higher pressure). Use .223 Rem ammunition, or a firearm whose barrel is stamped 5.56 NATO or .223 Wylde.";
 
 /** Why a pair is hard-blocked, or null. The pressure rule is checked first. */
 export function blockReasonFor(gun: Gun, load: Load): string | null {
   if (isPressureBlocked(gun, load)) return BLOCK_REASON;
-  if (isSpeedBlocked(gun, load)) return SPEED_BLOCK_REASON;
+  if (isSpeedBlocked(gun, load)) return speedBlockIsSaami(load) ? SAAMI_SPEED_BLOCK_REASON : SPEED_BLOCK_REASON;
   if (isChamberBlocked(gun, load)) return gun.custom ? CHAMBER_BLOCK_REASON + " Set your firearm's barrel stamp if it is 5.56 NATO or .223 Wylde." : CHAMBER_BLOCK_REASON;
   return null;
+}
+
+/** Reason a custom load is speed-blocked on a Std-Pressure Only firearm. */
+export function speedBlockReasonFor(load: Partial<Pick<Load, "cal" | "wt">>): string {
+  return speedBlockIsSaami(load) ? SAAMI_SPEED_BLOCK_REASON : SPEED_BLOCK_REASON;
+}
+
+/**
+ * True when a Std-Pressure Only firearm (built-in, or custom and answered standard-pressure only) is paired with a
+ * custom load whose speed (typed, or a speed the user later saved, measured, or trued) is too fast for it.
+ */
+export function isCustomSpeedBlocked(gun: Gun, load: Load, speedFps: number | null = null): boolean {
+  if (load.custom !== true || gun.std === false) return false;
+  if (isSpeedBlocked(gun, load)) return true;
+  return speedFps != null && speedFps > 0 && isSpeedBlocked(gun, { ...load, mv: speedFps });
 }
 
 export function checkPair(gun: Gun, load: Load, acceptedGunIds: readonly string[] = []): PairCheck {
@@ -53,25 +78,7 @@ export function dopeAllowed(gun: Gun, load: Load, acceptedGunIds: readonly strin
   return !c.blocked && !c.needsDisclaimer;
 }
 
-/** SAAMI tolerance on nominal velocity for ammunition tested after manufacture (Z299.4). */
-export const SAAMI_VELOCITY_TOLERANCE_FPS = 90;
-/** Barrel shorter than the SAAMI test barrel: lower the ceiling by this much per inch (high end of 25-35 fps/in). */
-export const SHORT_BARREL_FPS_PER_IN = 35;
-
-export type SaamiCeiling = { ceiling: number; listedFps: number; testBarrelIn: number; cartridge: string };
-
-/**
- * Speed ceiling for a cartridge and bullet weight: the highest SAAMI nominal velocity within +/-8% of the
- * bullet weight, plus SAAMI's 90 fps tolerance, minus 35 fps per inch the barrel is shorter than the SAAMI
- * test barrel. No credit for a longer barrel. A weight between two listed rows uses the faster neighbour.
- * null when SAAMI lists no velocity for it.
- */
-export function saamiCeiling(cal: string, weightGr: number, barrelIn: number): SaamiCeiling | null {
-  const l = saamiListed(cal, weightGr);
-  if (!l) return null;
-  const short = Number.isFinite(barrelIn) && barrelIn > 0 && barrelIn < l.testBarrelIn ? l.testBarrelIn - barrelIn : 0;
-  return { ceiling: Math.round(l.listedFps + SAAMI_VELOCITY_TOLERANCE_FPS - SHORT_BARREL_FPS_PER_IN * short), listedFps: l.listedFps, testBarrelIn: l.testBarrelIn, cartridge: l.cartridge };
-}
+export { SAAMI_VELOCITY_TOLERANCE_FPS, SHORT_BARREL_FPS_PER_IN, saamiCeiling, type SaamiCeiling } from "./saamiLookup";
 
 const SPEED_NOTE = "A chronograph can't measure pressure, and a speed under this limit doesn't prove a load is safe.";
 

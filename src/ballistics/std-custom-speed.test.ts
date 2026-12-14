@@ -1,0 +1,83 @@
+import { describe, expect, it } from "vitest";
+import { GUNS, LOADS, compatibleLoads, customGun, customLoad, gunById, isBlockedPair, type CustomLoadData, type Gun } from "./catalog";
+import { SAAMI_SPEED_BLOCK_REASON, SPEED_BLOCK_REASON, checkPair, saamiCeiling, speedCaution } from "./safety";
+import { evaluateSuitability } from "./suitability";
+import { computeMpbrDetail, solveCard } from "./solver";
+import { sanitizeSafe } from "../storage";
+import { pairState } from "../model";
+
+const cl = (o: Partial<CustomLoadData> & Pick<CustomLoadData, "name" | "cal" | "wt" | "mv">): CustomLoadData => ({ id: "cl-s", bc: 0.4, drag: "G1", hp: false, kind: "expanding", lead: false, ...o });
+const rem742 = gunById("f-007");
+
+describe("custom loads above the SAAMI ceiling on Std-Pressure Only firearms", () => {
+  it("hard-blocks a fast custom .30-06 load on the Remington 742", () => {
+    const ceiling = saamiCeiling(".30-06", 150, rem742.barrel)!.ceiling;
+    const hot = customLoad(cl({ name: "150 gr hot handload", cal: ".30-06", wt: 150, mv: ceiling + 200 }));
+    expect(rem742.std).toBe(true);
+    expect(isBlockedPair(rem742, hot)).toBe(true);
+    expect(compatibleLoads(rem742, [hot])).toHaveLength(0);
+    expect(checkPair(rem742, hot)).toMatchObject({ blocked: true, blockReason: SAAMI_SPEED_BLOCK_REASON });
+    expect(evaluateSuitability(rem742, hot, 59, 0, 100).every((r) => r.verdict === "Unsafe (Fast Custom Load)")).toBe(true);
+    expect(solveCard({ gun: rem742, load: hot, zeroYd: 100, tempF: 59, altFt: 0, pressureInHg: 29.92, humidity: 50, maxYd: 300, inclineDeg: 0, windMph: 0, windDirDeg: 0, unit: "MOA" })).toBeNull();
+    expect(computeMpbrDetail(rem742, hot, 59, 0, 6)).toBeNull();
+    expect(pairState(rem742, hot, sanitizeSafe(null)).ok).toBe(false);
+  });
+
+  it("allows a custom .30-06 load at or under the SAAMI limit", () => {
+    const ok = customLoad(cl({ name: "150 gr handload", cal: ".30-06", wt: 150, mv: 2900 }));
+    expect(isBlockedPair(rem742, ok)).toBe(false);
+    expect(checkPair(rem742, ok).blocked).toBe(false);
+  });
+
+  it("does not block a normal handload only because the barrel is short", () => {
+    // The 742 has a 22 in barrel against a 24 in test barrel, so its caution ceiling is 70 fps lower.
+    const short = saamiCeiling(".30-06", 150, 22)!.ceiling;
+    const full = saamiCeiling(".30-06", 150, 24)!.ceiling;
+    expect(full).toBe(short + 70);
+    const between = customLoad(cl({ name: "150 gr handload", cal: ".30-06", wt: 150, mv: short + 30 }));
+    expect(isBlockedPair(rem742, between)).toBe(false);
+    const over = customLoad(cl({ name: "150 gr handload", cal: ".30-06", wt: 150, mv: full + 1 }));
+    expect(isBlockedPair(rem742, over)).toBe(true);
+  });
+
+  it("applies to a custom gun answered standard-pressure only, and not to one answered modern", () => {
+    const base = { maker: "Old", model: "Rifle", cal: ".30-06", barrel: 22, twist: 10, sh: 1.5, click: 0.25, unit: "MOA" as const, zero: 100 };
+    const old: Gun = customGun({ ...base, id: "cg-old", std: true });
+    const modern: Gun = customGun({ ...base, id: "cg-new", std: false });
+    const hot = customLoad(cl({ name: "hot", cal: ".30-06", wt: 150, mv: 3500 }));
+    expect(isBlockedPair(old, hot)).toBe(true);
+    expect(isBlockedPair(modern, hot)).toBe(false);
+    expect(speedCaution(modern, hot, hot.mv, 0)).toMatch(/SAAMI/);
+  });
+
+  it("blocks a custom load on a Std-Pressure gun when a saved or trued speed is too fast, even if the typed speed is fine", () => {
+    const ok = customLoad(cl({ name: "150 gr handload", cal: ".30-06", wt: 150, mv: 2900 }));
+    const chrono = { ...sanitizeSafe(null), loadData: { [rem742.id]: { [ok.id]: { chronoMv: "3500" } } } };
+    const st = pairState(rem742, ok, chrono);
+    expect(st.ok).toBe(false);
+    expect(st.pair).toMatchObject({ blocked: true, blockReason: SAAMI_SPEED_BLOCK_REASON });
+    const trued = pairState(rem742, ok, { ...sanitizeSafe(null), loadData: { [rem742.id]: { [ok.id]: { trueMv: "3500" } } } });
+    expect(trued.pair.blocked).toBe(true);
+    const fine = pairState(rem742, ok, { ...sanitizeSafe(null), loadData: { [rem742.id]: { [ok.id]: { chronoMv: "2950" } } } });
+    expect(fine.pair.blocked).toBe(false);
+  });
+
+  it("keeps STRONG CAUTION (not a block) for saved, chrono, or trued speeds on catalog loads", () => {
+    const load = LOADS.find((l) => l.id === "a-017")!;
+    const safe = { ...sanitizeSafe(null), loadData: { [rem742.id]: { [load.id]: { chronoMv: "3400" } } } };
+    const st = pairState(rem742, load, safe);
+    expect(isBlockedPair(rem742, load)).toBe(false);
+    expect(st.pair.blocked).toBe(false);
+    expect(st.pair.cautions.join(" ")).toMatch(/STRONG CAUTION/);
+    expect(st.ok).toBe(true);
+  });
+
+  it("still uses the factory-speed reason where SAAMI lists no velocity", () => {
+    const hot = customLoad(cl({ name: "fast 32 gr", cal: ".22LR", wt: 32, mv: 1640 }));
+    expect(checkPair(gunById("f-080"), hot).blockReason).toBe(SPEED_BLOCK_REASON);
+  });
+
+  it("never blocks a factory catalog load through the custom-load speed rule", () => {
+    for (const g of GUNS.filter((x) => x.std)) for (const l of LOADS) if (!l.hp) expect(isBlockedPair(g, l), g.id + " " + l.id).toBe(false);
+  });
+});

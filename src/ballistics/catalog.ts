@@ -1,6 +1,6 @@
 import raw from "../catalog.json";
 import { expansionInfo, inferLoadKind, nameImpliesLead, type LoadKind } from "./expansion";
-import { saamiListed } from "./saamiLookup";
+import { saamiBlockCeiling } from "./saamiLookup";
 
 export type { LoadKind };
 
@@ -213,13 +213,16 @@ export function factoryReferenceSpeed(cal: string, wt: number, includeHp = false
 /**
  * Std-Pressure Only firearm with a custom load marked standard-pressure whose typed speed is more than 5% above
  * the fastest comparable standard-pressure factory load. Applies where SAAMI lists no velocity for the cartridge
- * (where it does, the SAAMI speed check covers it). A cartridge with no standard-pressure factory load at all is
+ * Where SAAMI lists velocities, the load is blocked when its typed speed is above the SAAMI limit (listed speed
+ * plus the 90 fps tolerance, with no short-barrel deduction). Applies to built-in Std-Pressure Only firearms and
+ * to custom firearms answered standard-pressure only. A cartridge with no standard-pressure factory load at all is
  * blocked for custom loads on these firearms.
  */
 export function isSpeedBlocked(gun: Pick<Gun, "std">, load: Partial<Pick<Load, "hp" | "cal" | "wt" | "mv" | "custom">>): boolean {
   if (gun.std === false || load.custom !== true || load.hp !== false || !load.cal) return false;
   const wt = load.wt ?? 0;
-  if (saamiListed(load.cal, wt)) return false;
+  const ceiling = saamiBlockCeiling(load.cal, wt);
+  if (ceiling != null) return !(load.mv != null && load.mv > 0) || load.mv > ceiling;
   if (!(load.mv != null && load.mv > 0)) return true;
   const ref = factoryReferenceSpeed(load.cal, wt, false);
   return ref == null || load.mv > ref * SPEED_MARGIN;
