@@ -48,6 +48,8 @@
 	</array>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>Field DOPE only uses your location while the app is open, to look up live weather and elevation for the trajectory card. It never tracks you in the background. Coordinates are rounded before they are sent.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Field DOPE uses your location while the app is open to look up live weather and elevation for the trajectory card. Coordinates are rounded before they are sent.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
