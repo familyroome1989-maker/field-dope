@@ -7,24 +7,25 @@ import { Reticle } from "./components/Reticle";
 import { HP_DISCLAIMER, checkPair, savedSpeedBlock, speedEntryCheck } from "./ballistics/safety";
 import { APP_BUILD, APP_VERSION } from "./version";
 import { dopeCsv, dopeLegend, pointBlankText, shareText } from "./exporting";
-import { VERDICT_COUNT_KEYS, evaluateSuitability, rowsForGameList, topRecommendedNames, verdictCounts, verdictTone } from "./ballistics/suitability";
+import { VERDICT_COUNT_KEYS, evaluateSuitability, topRecommendedNames, verdictCounts, verdictTone } from "./ballistics/suitability";
 import { TrajectoryChart } from "./components/TrajectoryChart";
 import { MeasureField } from "./components/MeasureField";
+import { InfoTip } from "./components/InfoTip";
 import { InputRow, TextField } from "./components/Clear";
 import { WindCompass } from "./components/WindCompass";
 import { applyNote, minExpFor, pairBaseMv, pairChrono, pairMoa, pairState, pairTrueMv, selectGun, useField, zeroFor, type SuitRow } from "./model";
 import { isNativeApp, shareNativeCard } from "./native";
-import { TABLE_RANGES, TABLE_STEPS, newCustomId, sanitizeCustomGuns, sanitizeCustomLoads, emptyNote, exportBackup, parseBackup, readLoadTune, updateCustomGun, writeLoadTune, type GunNote, type SafeData } from "./storage";
+import { TABLE_RANGES, TABLE_STEPS, type ThemeChoice, newCustomId, sanitizeCustomGuns, sanitizeCustomLoads, emptyNote, exportBackup, parseBackup, readLoadTune, updateCustomGun, writeLoadTune, type GunNote, type SafeData } from "./storage";
 import { altLabel, displayAlt, displayDist, displayDrop, displayPressure, displayTemp, displayWind, distLabel, dropLabel, parseDrop, parseAlt, parseDist, parsePressure, parseTemp, parseWind, pressureLabel, tempLabel, windLabel } from "./units";
 import { FieldError, describeConditions, loadFieldConditions } from "./weather";
 
-function speedTag(safe: SafeData, gun: Gun, load: Load, tempF: number): string {
+export function speedTag(safe: SafeData, gun: Gun, load: Load, tempF: number): string {
   const saved = pairChrono(safe, gun.id, load.id, safe.notes[gun.id]);
   const em = effectiveMv(gun, load, tempF, saved);
   return " · " + Math.round(em.mv) + " fps · " + (em.source === "saved" ? "Chrono" : "Est.");
 }
 
-function bandCovers(band: string, yd: number): boolean {
+export function bandCovers(band: string, yd: number): boolean {
   const match = band.match(/(\d+)\s*[–-]\s*(\d+)/);
   if (!match) return false;
   return yd >= Number(match[1]) && yd <= Number(match[2]);
@@ -38,15 +39,13 @@ function topLine(rows: SuitRow[]): string {
 
 export function SetupPanel() {
   const field = useField();
-  const [banner, setBanner] = useState<{ tone: "info" | "error"; text: string } | null>(null);
   const { settings, session, gun, load, loads, guns, ammoBlocked } = field;
   const zeros = [25, 50, 100, 200];
 
   return (
     <section className="card" aria-labelledby="setup-heading">
-      <h2 id="setup-heading">Inputs</h2>
+      <h2 id="setup-heading">Rifle and load</h2>
       <ClearAllButton />
-      {banner ? <p className={banner.tone === "error" ? "banner error" : "banner info"} role={banner.tone === "error" ? "alert" : "status"}>{banner.text}</p> : null}
       <div className="lib-row" role="group" aria-label="Firearm library">
         <button type="button" className={settings.firearmList === "library" ? "seg-on" : "ghost"} onClick={() => field.setSettings({ firearmList: "library" })} disabled={settings.lockFirearm}>
           Full Firearm Library
@@ -135,6 +134,49 @@ export function SetupPanel() {
         </fieldset>
       ) : null}
 
+      {gun && load ? (
+      <>
+      <dl className="facts">
+        <div>
+          <dt>Rifle</dt>
+          <dd>
+            {gun.cal} · {gun.barrel} in barrel · 1:{gun.twist} twist · sight {fmt(gun.sh, 2)} in
+          </dd>
+        </div>
+        <div>
+          <dt>Turret</dt>
+          <dd>{gun.scope}</dd>
+        </div>
+        <div>
+          <dt>Load</dt>
+          <dd>
+            {load.wt} gr · {load.drag} BC {fmt(load.drag === "G7" ? load.g7 : load.g1, 3)} · {load.type}
+            {field.card ? " · " + fmt(field.card.em.mv, 0) + " fps · " + (field.card.em.source === "saved" ? "Chrono" : "Est.") : ""}
+          </dd>
+        </div>
+      </dl>
+      {gun && load && !settings.lockFirearm ? (
+        <LoadTuneFields key={gun.id + "|" + load.id} gunId={gun.id} loadId={load.id} loads={loads} />
+      ) : null}
+      </>
+      ) : null}
+    </section>
+  );
+}
+
+/** Wind, shot angle, compass, and weather. Lives in the Conditions sheet (opened from Hold, Card, and Rig). */
+export function ConditionsFields() {
+  const field = useField();
+  const [banner, setBanner] = useState<{ tone: "info" | "error"; text: string } | null>(null);
+  const weather = useWeatherFetch();
+  const { settings, session } = field;
+  return (
+    <div className="conditions">
+      {banner ? <p className={banner.tone === "error" ? "banner error" : "banner info"} role={banner.tone === "error" ? "alert" : "status"}>{banner.text}</p> : null}
+      <button type="button" className="ghost reset locate" onClick={() => void weather.run()} disabled={weather.locating || settings.lockWeather} aria-busy={weather.locating}>
+        {weather.locating ? "Reading GPS and weather…" : "Use My Location & Weather"}
+      </button>
+      {weather.note ? <p className={weather.tone === "error" ? "banner error" : "banner info"} role={weather.tone === "error" ? "alert" : "status"}>{weather.note}</p> : null}
       <div className="split">
         <MeasureField
           label={"Wind speed (" + windLabel(settings.windUnit) + ")"}
@@ -260,204 +302,37 @@ export function SetupPanel() {
         onCommit={(humidity) => field.editWeather({ humidity })}
         disabled={settings.lockWeather}
       />
-      {gun && load ? (
-      <>
-      <dl className="facts">
-        <div>
-          <dt>Rifle</dt>
-          <dd>
-            {gun.cal} · {gun.barrel} in barrel · 1:{gun.twist} twist · sight {fmt(gun.sh, 2)} in
-          </dd>
-        </div>
-        <div>
-          <dt>Turret</dt>
-          <dd>{gun.scope}</dd>
-        </div>
-        <div>
-          <dt>Load</dt>
-          <dd>
-            {load.wt} gr · {load.drag} BC {fmt(load.drag === "G7" ? load.g7 : load.g1, 3)} · {load.type}
-            {field.card ? " · " + fmt(field.card.em.mv, 0) + " fps · " + (field.card.em.source === "saved" ? "Chrono" : "Est.") : ""}
-          </dd>
-        </div>
-      </dl>
-      {gun && load && !settings.lockFirearm ? (
-        <LoadTuneFields key={gun.id + "|" + load.id} gunId={gun.id} loadId={load.id} loads={loads} />
-      ) : null}
-      </>
-      ) : null}
-    </section>
+      <BasisToggle />
+    </div>
   );
 }
 
-export function DopePanel() {
+/** Trajectory chart with the vital zone and point-blank range (hunting), or the plain curve (range mode). */
+export function ChartTool() {
   const field = useField();
-  const { settings, session, gun, load, card, mpbr, series } = field;
-  if (!gun || !load) {
-    return (
-      <section className="card">
-        <h2>DOPE</h2>
-        <p>Select a firearm and a load on Inputs.</p>
-      </section>
-    );
+  const { settings, card, mpbr, series } = field;
+  if (!series || !card) return null;
+  if (settings.appMode !== "hunting") {
+    return <TrajectoryChart points={series.points} floor={series.floor} ceiling={series.ceiling} zeroYd={field.zeroYd} maxYd={field.maxYd} distUnit={settings.distUnit} />;
   }
-  const tools = [
-    ["hold", "Hold"],
-    ["chart", "Chart"],
-    ["table", "Table"],
-    ["compare", "Compare"],
-    ["sight", "Sight-in"],
-    ["reticle", "Reticle"],
-  ] as const;
-
-  return (
-    <section className="card" aria-labelledby="dope-heading">
-      <h2 id="dope-heading">DOPE</h2>
-      <p className="summary-bar">
-        <strong>{gun.name}</strong>
-        <span>
-          {load.name} · zero {fmt(displayDist(field.zeroYd, settings.distUnit), 0)} {distLabel(settings.distUnit)}
-          {field.card ? " · " + fmt(field.card.em.mv, 0) + " fps · " + (field.card.em.source === "saved" ? "Chrono" : "Est.") : ""}
-          {field.incline ? " · " + fmt(field.incline, 0) + "° incline" : ""}
-          {field.pair?.cautions.length ? <> <span className="pill caution">CAUTION</span></> : null}
-        </span>
-      </p>
-      {!field.dopeOk ? <PairNotice /> : null}
-      {!field.ready ? <p className="rule std">Enter temperature, altitude, and pressure on Inputs, or use your location.</p> : null}
-      <div className="tool-row" role="tablist" aria-label="DOPE tools">
-        {tools.map(([id, label]) => (
-          <button key={id} type="button" role="tab" aria-selected={session.tool === id} onClick={() => field.setSession({ tool: id })}>
-            {label}
-          </button>
-        ))}
-      </div>
-      {session.tool === "hold" ? <HoldTool /> : null}
-      {session.tool === "chart" && series && card && settings.appMode === "hunting" ? (
-        <div>
-          <div className="split">
-            <VitalZoneField />
-            <p className="metric-inline">
-              <strong>{mpbr == null ? "—" : (field.mpbrDetail?.capped ? "> " : "") + fmt(displayDist(mpbr, settings.distUnit), 0)}</strong>
-              <span>Point-blank {distLabel(settings.distUnit)} (your zero)</span>
-            </p>
-          </div>
-          <TrajectoryChart points={series.points} floor={series.floor} ceiling={series.ceiling} zeroYd={field.zeroYd} maxYd={field.maxYd} vitalIn={field.vital} distUnit={settings.distUnit} />
-          <PointBlankLine />
-          <p className="hint">Shaded band is the vital zone around the line of sight. The dashed mark is your zero.</p>
-        </div>
-      ) : null}
-      {session.tool === "chart" && series && card && settings.appMode === "range" ? (
-        <TrajectoryChart points={series.points} floor={series.floor} ceiling={series.ceiling} zeroYd={field.zeroYd} maxYd={field.maxYd} distUnit={settings.distUnit} />
-      ) : null}
-      {session.tool === "table" ? <TableTool /> : null}
-      {session.tool === "compare" ? <CompareTool /> : null}
-      {session.tool === "sight" ? <SightTool /> : null}
-      {session.tool === "sight" ? <TruingTool /> : null}
-      {session.tool === "reticle" ? <ReticleTool /> : null}
-      <p className="hint">Holds use {settings.adjUnit}. Clicks use this rifle’s {gun.click} {gun.unit} turret.</p>
-    </section>
-  );
-}
-
-function HoldTool() {
-  const field = useField();
-  const { card, gun, load, settings, session, suit, quickYd } = field;
-  if (!card || !gun || !load) return null;
-  const h = holdAt(field, quickYd);
-  if (!h) return null;
-  const { p, dropIn, elev, elevTurret, driftIn, windHold, windTurret, losYd } = h;
-  const inside = Math.abs(dropIn) <= field.vital / 2;
-  const scoped = rowsForGameList(suit, settings.gameList, selectedGameNames(field.safe.myGameIds));
-  const targetOnly = isTargetOnlyLoad(load);
-  const game = scoped.note || targetOnly ? null : scoped.rows.find((r) => r.verdict.startsWith("Recommended") && bandCovers(r.band, quickYd));
-  const gameText = targetOnly
-    ? "Target load (FMJ, target, or match): paper and steel only. Not for hunting."
-    : scoped.note
-    ? scoped.note
-    : game
-      ? game.name + " · " + game.verdict + " · " + game.band
-      : settings.gameList === "mine"
-        ? "None of the selected My Game species cover this distance."
-        : "No recommended species covers this exact distance.";
   return (
     <div>
-      <MeasureField
-        label={"Exact distance (" + distLabel(settings.distUnit) + ")"}
-        internal={session.quickRange}
-        digits={0}
-        toDisplay={(n) => displayDist(n, settings.distUnit)}
-        toInternal={(n) => parseDist(n, settings.distUnit)}
-        onCommit={(quickRange) => field.setSession({ quickRange })}
-      />
-      <BasisToggle />
-      <input
-        className="slider"
-        type="range"
-        min={settings.distUnit === "m" ? 10 : 25}
-        max={settings.distUnit === "m" ? 900 : 1000}
-        value={Math.round(displayDist(quickYd, settings.distUnit))}
-        onChange={(e) => field.setSession({ quickRange: String(parseDist(Number(e.target.value), settings.distUnit)) })}
-      />
-      {settings.appMode === "hunting" ? <ExpansionNote impactFps={p.v} atYd={quickYd} /> : null}
-      <div className="hero-holds">
-        <article>
-          <p>{fmt(elev, 2)}</p>
-          <h3>
-            {settings.adjUnit} elevation · {fmt(turretClicks(elevTurret, gun.click), 1)} clicks {elev >= 0 ? "up" : "down"}
-          </h3>
-        </article>
-        <article>
-          <p>{fmt(windHold, 2)}</p>
-          <h3>
-            {settings.adjUnit} wind · {fmt(turretClicks(windTurret, gun.click), 1)} clicks
-          </h3>
-        </article>
+      <div className="split">
+        <VitalZoneField />
+        <p className="metric-inline">
+          <strong>{mpbr == null ? "—" : (field.mpbrDetail?.capped ? "> " : "") + fmt(displayDist(mpbr, settings.distUnit), 0)}</strong>
+          <span>Point-blank {distLabel(settings.distUnit)} (your zero)</span>
+        </p>
       </div>
-      <div className="metrics">
-        <article>
-          <p>{fmt(p.v, 0)}</p>
-          <h3>Impact fps</h3>
-        </article>
-        <article>
-          <p>{fmt(muzzleEnergy(load.wt, p.v), 0)}</p>
-          <h3>Energy ft-lb</h3>
-        </article>
-        <article>
-          <p>{fmt(displayDrop(dropIn, settings.distUnit), 1)}</p>
-          <h3>Drop {dropLabel(settings.distUnit)}</h3>
-        </article>
-        <article>
-          <p>{fmt(displayDrop(driftIn, settings.distUnit), 1)}</p>
-          <h3>Drift {dropLabel(settings.distUnit)}</h3>
-        </article>
-        <article>
-          <p>{fmt(p.t, 2)}</p>
-          <h3>Time of flight s</h3>
-        </article>
-        {settings.appMode === "hunting" ? (
-          <article>
-            <p>{field.minExp && field.minExp.fps > 0 ? (Number.isFinite(field.expLimitYd) ? fmt(displayDist(field.expLimitYd, settings.distUnit), 0) : "≥ table") : "n/a"}</p>
-            <h3>Expansion limit {distLabel(settings.distUnit)}</h3>
-          </article>
-        ) : null}
-      </div>
-      {field.distBasis === "horizontal" && field.incline ? <p className="hint">Horizontal {fmt(displayDist(quickYd, settings.distUnit), 0)} {distLabel(settings.distUnit)} = line of sight {fmt(displayDist(losYd, settings.distUnit), 0)} {distLabel(settings.distUnit)} at {fmt(Math.abs(field.incline), 0)}°.</p> : null}
-      <p className={inside ? "rule modern" : "rule std"}>{settings.appMode === "hunting" ? (inside ? "Inside the vital zone — point and shoot." : "Outside the vital zone — hold over.") : "Hold for drop and wind. Confirm on paper."}</p>
-      <p className="summary">{settings.appMode === "hunting" ? gameText : ""}</p>
-      <p className="hint">{settings.appMode === "hunting" ? (settings.gameList === "mine" ? "Showing My Game only. " : "Showing the full game library. ") : ""}Drift is {field.drift}.</p>
-      {settings.appMode === "hunting" ? (
-        <section className="pb-section" aria-labelledby="pb-heading">
-          <h3 id="pb-heading" className="section-head">Point-blank range</h3>
-          <VitalZoneField />
-          <PointBlankLine />
-        </section>
-      ) : null}
+      <TrajectoryChart points={series.points} floor={series.floor} ceiling={series.ceiling} zeroYd={field.zeroYd} maxYd={field.maxYd} vitalIn={field.vital} distUnit={settings.distUnit} />
+      <PointBlankLine />
+      <p className="hint">Shaded band is the vital zone around the line of sight. The dashed mark is your zero.</p>
     </div>
   );
 }
 
 /** Expansion verdict at the impact speed. Never promises expansion. */
-function ExpansionNote({ impactFps, atYd }: { impactFps: number; atYd?: number }) {
+export function ExpansionNote({ impactFps, atYd }: { impactFps: number; atYd?: number }) {
   const field = useField();
   const info = field.expInfo;
   const du = field.settings.distUnit;
@@ -474,22 +349,23 @@ function ExpansionNote({ impactFps, atYd }: { impactFps: number; atYd?: number }
 }
 
 /** Vital zone size with its 2–24 in range shown, and a note when a typed value is kept inside it. */
-function VitalZoneField() {
+export function VitalZoneField() {
   const field = useField();
   return <MeasureField label="Vital zone size (in)" internal={field.session.vitalIn} digits={1} toDisplay={(n) => n} toInternal={(n) => Math.max(2, Math.min(24, n))} range={[2, 24]} rangeUnit="in" onCommit={(vitalIn) => field.setSession({ vitalIn: vitalIn || "6" })} />;
 }
 
-function PointBlankLine() {
+export function PointBlankLine() {
   const field = useField();
   const pb = field.mpbrDetail;
   if (!pb) return <p className="hint pb-line">Point-blank range shows once a firearm, load, and conditions are set.</p>;
   return <p className="summary pb-line"><strong>Point-blank:</strong> {pointBlankText(pb, field.vital, field.settings.distUnit)}</p>;
 }
 
-function TableTool() {
+export function TableTool() {
   const field = useField();
   const { rows, gun, settings, session } = field;
   const [open, setOpen] = useState(false);
+  const [full, setFull] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   if (!gun) return null;
   // Expansion only matters on game: no shading in range (paper / steel) mode.
@@ -535,12 +411,41 @@ function TableTool() {
       </div>
       {note ? <p className="hint">{note}</p> : null}
       {open ? <PocketModal onClose={() => setOpen(false)} /> : null}
-      <div className="dope-cards">
-        {rows.map((row) => (
-          <RangeCard key={row.yards} row={row} beyond={beyond(row)} />
-        ))}
+      <div className="compact-head">
+        <span className="hint">{full ? "All columns. Scroll sideways." : "Hold, clicks, and wind. Tap All columns for the rest."}</span>
+        <button type="button" className="ghost small" aria-pressed={full} onClick={() => setFull((v) => !v)}>{full ? "Fewer columns" : "All columns"}</button>
       </div>
-      <div className="table-scroll dope-table">
+      {!full ? (
+        <div className="table-scroll compact-table">
+          <table>
+            <thead>
+              <tr>
+                <th>{distLabel(settings.distUnit)}</th>
+                <th>Up {settings.adjUnit}</th>
+                <th>Clicks</th>
+                <th>Wind {settings.adjUnit}</th>
+                <th>fps</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row) => {
+                const elevTurret = (row.elev * angularFactor(gun.unit)) / angularFactor(settings.adjUnit);
+                const zero = Math.abs(row.yards - field.zeroYd) < 0.5;
+                return (
+                  <tr key={row.yards} className={[beyond(row) ? "beyond-exp" : "", zero ? "zero-row" : ""].join(" ").trim() || undefined}>
+                    <td>{fmt(displayDist(row.yards, settings.distUnit), 0)}</td>
+                    <td className="num-elev">{fmt(row.elev, 2)}</td>
+                    <td>{fmt(turretClicks(elevTurret, gun.click), 1)}</td>
+                    <td className="num-wind">{fmt(row.windHold, 2)}</td>
+                    <td>{fmt(row.velocity, 0)}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      ) : null}
+      <div className={full ? "table-scroll dope-table open" : "table-scroll dope-table"}>
         <table>
           <thead>
             <tr>
@@ -580,55 +485,7 @@ function TableTool() {
   );
 }
 
-function RangeCard({ row, beyond = false }: { row: DopeRow; beyond?: boolean }) {
-  const field = useField();
-  const { settings, gun } = field;
-  if (!gun) return null;
-  const elevTurret = (row.elev * angularFactor(gun.unit)) / angularFactor(settings.adjUnit);
-  return (
-    <article className={beyond ? "range-card beyond-exp" : "range-card"}>
-      <h3>
-        {fmt(displayDist(row.yards, settings.distUnit), 0)} {distLabel(settings.distUnit)}
-      </h3>
-      <dl>
-        <div>
-          <dt>Velocity</dt>
-          <dd>{fmt(row.velocity, 1)} fps</dd>
-        </div>
-        <div>
-          <dt>Drop</dt>
-          <dd>
-            {fmt(displayDrop(row.dropIn, settings.distUnit), 2)} {dropLabel(settings.distUnit)}
-          </dd>
-        </div>
-        <div>
-          <dt>{settings.adjUnit}</dt>
-          <dd>{fmt(row.elev, 2)}</dd>
-        </div>
-        <div>
-          <dt>Clicks</dt>
-          <dd>{fmt(turretClicks(elevTurret, gun.click), 1)}</dd>
-        </div>
-        <div>
-          <dt>Drift</dt>
-          <dd>
-            {fmt(displayDrop(row.driftIn, settings.distUnit), 2)} {dropLabel(settings.distUnit)}
-          </dd>
-        </div>
-        <div>
-          <dt>Energy</dt>
-          <dd>{fmt(row.energy, 0)} ft-lb</dd>
-        </div>
-        <div>
-          <dt>Time</dt>
-          <dd>{fmt(row.time, 3)} s</dd>
-        </div>
-      </dl>
-    </article>
-  );
-}
-
-function CompareTool() {
+export function CompareTool() {
   const field = useField();
   const { compareGun, compareLoad, compareLoads, compareCard, compareSuit, compareMpbr, card, suit, mpbr, gun, load, settings, maxYd } = field;
   if (!gun || !load) return <p>Select a firearm and ammo on Inputs, then pick a second rifle to compare.</p>;
@@ -682,18 +539,23 @@ function CompareTool() {
       </label>
       {!compareLoad ? <p className="hint">Pick ammo to compare.</p> : (
       <>
-      {cp?.blocked ? <p className="rule std" role="alert">{cp.blockReason} No DOPE is shown for this pair.</p> : null}
+      {cp?.blocked ? (
+        <div className="alert block" role="alert">
+          <p className="alert-head"><span aria-hidden="true">⛔</span> BLOCKED · NO SOLUTION</p>
+          <p>{withNoDope(cp.blockReason)}</p>
+        </div>
+      ) : null}
       {cp && !cp.blocked && cp.needsDisclaimer ? (
-        <div className="rule caution" role="alert">
-          <strong>CAUTION: HIGH-PRESSURE LOAD</strong>
+        <div className="alert caution" role="alert">
+          <p className="alert-head"><span aria-hidden="true">⚠</span> CAUTION: HIGH-PRESSURE LOAD</p>
           <p>This is a high-pressure, +P, or hyper-velocity load on a firearm you added. The app can't know what your firearm is rated for. No comparison is shown until you accept.</p>
           <p>{HP_DISCLAIMER}</p>
           <button type="button" className="danger" onClick={() => field.setSafe((prev) => ({ ...prev, hpAccepted: [...new Set([...prev.hpAccepted, compareGun.id])] }))}>I accept for this firearm</button>
         </div>
       ) : null}
       {cp && !cp.blocked && !cp.needsDisclaimer && cp.cautions.length ? (
-        <div className="rule caution" role="note">
-          <strong>CAUTION ({compareGun.name})</strong>
+        <div className="alert caution" role="note">
+          <p className="alert-head"><span aria-hidden="true">⚠</span> CAUTION ({compareGun.name})</p>
           {cp.cautions.map((c) => (
             <p key={c}>{c}</p>
           ))}
@@ -752,7 +614,7 @@ function CompareTool() {
   );
 }
 
-function SightTool() {
+export function SightTool() {
   const field = useField();
   const { session, gun, settings } = field;
   if (!gun) return null;
@@ -1168,26 +1030,7 @@ export function SettingsPanel() {
   const field = useField();
   const { settings } = field;
   const [message, setMessage] = useState<string | null>(null);
-  const [locating, setLocating] = useState(false);
-  const [weatherNote, setWeatherNote] = useState<string | null>(null);
-  const [weatherTone, setWeatherTone] = useState<"info" | "error">("info");
-
-  async function fetchWeather() {
-    setLocating(true);
-    setWeatherNote(null);
-    try {
-      const conditions = await loadFieldConditions();
-      field.applyWeather(conditions);
-      const partial = conditions.weatherNote != null && (conditions.tempF == null || conditions.pressureInHg == null);
-      setWeatherTone(partial || conditions.offline ? "error" : "info");
-      setWeatherNote(describeConditions(conditions));
-    } catch (err) {
-      setWeatherTone("error");
-      setWeatherNote(err instanceof FieldError ? err.message : "Location could not be read. Enter the conditions yourself.");
-    } finally {
-      setLocating(false);
-    }
-  }
+  const weather = useWeatherFetch();
 
   // Same path as the CSV export: the iPhone share sheet in the app (save to Files, iCloud Drive, Mail), a download on the web.
   async function download() {
@@ -1220,12 +1063,14 @@ export function SettingsPanel() {
         label="Theme"
         value={settings.theme}
         options={[
-          ["light", "Light"],
+          ["auto", "Auto"],
+          ["light", "Sun"],
           ["dark", "Dark"],
-          ["dawn", "Red-light"],
+          ["dawn", "Red-night"],
         ]}
-        onChange={(theme) => field.setSettings({ theme: theme as "light" | "dark" | "dawn" })}
+        onChange={(theme) => field.setSettings({ theme: theme as ThemeChoice })}
       />
+      <p className="hint">Auto follows your iPhone's light or dark setting. Sun is high contrast for bright daylight. Red-night keeps your night vision.</p>
       <Choice
         label="Firearm list"
         value={settings.firearmList}
@@ -1319,11 +1164,11 @@ export function SettingsPanel() {
         ]}
         onChange={(value) => field.setSettings({ weatherRefreshMin: Number(value) as 0 | 5 | 10 | 15 | 30 | 60 })}
       />
-      <button type="button" className="primary locate" onClick={fetchWeather} disabled={locating || settings.lockWeather} aria-busy={locating}>
-        {locating ? "Reading GPS and weather…" : "Use My Location & Weather"}
+      <button type="button" className="primary locate" onClick={() => void weather.run()} disabled={weather.locating || settings.lockWeather} aria-busy={weather.locating}>
+        {weather.locating ? "Reading GPS and weather…" : "Use My Location & Weather"}
       </button>
       <p className="hint">Location is only used while the app is open. Location sent to the weather service is rounded to about a mile. Altitude stays from your GPS. Every field still works offline.</p>
-      {weatherNote ? <p className={weatherTone === "error" ? "banner error" : "banner info"} role={weatherTone === "error" ? "alert" : "status"}>{weatherNote}</p> : null}
+      {weather.note ? <p className={weather.tone === "error" ? "banner error" : "banner info"} role={weather.tone === "error" ? "alert" : "status"}>{weather.note}</p> : null}
       <div className="split">
         <button type="button" className="primary" onClick={() => void download()}>
           Export backup
@@ -1351,7 +1196,10 @@ export function SettingsPanel() {
       </div>
       {message ? <p className="hint">{message}</p> : null}
       <p className="hint">The backup holds My Safe, notes, My Game, caliber filters, and these settings. It stays on this phone until you export it.</p>
+      <h2 className="section-gap">About</h2>
       <p className="version">Field DOPE {APP_VERSION} ({APP_BUILD})</p>
+      <p className="hint">One purchase, every feature, and every update. No account, no ads, and it works offline.</p>
+      <p className="hint">Numbers are set in Barlow Condensed by The Barlow Project Authors, used under the SIL Open Font License 1.1. The font is built into the app.</p>
       <p className="legal-links">
         <a href="/privacy.html">Privacy Policy</a>
         <a href="/support.html">Support</a>
@@ -1364,7 +1212,32 @@ type SettingsChoice = "last" | "blank";
 
 export const BACKUP_FILE_NAME = "field-dope-backup.json";
 
-function selectedGameNames(ids: string[]): Set<string> {
+/** Reads GPS and weather into the conditions. Shared by Settings and the Conditions sheet. */
+function useWeatherFetch() {
+  const field = useField();
+  const [locating, setLocating] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  const [tone, setTone] = useState<"info" | "error">("info");
+  async function run() {
+    setLocating(true);
+    setNote(null);
+    try {
+      const conditions = await loadFieldConditions();
+      field.applyWeather(conditions);
+      const partial = conditions.weatherNote != null && (conditions.tempF == null || conditions.pressureInHg == null);
+      setTone(partial || conditions.offline ? "error" : "info");
+      setNote(describeConditions(conditions));
+    } catch (err) {
+      setTone("error");
+      setNote(err instanceof FieldError ? err.message : "Location could not be read. Enter the conditions yourself.");
+    } finally {
+      setLocating(false);
+    }
+  }
+  return { locating, note, tone, run };
+}
+
+export function selectedGameNames(ids: string[]): Set<string> {
   const want = new Set(ids);
   return new Set(GAME.filter((animal) => want.has(animal.id)).map((animal) => animal.name));
 }
@@ -1605,7 +1478,7 @@ export function PocketCard({ labelled = true }: { labelled?: boolean }) {
 }
 
 /** One tap clears caliber filter, maker, firearm, ammo, and both searches. Saved firearms, loads, notes, and settings stay. */
-function ClearAllButton({ onClear }: { onClear?: () => void }) {
+export function ClearAllButton({ onClear }: { onClear?: () => void }) {
   const field = useField();
   const s = field.session;
   const anything = Boolean(field.safe.caliber || s.gunId || s.loadId || s.makerFilter !== "All" || s.gunSearch || s.loadSearch);
@@ -1650,16 +1523,38 @@ function MakerSelect({ guns, locked = false, onPick }: { guns: Gun[]; locked?: b
   );
 }
 
-function PairNotice() {
+/** Block reason, ending with the no-DOPE sentence once (some reasons already include it). */
+function withNoDope(reason: string | null | undefined): string {
+  const r = reason ?? "";
+  return r.includes("No DOPE is shown for this pair.") ? r : (r + " No DOPE is shown for this pair.").trim();
+}
+
+/** True when any caution is a strong one (a speed near or over the limit). */
+export function strongCaution(cautions: string[]): boolean {
+  return cautions.some((c) => /^STRONG CAUTION/.test(c));
+}
+
+/**
+ * The safety banner. Blocked pairs, the custom high-pressure disclaimer, and every caution show here, at the top of
+ * Hold, Card, and Rig, above any answer. It is never collapsed or hidden behind an info button.
+ */
+export function PairNotice() {
   const field = useField();
   const pair = field.pair;
   if (!pair) return null;
-  if (pair.blocked) return <p className="rule std" role="alert">{pair.blockReason} No DOPE is shown for this pair.</p>;
+  if (pair.blocked) {
+    return (
+      <div className="alert block" role="alert">
+        <p className="alert-head"><span aria-hidden="true">⛔</span> BLOCKED · NO SOLUTION</p>
+        <p>{withNoDope(pair.blockReason)}</p>
+      </div>
+    );
+  }
   if (pair.needsDisclaimer && field.gun) {
     const gunId = field.gun.id;
     return (
-      <div className="rule caution" role="alert">
-        <strong>CAUTION: HIGH-PRESSURE LOAD</strong>
+      <div className="alert caution" role="alert">
+        <p className="alert-head"><span aria-hidden="true">⚠</span> CAUTION: HIGH-PRESSURE LOAD</p>
         <p>This is a high-pressure, +P, or hyper-velocity load on a firearm you added. The app can't know what your firearm is rated for.</p>
         <p>{HP_DISCLAIMER}</p>
         <div className="split">
@@ -1671,16 +1566,16 @@ function PairNotice() {
   }
   if (!pair.cautions.length) return null;
   return (
-    <div className="rule caution" role="note">
-      <strong>CAUTION</strong>
+    <div className={strongCaution(pair.cautions) ? "alert caution strong" : "alert caution"} role="note">
+      <p className="alert-head"><span aria-hidden="true">⚠</span> {strongCaution(pair.cautions) ? "STRONG CAUTION" : "CAUTION"}</p>
       {pair.cautions.map((c) => (
-        <p key={c}>{c}</p>
+        <p key={c}>{c.replace(/^(STRONG CAUTION|CAUTION):\s*/, "")}</p>
       ))}
     </div>
   );
 }
 
-function BasisToggle() {
+export function BasisToggle() {
   const field = useField();
   return (
     <fieldset className="choice">
@@ -1689,12 +1584,12 @@ function BasisToggle() {
         <button type="button" aria-pressed={field.distBasis === "los"} onClick={() => field.setSession({ distBasis: "los" })}>Line of sight</button>
         <button type="button" aria-pressed={field.distBasis === "horizontal"} onClick={() => field.setSession({ distBasis: "horizontal" })}>Horizontal</button>
       </div>
-      <p className="hint">Line of sight is what a plain rangefinder reads. Horizontal is an angle-compensated or map distance.{field.incline ? "" : " On a level shot both are the same."}</p>
+      <InfoTip label="About distance basis">Line of sight is what a plain rangefinder reads. Horizontal is an angle-compensated or map distance.{field.incline ? "" : " On a level shot both are the same."}</InfoTip>
     </fieldset>
   );
 }
 
-function holdAt(field: ReturnType<typeof useField>, yd: number) {
+export function holdAt(field: ReturnType<typeof useField>, yd: number) {
   const { card, gun, settings } = field;
   if (!card || !gun) return null;
   const losYd = losDistance(yd, field.incline, field.distBasis);
@@ -1710,7 +1605,7 @@ function holdAt(field: ReturnType<typeof useField>, yd: number) {
   return { p, dropIn, elev, elevTurret, driftIn, windHold, windTurret, losYd };
 }
 
-function ReticleTool() {
+export function ReticleTool() {
   const field = useField();
   const { settings, session, quickYd } = field;
   const h = holdAt(field, quickYd);
@@ -1735,7 +1630,7 @@ function ReticleTool() {
   );
 }
 
-function TruingTool() {
+export function TruingTool() {
   const field = useField();
   const { gun, load, settings, session } = field;
   const [msg, setMsgText] = useState<string | null>(null);

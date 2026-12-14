@@ -1,0 +1,524 @@
+import { createContext, useContext, useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
+import { fmt, muzzleEnergy, relativeWindFrom, turretClicks } from "./ballistics/solver";
+import { isTargetOnlyLoad } from "./ballistics/expansion";
+import { rowsForGameList } from "./ballistics/suitability";
+import { useField, type CardView, type RigView } from "./model";
+import {
+  ChartTool,
+  CompareTool,
+  ConditionsFields,
+  ExpansionNote,
+  GamePanel,
+  PairNotice,
+  PointBlankLine,
+  ReticleTool,
+  SafePanel,
+  SettingsPanel,
+  SetupPanel,
+  SightTool,
+  TableTool,
+  TruingTool,
+  VitalZoneField,
+  bandCovers,
+  holdAt,
+  selectedGameNames,
+} from "./panels";
+import { windHour } from "./components/WindCompass";
+import { WindIcon } from "./components/Icons";
+import { InfoTip } from "./components/InfoTip";
+import { altLabel, displayAlt, displayDist, displayDrop, displayPressure, displayTemp, displayWind, distLabel, dropLabel, parseDist, pressureLabel, tempLabel, windLabel } from "./units";
+
+/** What the Hold screen shows. A blocked pair never reaches "solution", so no hold numbers can render for it. */
+export type HoldState = "pick-gun" | "pick-load" | "blocked" | "disclaimer" | "conditions" | "solution";
+
+export function holdState(x: { hasGun: boolean; hasLoad: boolean; blocked: boolean; needsDisclaimer: boolean; ready: boolean }): HoldState {
+  if (!x.hasGun) return "pick-gun";
+  if (!x.hasLoad) return "pick-load";
+  if (x.blocked) return "blocked";
+  if (x.needsDisclaimer) return "disclaimer";
+  if (!x.ready) return "conditions";
+  return "solution";
+}
+
+function useHoldState(): HoldState {
+  const field = useField();
+  return holdState({
+    hasGun: !!field.gun,
+    hasLoad: !!field.load,
+    blocked: !!field.pair?.blocked,
+    needsDisclaimer: !!field.pair?.needsDisclaimer,
+    ready: field.ready && field.dopeOk,
+  });
+}
+
+// ---------- Conditions sheet ----------
+
+const SheetContext = createContext<{ openConditions: () => void }>({ openConditions: () => undefined });
+
+export function useSheet() {
+  return useContext(SheetContext);
+}
+
+export function SheetProvider({ children }: { children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <SheetContext.Provider value={{ openConditions: () => setOpen(true) }}>
+      {children}
+      {open ? <ConditionsSheet onClose={() => setOpen(false)} /> : null}
+    </SheetContext.Provider>
+  );
+}
+
+function ConditionsSheet({ onClose }: { onClose: () => void }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  return (
+    <div className="sheet-backdrop" onClick={onClose}>
+      <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" onClick={(e) => e.stopPropagation()}>
+        <div className="sheet-grab" aria-hidden="true" />
+        <div className="sheet-head">
+          <h2 id="sheet-title" className="sheet-title">Wind and conditions</h2>
+          <button type="button" className="primary small" onClick={onClose}>Done</button>
+        </div>
+        <div className="sheet-body">
+          <ConditionsFields />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Tappable summary of wind and weather. Opens the Conditions sheet. */
+function ConditionsPills() {
+  const field = useField();
+  const { settings } = field;
+  const sheet = useSheet();
+  const hour = windHour(relativeWindFrom(field.session.shootingDeg, field.session.windFromDeg));
+  const items = [
+    fmt(displayWind(field.windMph, settings.windUnit), 0) + " " + windLabel(settings.windUnit) + (field.windMph > 0 ? " · " + hour + " o'clock" : ""),
+    fmt(displayTemp(field.tempF, settings.tempUnit), 0) + " " + tempLabel(settings.tempUnit),
+    fmt(displayAlt(field.altFt, settings.distUnit), 0) + " " + altLabel(settings.distUnit),
+    fmt(displayPressure(field.pressure, settings.pressureUnit), settings.pressureUnit === "hPa" ? 0 : 2) + " " + pressureLabel(settings.pressureUnit),
+  ];
+  if (field.incline) items.push(fmt(field.incline, 0) + "° angle");
+  return (
+    <button type="button" className="cond-bar" onClick={sheet.openConditions} aria-label={"Wind and conditions: " + items.join(", ") + ". Tap to change."}>
+      <WindIcon />
+      <span className="cond-items">
+        {items.map((t) => (
+          <span key={t} className="cond-pill">{t}</span>
+        ))}
+      </span>
+      <span className="cond-edit">Edit</span>
+    </button>
+  );
+}
+
+// ---------- shared pieces ----------
+
+/** Rifle and load on one line, with a shortcut to change them. */
+export function RigStrip() {
+  const field = useField();
+  const { gun, load, settings } = field;
+  return (
+    <div className="rig-strip">
+      <div className="rig-text">
+        <strong>{gun ? gun.name : "No rifle chosen"}</strong>
+        <span>
+          {load ? load.name : gun ? "No load chosen" : "Pick a rifle and load to start"}
+          {gun && load ? " · zero " + fmt(displayDist(field.zeroYd, settings.distUnit), 0) + " " + distLabel(settings.distUnit) : ""}
+          {field.card && field.dopeOk ? " · " + fmt(field.card.em.mv, 0) + " fps " + (field.card.em.source === "saved" ? "chrono" : "est.") : ""}
+        </span>
+      </div>
+      <button type="button" className="ghost small" onClick={() => field.setSession({ tab: "rig", rigView: "setup" })}>
+        Change
+      </button>
+    </div>
+  );
+}
+
+function NoSolution() {
+  const field = useField();
+  return (
+    <section className="card nosol" aria-live="polite">
+      <p className="nosol-title">No solution</p>
+      <p>This load is blocked in this firearm for safety. The reason is in the red notice above.</p>
+      <p className="hint">No holds, clicks, table, or chart are shown for this pair. If a saved speed caused this, check it in Rig.</p>
+      <button type="button" className="primary" onClick={() => field.setSession({ tab: "rig", rigView: "setup", loadId: "" })}>
+        Choose another load
+      </button>
+    </section>
+  );
+}
+
+function PickPrompt({ state }: { state: "pick-gun" | "pick-load" }) {
+  const field = useField();
+  return (
+    <section className="card empty-state">
+      <p className="nosol-title">{state === "pick-gun" ? "Pick your rifle" : "Pick your load"}</p>
+      <p className="hint">{state === "pick-gun" ? "Choose a firearm and the ammo you shoot. Field DOPE only lists loads that are safe for it." : "Choose the ammo you shoot in this firearm."}</p>
+      <button type="button" className="primary" onClick={() => field.setSession({ tab: "rig", rigView: "setup" })}>
+        {state === "pick-gun" ? "Choose rifle and load" : "Choose a load"}
+      </button>
+    </section>
+  );
+}
+
+function NeedConditions() {
+  const sheet = useSheet();
+  return (
+    <section className="card empty-state">
+      <p className="nosol-title">Set the conditions</p>
+      <p className="hint">Enter temperature, altitude, and pressure, or use your location.</p>
+      <button type="button" className="primary" onClick={sheet.openConditions}>
+        Set conditions
+      </button>
+    </section>
+  );
+}
+
+function Segmented<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: [T, string][]; onChange: (v: T) => void }) {
+  return (
+    <div className="segbar" role="tablist" aria-label={label}>
+      {options.map(([id, text]) => (
+        <button key={id} type="button" role="tab" aria-selected={value === id} onClick={() => onChange(id)}>
+          {text}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+// ---------- distance hero ----------
+
+const PX_PER_UNIT = 1.6;
+
+function DistanceHero() {
+  const field = useField();
+  const { settings, quickYd } = field;
+  const unit = settings.distUnit;
+  const lo = unit === "m" ? 10 : 25;
+  const hi = unit === "m" ? 900 : 1000;
+  const shown = Math.round(displayDist(quickYd, unit));
+  const [draft, setDraft] = useState<string | null>(null);
+  const dragRef = useRef<{ x: number; v: number } | null>(null);
+
+  const set = (d: number) => {
+    const v = Math.min(hi, Math.max(lo, Math.round(d)));
+    field.setSession({ quickRange: String(parseDist(v, unit)) });
+  };
+  const commit = () => {
+    if (draft != null) {
+      const n = parseFloat(draft);
+      if (Number.isFinite(n) && n > 0) set(n);
+    }
+    setDraft(null);
+  };
+  const down = (e: PointerEvent<HTMLDivElement>) => {
+    dragRef.current = { x: e.clientX, v: shown };
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+  };
+  const move = (e: PointerEvent<HTMLDivElement>) => {
+    if (!dragRef.current) return;
+    set(dragRef.current.v - (e.clientX - dragRef.current.x) / PX_PER_UNIT);
+  };
+  const up = () => {
+    dragRef.current = null;
+  };
+  const labels: number[] = [];
+  for (let v = Math.ceil((shown - 160) / 50) * 50; v <= shown + 160; v += 50) if (v >= 0) labels.push(v);
+  const presets = [100, 200, 300, 400, 500];
+
+  return (
+    <section className="dist-hero" aria-label="Distance">
+      <div className="dist-row">
+        <button type="button" className="step" aria-label={"Minus 5 " + distLabel(unit)} onClick={() => set(shown - 5)}>
+          −
+        </button>
+        <label className="dist-read">
+          <span className="sr-only">{"Distance (" + distLabel(unit) + ")"}</span>
+          <input
+            className="dist-num"
+            inputMode="numeric"
+            value={draft ?? String(shown)}
+            onFocus={(e) => { setDraft(String(shown)); e.currentTarget.select(); }}
+            onChange={(e) => setDraft(e.target.value.replace(/[^0-9.]/g, ""))}
+            onBlur={commit}
+            onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
+          />
+          <span className="dist-unit">{unit === "m" ? "METERS" : "YARDS"}{field.distBasis === "horizontal" ? " · HORIZONTAL" : ""}</span>
+        </label>
+        <button type="button" className="step" aria-label={"Plus 5 " + distLabel(unit)} onClick={() => set(shown + 5)}>
+          +
+        </button>
+      </div>
+      <div
+        className="ruler"
+        role="slider"
+        tabIndex={0}
+        aria-label={"Distance in " + distLabel(unit) + ". Drag or use arrow keys."}
+        aria-valuemin={lo}
+        aria-valuemax={hi}
+        aria-valuenow={shown}
+        style={{ backgroundPosition: "calc(50% - " + shown * PX_PER_UNIT + "px) 100%, calc(50% - " + shown * PX_PER_UNIT + "px) 100%" }}
+        onPointerDown={down}
+        onPointerMove={move}
+        onPointerUp={up}
+        onPointerCancel={up}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowRight" || e.key === "ArrowUp") { e.preventDefault(); set(shown + 5); }
+          if (e.key === "ArrowLeft" || e.key === "ArrowDown") { e.preventDefault(); set(shown - 5); }
+        }}
+      >
+        {labels.map((v) => (
+          <span key={v} className="ruler-label" style={{ left: "calc(50% + " + (v - shown) * PX_PER_UNIT + "px)" }}>
+            {v}
+          </span>
+        ))}
+        <span className="ruler-mark" aria-hidden="true" />
+      </div>
+      <div className="preset-row">
+        {presets.map((p) => (
+          <button key={p} type="button" className="chip" aria-pressed={shown === p} onClick={() => set(p)}>
+            {p}
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+// ---------- Hold ----------
+
+export function HoldPanel() {
+  const field = useField();
+  const state = useHoldState();
+  return (
+    <>
+      <RigStrip />
+      <PairNotice />
+      {state === "pick-gun" || state === "pick-load" ? <PickPrompt state={state} /> : null}
+      {state === "blocked" ? <NoSolution /> : null}
+      {state === "conditions" ? <NeedConditions /> : null}
+      {state === "solution" && field.card ? <HoldSolution /> : null}
+    </>
+  );
+}
+
+function HoldSolution() {
+  const field = useField();
+  const sheet = useSheet();
+  const { gun, load, settings, suit, quickYd } = field;
+  const h = holdAt(field, quickYd);
+  if (!h || !gun || !load) return null;
+  const { p, dropIn, elev, elevTurret, driftIn, windHold, windTurret, losYd } = h;
+  const hunting = settings.appMode === "hunting";
+  const inside = Math.abs(dropIn) <= field.vital / 2;
+  const scoped = rowsForGameList(suit, settings.gameList, selectedGameNames(field.safe.myGameIds));
+  const targetOnly = isTargetOnlyLoad(load);
+  const game = scoped.note || targetOnly ? null : scoped.rows.find((r) => r.verdict.startsWith("Recommended") && bandCovers(r.band, quickYd));
+  const gameText = targetOnly
+    ? "Target load (FMJ, target, or match): paper and steel only. Not for hunting."
+    : scoped.note
+      ? scoped.note
+      : game
+        ? game.name + " · " + game.verdict + " · " + game.band
+        : settings.gameList === "mine"
+          ? "None of the selected My Game species cover this distance."
+          : "No recommended species covers this exact distance.";
+  const elevClicks = turretClicks(elevTurret, gun.click);
+  const windClicks = turretClicks(windTurret, gun.click);
+  const elevDir = Math.abs(elev) < 0.05 ? "ON ZERO" : elev >= 0 ? "UP" : "DOWN";
+  const windDir = Math.abs(windHold) < 0.05 ? "NONE" : windHold > 0 ? "RIGHT" : "LEFT";
+  const hour = windHour(relativeWindFrom(field.session.shootingDeg, field.session.windFromDeg));
+  const expLimit = field.minExp && field.minExp.fps > 0 ? (Number.isFinite(field.expLimitYd) ? fmt(displayDist(field.expLimitYd, settings.distUnit), 0) : "≥ table") : "n/a";
+
+  return (
+    <>
+      {hunting ? <ExpansionNote impactFps={p.v} atYd={quickYd} /> : null}
+      <DistanceHero />
+      <article className="hold-card elev" aria-label={"Elevation " + elevDir + " " + fmt(Math.abs(elev), 1) + " " + settings.adjUnit}>
+        <div className="hold-top">
+          <span className="hold-tag">Elevation</span>
+          <span className="hold-dir">{elevDir}</span>
+        </div>
+        <p className="hold-main">
+          <span className="hold-num">{fmt(Math.abs(elev), 1)}</span>
+          <span className="hold-unit">{settings.adjUnit}</span>
+        </p>
+        <p className="hold-clicks">
+          <strong>{fmt(Math.abs(elevClicks), 0)}</strong> clicks {elev >= 0 ? "up" : "down"} · {gun.click} {gun.unit} turret
+        </p>
+      </article>
+      <article className="hold-card wind" aria-label={"Wind hold " + windDir + " " + fmt(Math.abs(windHold), 1) + " " + settings.adjUnit}>
+        <div className="hold-top">
+          <span className="hold-tag">Wind</span>
+          <span className="hold-dir">{windDir}</span>
+        </div>
+        <p className="hold-main">
+          <span className="hold-num">{fmt(Math.abs(windHold), 1)}</span>
+          <span className="hold-unit">{settings.adjUnit}</span>
+        </p>
+        <p className="hold-clicks">
+          <strong>{fmt(Math.abs(windClicks), 0)}</strong> clicks {windHold >= 0 ? "right" : "left"} ·{" "}
+          <button type="button" className="link" onClick={sheet.openConditions}>
+            {fmt(displayWind(field.windMph, settings.windUnit), 0)} {windLabel(settings.windUnit)}{field.windMph > 0 ? " from " + hour + " o'clock" : ""}
+          </button>
+        </p>
+      </article>
+      <div className="stat-row">
+        <div className="stat"><b>{fmt(p.v, 0)}</b><span>fps</span></div>
+        <div className="stat"><b>{fmt(muzzleEnergy(load.wt, p.v), 0)}</b><span>ft-lb</span></div>
+        <div className="stat"><b>{fmt(p.t, 2)}</b><span>sec</span></div>
+        {hunting ? (
+          <div className="stat"><b>{expLimit}</b><span>exp. {distLabel(settings.distUnit)}</span></div>
+        ) : (
+          <div className="stat"><b>{fmt(displayDrop(dropIn, settings.distUnit), 1)}</b><span>drop {dropLabel(settings.distUnit)}</span></div>
+        )}
+      </div>
+      <ConditionsPills />
+      <p className="stat-sub">
+        Drop {fmt(displayDrop(dropIn, settings.distUnit), 1)} {dropLabel(settings.distUnit)} · Drift {fmt(displayDrop(driftIn, settings.distUnit), 1)} {dropLabel(settings.distUnit)} · {field.drift}
+      </p>
+      {field.distBasis === "horizontal" && field.incline ? (
+        <p className="hint">Horizontal {fmt(displayDist(quickYd, settings.distUnit), 0)} {distLabel(settings.distUnit)} = line of sight {fmt(displayDist(losYd, settings.distUnit), 0)} {distLabel(settings.distUnit)} at {fmt(Math.abs(field.incline), 0)}°.</p>
+      ) : null}
+      <p className={inside ? "status-line ok" : "status-line caution"}>
+        {hunting ? (inside ? "Inside the vital zone — point and shoot." : "Outside the vital zone — hold over.") : "Hold for drop and wind. Confirm on paper."}
+      </p>
+      {hunting ? (
+        <section className="card one-job">
+          <h2>Game at this distance</h2>
+          <p className="summary">{gameText}</p>
+          <p className="hint">{settings.gameList === "mine" ? "Showing My Game only." : "Showing the full game library."}</p>
+        </section>
+      ) : null}
+      {hunting ? (
+        <section className="card one-job" aria-labelledby="pb-heading">
+          <h2 id="pb-heading">Point-blank range</h2>
+          <VitalZoneField />
+          <PointBlankLine />
+        </section>
+      ) : null}
+      <InfoTip label="How to read the holds">
+        Holds use {settings.adjUnit}. Clicks use this rifle's {gun.click} {gun.unit} turret. UP means dial up or hold over; RIGHT means dial right or hold into the wind on the right. Trajectory is a model, so confirm on paper.
+      </InfoTip>
+    </>
+  );
+}
+
+// ---------- Card ----------
+
+export function CardPanel() {
+  const field = useField();
+  const state = useHoldState();
+  const { settings, session, gun } = field;
+  const view: CardView = session.tool === "chart" || session.tool === "reticle" ? session.tool : "table";
+  return (
+    <>
+      <RigStrip />
+      <PairNotice />
+      {state === "pick-gun" || state === "pick-load" ? <PickPrompt state={state} /> : null}
+      {state === "blocked" ? <NoSolution /> : null}
+      {state === "conditions" ? <NeedConditions /> : null}
+      {state === "solution" ? (
+        <>
+          <ConditionsPills />
+          <Segmented<CardView>
+            label="Card views"
+            value={view}
+            options={[
+              ["table", "Table"],
+              ["chart", "Chart"],
+              ["reticle", "Reticle"],
+            ]}
+            onChange={(tool) => field.setSession({ tool })}
+          />
+          <section className="card" aria-label={view === "table" ? "DOPE table" : view === "chart" ? "Trajectory chart" : "Reticle hold"}>
+            {view === "table" ? <TableTool /> : null}
+            {view === "chart" ? <ChartTool /> : null}
+            {view === "reticle" ? <ReticleTool /> : null}
+            {gun ? <p className="hint">Holds use {settings.adjUnit}. Clicks use this rifle's {gun.click} {gun.unit} turret.</p> : null}
+          </section>
+        </>
+      ) : null}
+    </>
+  );
+}
+
+// ---------- Rig ----------
+
+export function RigPanel() {
+  const field = useField();
+  const sheet = useSheet();
+  const view: RigView = field.session.rigView ?? "setup";
+  const { gun, load } = field;
+  return (
+    <>
+      <Segmented<RigView>
+        label="Rig views"
+        value={view}
+        options={[
+          ["setup", "Rifle"],
+          ["safe", "My Safe"],
+          ["compare", "Compare"],
+          ["sight", "Sight-in"],
+        ]}
+        onChange={(rigView) => field.setSession({ rigView })}
+      />
+      {view === "setup" ? (
+        <>
+          <SetupPanel />
+          <section className="card one-job">
+            <h2>Wind and conditions</h2>
+            <ConditionsPills />
+            <button type="button" className="ghost reset" onClick={sheet.openConditions}>Edit wind and conditions</button>
+          </section>
+        </>
+      ) : null}
+      {view === "safe" ? <SafePanel /> : null}
+      {view === "compare" ? (
+        <section className="card" aria-labelledby="compare-heading">
+          <h2 id="compare-heading">Compare</h2>
+          {gun && load ? <CompareTool /> : <p className="hint">Pick a rifle and load first, then compare them with another pair.</p>}
+        </section>
+      ) : null}
+      {view === "sight" ? (
+        <>
+          <PairNotice />
+          <section className="card" aria-labelledby="sight-heading">
+            <h2 id="sight-heading">Sight-in</h2>
+            {gun ? <SightTool /> : <p className="hint">Pick a rifle first.</p>}
+          </section>
+          {gun && load && field.ready && field.dopeOk ? (
+            <section className="card" aria-labelledby="truing-heading">
+              <h2 id="truing-heading">True your speed</h2>
+              <TruingTool />
+            </section>
+          ) : null}
+        </>
+      ) : null}
+    </>
+  );
+}
+
+// ---------- Game and More ----------
+
+export function GameScreen() {
+  return (
+    <>
+      <RigStrip />
+      <PairNotice />
+      <GamePanel />
+    </>
+  );
+}
+
+export function MorePanel() {
+  return <SettingsPanel />;
+}

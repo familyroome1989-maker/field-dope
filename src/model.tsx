@@ -20,7 +20,7 @@ import { pointBlankAtZero, densityAltitudeFt, effectiveMv, dopeRows, driftWay, e
 import { checkPair, savedSpeedBlock, speedCaution, withSpeedCaution, type PairCheck } from "./ballistics/safety";
 import { expansionInfo, userMinCaution, type ExpansionInfo } from "./ballistics/expansion";
 import { clampReport, clampTo } from "./limits";
-import { setKeepAwake } from "./native";
+import { refreshNativeBar, setKeepAwake } from "./native";
 import { evaluateSuitability, verdictCounts, type SuitRow } from "./ballistics/suitability";
 import { loadFieldConditions, sessionFromWeather, type FieldConditions } from "./weather";
 import {
@@ -32,6 +32,7 @@ import {
   loadSession,
   loadSettings,
   readLoadTune,
+  resolveTheme,
   saveSafe,
   saveSession,
   saveSettings,
@@ -168,6 +169,9 @@ type FieldValue = {
 
 const FieldContext = createContext<FieldValue | null>(null);
 
+/** Browser bar and status-bar band colour for each painted palette (matches --bg in styles.css). */
+export const THEME_BAR: Record<"light" | "dark" | "dawn", string> = { light: "#f2efe5", dark: "#0d100e", dawn: "#090000" };
+
 function inCaliber(cal: string, selected: string | null): boolean {
   if (!selected) return true;
   return calibersMatch(cal, selected);
@@ -255,11 +259,23 @@ export function FieldProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!saveSettings(settings)) setSaveError(true);
-    const mode = settings.theme;
-    document.documentElement.dataset.theme = mode;
-    const color = mode === "dawn" ? "#140000" : mode === "dark" ? "#101510" : "#1e2a1c";
-    document.getElementById("theme-color")?.setAttribute("content", color);
   }, [settings]);
+
+  // Paint the chosen palette. Auto follows the iPhone light or dark appearance and changes with it.
+  useEffect(() => {
+    const query = typeof window.matchMedia === "function" ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+    const paint = () => {
+      const mode = resolveTheme(settings.theme, query?.matches ?? false);
+      document.documentElement.dataset.theme = mode;
+      document.documentElement.dataset.themeChoice = settings.theme;
+      document.getElementById("theme-color")?.setAttribute("content", THEME_BAR[mode]);
+      void refreshNativeBar();
+    };
+    paint();
+    if (settings.theme !== "auto" || !query) return;
+    query.addEventListener("change", paint);
+    return () => query.removeEventListener("change", paint);
+  }, [settings.theme]);
 
   useEffect(() => {
     if (!saveSafe(safe)) setSaveError(true);
@@ -271,7 +287,7 @@ export function FieldProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (settings.appMode === "range" && session.tab === "game") {
-      setSessionState((prev) => (prev.tab === "game" ? { ...prev, tab: "dope" } : prev));
+      setSessionState((prev) => (prev.tab === "game" ? { ...prev, tab: "hold" } : prev));
     }
   }, [settings.appMode, session.tab]);
 
@@ -592,3 +608,4 @@ export function selectGun(field: FieldValue, id: string): void {
 
 export { CALIBERS, COVERAGE_TIERS, GAME, GUNS, LOADS, REGIONS, fmt, muzzleEnergy, num, sightInClicks, turretClicks, displayAlt, displayDist, displayDrop, displayPressure, displayTemp, displayWind, parseAlt, parseDist, parsePressure, parseTemp, parseWind };
 export type { AdjUnit, DopeRow, DopeTool, Gun, Load, Session, Settings, SuitRow, TabId };
+export type { CardView, RigView, ThemeChoice } from "./storage";

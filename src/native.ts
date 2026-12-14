@@ -4,17 +4,27 @@ export function isNativeApp(): boolean {
   return typeof cap?.isNativePlatform === "function" && cap.isNativePlatform();
 }
 
+let barApply: (() => Promise<void>) | null = null;
+
+/** Re-applies the status-bar text colour after the palette changes (no-op on the web). */
+export async function refreshNativeBar(): Promise<void> {
+  if (!isNativeApp() || !barApply) return;
+  await barApply().catch(() => undefined);
+}
+
 export async function prepareNativeShell(): Promise<void> {
   if (!isNativeApp()) return;
   const { StatusBar, Style } = await import("@capacitor/status-bar");
   const { App } = await import("@capacitor/app");
   const apply = async () => {
     // Stay edge-to-edge so the tab bar can fill the home-indicator area.
-    // The web shell paints a dark band in the top inset; Style.Dark is white text on that band.
+    // The top inset shows the page background: Style.Dark is white text (dark and red palettes), Style.Light is dark text (Sun).
+    const light = document.documentElement.dataset.theme === "light";
     await StatusBar.setOverlaysWebView({ overlay: true });
-    await StatusBar.setStyle({ style: Style.Dark });
-    await StatusBar.setBackgroundColor({ color: "#1e2a1c" }).catch(() => undefined);
+    await StatusBar.setStyle({ style: light ? Style.Light : Style.Dark });
+    await StatusBar.setBackgroundColor({ color: light ? "#f2efe5" : document.documentElement.dataset.theme === "dawn" ? "#090000" : "#0d100e" }).catch(() => undefined);
   };
+  barApply = apply;
   await apply();
   await App.addListener("appStateChange", (state) => {
     if (state.isActive) void apply();

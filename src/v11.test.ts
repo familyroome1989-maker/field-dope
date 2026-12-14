@@ -158,10 +158,10 @@ describe("backup restore", () => {
     expect(partial.safe.notes["f-001"].zeroYd).toBe("200");
     expect(partial.safe.loadData["f-001"]["a-014"].chronoMv).toBe("2800");
     expect(partial.safe.hpAccepted).toEqual([]); // no such custom firearm
-    expect(partial.settings.theme).toBe("light");
+    expect(partial.settings.theme).toBe("auto"); // v1.2: Auto (follow the phone) is the default theme
     expect(partial.session.gunId).toBe("");
     const odd = parseBackup(JSON.stringify({ kind: "field-dope", settings: { theme: 7, keepAwake: "yes" }, session: { gunId: "f-014", maxRange: "9999", tableStep: "7", temp: 40 } }))!;
-    expect(odd.settings.theme).toBe("light");
+    expect(odd.settings.theme).toBe("auto");
     expect(odd.settings.keepAwake).toBe(false);
     expect(odd.session.maxRange).toBe("300");
     expect(odd.session.tableStep).toBe("25");
@@ -269,7 +269,7 @@ describe("table, filters, weather, version", () => {
     // Private-word guard: patterns are stored encoded so the words themselves never appear in the source.
     const dec = (b64: string) => Buffer.from(b64, "base64").toString();
     const banned = [new RegExp("\\b" + dec("ZXJpYw==") + "\\b", "i"), new RegExp(dec("cm9vbWU=").replace(/\./g, "\\."), "i"), new RegExp(dec("d29ya2Jvb2s=").replace(/\./g, "\\."), "i"), new RegExp(dec("djEwLjE2").replace(/\./g, "\\."), "i"), new RegExp(dec("cHJvdG90eXBl").replace(/\./g, "\\."), "i"), new RegExp(dec("c2VyaWFs").replace(/\./g, "\\."), "i")];
-    for (const f of ["src/catalog.json", "src/panels.tsx", "src/model.tsx", "src/ballistics/safety.ts", "src/storage.ts"]) {
+    for (const f of ["src/catalog.json", "src/panels.tsx", "src/model.tsx", "src/ballistics/safety.ts", "src/storage.ts", "src/screens.tsx", "src/App.tsx", "src/components/InfoTip.tsx", "src/components/Icons.tsx", "src/components/WindCompass.tsx", "src/styles.css", "index.html"]) {
       const text = readFileSync(new URL("../" + f, import.meta.url), "utf8");
       for (const b of banned) expect(text).not.toMatch(b);
     }
