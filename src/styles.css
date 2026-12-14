@@ -631,3 +631,22 @@ textarea { width: 100%; font: inherit; font-size: 16px; color: inherit; backgrou
 .version { color: var(--muted); font-size: 0.85rem; }
 .card-inset { border: 1px solid var(--line); border-radius: 12px; padding: 10px; margin: 8px 0; }
 .choice legend { white-space: normal; }
+
+/* Clear (✕) buttons, type-ahead, and collapsible lists */
+.input-row { display: flex; align-items: stretch; gap: 6px; }
+.input-box { position: relative; flex: 1 1 auto; min-width: 0; display: block; }
+.clear-x { flex: 0 0 44px; min-width: 44px; min-height: 48px; border: 1px solid var(--line); border-radius: 10px; background: var(--field); color: var(--muted); font-size: 1.05rem; line-height: 1; padding: 0; }
+.clear-all { width: 100%; min-height: 44px; margin-top: 10px; }
+input[type="search"] { -webkit-appearance: none; appearance: none; }
+input[type="search"]::-webkit-search-cancel-button { display: none; }
+.field .ghost-complete { position: absolute; inset: 0; display: flex; align-items: center; padding: 0 13px; pointer-events: none; white-space: pre; overflow: hidden; font-size: 16px; font-weight: 400; }
+.field .ghost-complete .ghost-typed { color: transparent; font-size: 16px; font-weight: 400; }
+.field .ghost-complete .ghost-rest { color: var(--muted); opacity: 0.6; font-size: 16px; font-weight: 400; }
+.field .suggest { align-self: flex-start; min-height: 40px; border: 1px dashed var(--line); border-radius: 10px; background: transparent; padding: 0 12px; color: var(--muted); }
+.field .range-hint { font-style: normal; font-weight: 500; color: var(--muted); }
+.list-toggle { width: 100%; min-height: 44px; margin-top: 10px; }
+.list-count { margin: 8px 0 0; color: var(--muted); font-size: 0.92rem; }
+.section-head { margin-top: 22px; }
+.step-hint { margin: 2px 0 8px; color: var(--muted); font-size: 0.92rem; }
+.pocket .legend { font-size: 0.72rem; margin-top: 6px; color: #3d4a3c; }
+.pb-line { margin-top: 10px; }

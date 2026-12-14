@@ -16,7 +16,7 @@ import {
   type Gun,
   type Load,
 } from "./ballistics/catalog";
-import { computeMpbrDetail, densityAltitudeFt, effectiveMv, dopeRows, driftWay, expansionLimitYd, fmt, losDistance, muzzleEnergy, num, relativeWindFrom, sightInClicks, solveCard, trajectorySeries, turretClicks, type DopeRow, type DriftWay, type MpbrResult } from "./ballistics/solver";
+import { pointBlankAtZero, densityAltitudeFt, effectiveMv, dopeRows, driftWay, expansionLimitYd, fmt, losDistance, muzzleEnergy, num, relativeWindFrom, sightInClicks, solveCard, trajectorySeries, turretClicks, type DopeRow, type DriftWay, type PointBlank } from "./ballistics/solver";
 import { checkPair, savedSpeedBlock, speedCaution, withSpeedCaution, type PairCheck } from "./ballistics/safety";
 import { expansionInfo, userMinCaution, type ExpansionInfo } from "./ballistics/expansion";
 import { clampReport, clampTo } from "./limits";
@@ -25,6 +25,9 @@ import { evaluateSuitability, verdictCounts, type SuitRow } from "./ballistics/s
 import { loadFieldConditions, sessionFromWeather, type FieldConditions } from "./weather";
 import {
   emptyNote,
+  clearedSafe,
+  clearedSelections,
+  startupSafe,
   loadSafe,
   loadSession,
   loadSettings,
@@ -142,7 +145,10 @@ type FieldValue = {
   restoreAll: (settings: Settings, safe: SafeData, session: Session) => void;
   pair: PairCheck | null;
   dopeOk: boolean;
-  mpbrDetail: MpbrResult | null;
+  /** Point-blank range at the user's own zero and vital zone. */
+  mpbrDetail: PointBlank | null;
+  /** Clear all: caliber filter, firearm, ammo, maker filter, and searches. Saved data and settings stay. */
+  clearAll: () => void;
   densityAlt: number | null;
   minExp: { fps: number; user: boolean } | null;
   /** Bullet line, maker floor (or estimate) and app default for the selected load. */
@@ -231,7 +237,7 @@ export function minExpFor(safe: SafeData, load: Load): { fps: number; user: bool
 
 export function FieldProvider({ children }: { children: ReactNode }) {
   const [settings, setSettingsState] = useState<Settings>(() => loadSettings());
-  const [safe, setSafeState] = useState<SafeData>(() => loadSafe());
+  const [safe, setSafeState] = useState<SafeData>(() => startupSafe(loadSettings(), loadSafe()));
   const [session, setSessionState] = useState<Session>(() => loadSession(loadSettings(), loadSafe()));
   const [compassTracking, setCompassTracking] = useState(false);
   const [saveError, setSaveError] = useState(false);
@@ -414,7 +420,7 @@ export function FieldProvider({ children }: { children: ReactNode }) {
   }, [ready, tunedGun, load, tempF, altFt, zeroYd, pressure, customMv, incline, humidity, safe.minExp]);
 
   const counts = useMemo(() => verdictCounts(suit), [suit]);
-  const mpbrDetail = useMemo(() => (ready && gun && load ? computeMpbrDetail(gun, load, tempF, altFt, vital, pressure, customMv, humidity) : null), [ready, gun, load, tempF, altFt, vital, pressure, customMv, humidity]);
+  const mpbrDetail = useMemo(() => (ready && dopeOk && gun && load ? pointBlankAtZero(gun, load, tempF, altFt, vital, zeroYd, pressure, customMv, humidity) : null), [ready, dopeOk, gun, load, tempF, altFt, vital, zeroYd, pressure, customMv, humidity]);
   const mpbr = mpbrDetail ? mpbrDetail.farYd : null;
   const series = useMemo(() => (card ? trajectorySeries(card, maxYd) : null), [card, maxYd]);
   const densityAlt = ready ? densityAltitudeFt(tempF, altFt, humidity, pressure) : null;
@@ -452,7 +458,7 @@ export function FieldProvider({ children }: { children: ReactNode }) {
   }, [ready, compareOk, tunedCompare, compareGun, compareLoad, compareRaw, safe.notes, safe.loadData, safe.minExp, tempF, altFt, pressure, incline, humidity]);
 
   const compareMpbr = useMemo(
-    () => (ready && compareOk && compareGun && compareLoad && compareRaw ? computeMpbrDetail(compareGun, compareLoad, tempF, altFt, vital, pressure, pairChrono(safe, compareRaw.id, compareLoad.id, safe.notes[compareRaw.id]), humidity)?.farYd ?? null : null),
+    () => (ready && compareOk && compareGun && compareLoad && compareRaw ? pointBlankAtZero(compareGun, compareLoad, tempF, altFt, vital, zeroFor(compareRaw, safe.notes[compareRaw.id]), pressure, pairChrono(safe, compareRaw.id, compareLoad.id, safe.notes[compareRaw.id]), humidity)?.farYd ?? null : null),
     [ready, compareOk, compareGun, compareLoad, compareRaw, safe, tempF, altFt, vital, pressure, humidity],
   );
 
@@ -532,6 +538,10 @@ export function FieldProvider({ children }: { children: ReactNode }) {
     pair,
     dopeOk,
     mpbrDetail,
+    clearAll: () => {
+      setSessionState((prev) => ({ ...prev, ...clearedSelections() }));
+      setSafeState((prev) => clearedSafe(prev));
+    },
     densityAlt,
     minExp,
     expInfo: load ? expansionInfo(load) : null,

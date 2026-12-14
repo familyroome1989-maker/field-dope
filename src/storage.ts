@@ -485,6 +485,39 @@ export function sanitizeCustomLoads(input: unknown): CustomLoadData[] {
   return out.slice(0, 300);
 }
 
+/** At startup with "Blank fields", the caliber filter starts cleared too (it is stored with the safe data for backups). */
+export function startupSafe(settings: Pick<Settings, "startup">, safe: SafeData): SafeData {
+  return settings.startup === "blank" && safe.caliber != null ? { ...safe, caliber: null } : safe;
+}
+
+/** "Clear all": the selections and searches only. Saved guns, loads, notes, and settings are untouched. */
+export function clearedSelections(): Pick<Session, "gunId" | "loadId" | "compareGunId" | "compareLoadId" | "makerFilter" | "gunSearch" | "loadSearch"> {
+  return { gunId: "", loadId: "", compareGunId: "", compareLoadId: "", makerFilter: "All", gunSearch: "", loadSearch: "" };
+}
+
+/** The safe data after "Clear all": only the caliber filter changes. */
+export function clearedSafe(safe: SafeData): SafeData {
+  return safe.caliber == null ? safe : { ...safe, caliber: null };
+}
+
+/**
+ * Edit a saved custom firearm's barrel stamp (.223 / 5.56 family) and standard-pressure-only answer.
+ * Changing the answer to "No" (modern) needs the one-time high-pressure disclaimer again, so the earlier acceptance is dropped.
+ * Changing it to "Yes" blocks high-pressure loads at once. Anything else about the firearm is unchanged.
+ */
+export function updateCustomGun(safe: SafeData, id: string, patch: { chamber?: Chamber; std?: boolean }): SafeData {
+  const current = safe.customGuns.find((g) => g.id === id);
+  if (!current) return safe;
+  const next = sanitizeCustomGuns([{ ...current, ...(patch.std != null ? { std: patch.std } : {}), ...(patch.chamber && is223Family(current.cal) ? { chamber: patch.chamber } : {}) }])[0];
+  if (!next) return safe;
+  const becameModern = current.std !== false && next.std === false;
+  return {
+    ...safe,
+    customGuns: safe.customGuns.map((g) => (g.id === id ? next : g)),
+    hpAccepted: becameModern ? safe.hpAccepted.filter((x) => x !== id) : safe.hpAccepted,
+  };
+}
+
 export function newCustomId(prefix: "cg" | "cl"): string {
   return prefix + "-" + Date.now().toString(36) + "-" + Math.floor(Math.random() * 1e6).toString(36);
 }

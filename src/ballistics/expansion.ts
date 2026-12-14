@@ -134,6 +134,11 @@ export function bulletLineFor(load: Pick<Load, "name" | "cal" | "bullet">): Bull
   return B.softPoint;
 }
 
+/** FMJ, target, and match loads (not rimfire solids): rated for paper and steel only, never for game. */
+export function isTargetOnlyLoad(load: Pick<Load, "name" | "cal" | "bullet">): boolean {
+  return bulletLineFor(load).cls === "nonHunting";
+}
+
 /** Safety margin above the maker floor: the larger of 100 fps and 10%, rounded up to the next 50 fps. */
 export function appMinFor(floor: number): number {
   if (!(floor > 0)) return 0;

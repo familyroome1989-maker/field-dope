@@ -1,19 +1,20 @@
 import { useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { ALL_CALIBERS, CALIBERS, COVERAGE_TIERS, GAME, GUNS, calibersMatch, compatibleLoads, chamberFromCalLabel, customLoadSpeedCheck, type LoadSpeedCheck, is223Family, type Chamber, type CustomGunData, type CustomLoadData, type LoadKind, filterGuns, filterLoads, makerCounts, type Gun, type Load } from "./ballistics/catalog";
-import { expansionBand, expansionInfo, expansionSourceText, userMinCaution } from "./ballistics/expansion";
+import { ALL_CALIBERS, CALIBERS, COVERAGE_TIERS, GAME, GUNS, calibersMatch, compatibleLoads, chamberFromCalLabel, customLoadSpeedCheck, type LoadSpeedCheck, is223Family, type Chamber, type CustomGunData, type CustomLoadData, type LoadKind, filterGuns, filterLoads, makerCompletion, makerCounts, type Gun, type Load } from "./ballistics/catalog";
+import { expansionBand, expansionInfo, expansionSourceText, isTargetOnlyLoad, userMinCaution } from "./ballistics/expansion";
 import { atDist, angularFactor, effectiveMv, fmt, losDistance, muzzleEnergy, sightCorrection, trueMuzzleVelocity, turretClicks, type DopeRow } from "./ballistics/solver";
 import { Reticle } from "./components/Reticle";
 import { HP_DISCLAIMER, checkPair, savedSpeedBlock, speedEntryCheck } from "./ballistics/safety";
 import { APP_BUILD, APP_VERSION } from "./version";
-import { dopeCsv, shareText } from "./exporting";
+import { dopeCsv, dopeLegend, pointBlankText, shareText } from "./exporting";
 import { VERDICT_COUNT_KEYS, evaluateSuitability, rowsForGameList, topRecommendedNames, verdictCounts, verdictTone } from "./ballistics/suitability";
 import { TrajectoryChart } from "./components/TrajectoryChart";
 import { MeasureField } from "./components/MeasureField";
+import { InputRow, TextField } from "./components/Clear";
 import { WindCompass } from "./components/WindCompass";
 import { applyNote, minExpFor, pairBaseMv, pairChrono, pairMoa, pairState, pairTrueMv, selectGun, useField, zeroFor, type SuitRow } from "./model";
 import { isNativeApp, shareNativeCard } from "./native";
-import { TABLE_RANGES, TABLE_STEPS, newCustomId, sanitizeCustomGuns, sanitizeCustomLoads, emptyNote, exportBackup, parseBackup, readLoadTune, writeLoadTune, type GunNote, type SafeData } from "./storage";
+import { TABLE_RANGES, TABLE_STEPS, newCustomId, sanitizeCustomGuns, sanitizeCustomLoads, emptyNote, exportBackup, parseBackup, readLoadTune, updateCustomGun, writeLoadTune, type GunNote, type SafeData } from "./storage";
 import { altLabel, displayAlt, displayDist, displayDrop, displayPressure, displayTemp, displayWind, distLabel, dropLabel, inchesToCm, parseAlt, parseDist, parsePressure, parseTemp, parseWind, pressureLabel, tempLabel, windLabel } from "./units";
 import { FieldError, describeConditions, loadFieldConditions } from "./weather";
 
@@ -44,6 +45,7 @@ export function SetupPanel() {
   return (
     <section className="card" aria-labelledby="setup-heading">
       <h2 id="setup-heading">Inputs</h2>
+      <ClearAllButton />
       {banner ? <p className={banner.tone === "error" ? "banner error" : "banner info"} role={banner.tone === "error" ? "alert" : "status"}>{banner.text}</p> : null}
       <div className="lib-row" role="group" aria-label="Firearm library">
         <button type="button" className={settings.firearmList === "library" ? "seg-on" : "ghost"} onClick={() => field.setSettings({ firearmList: "library" })} disabled={settings.lockFirearm}>
@@ -66,20 +68,15 @@ export function SetupPanel() {
       <CaliberSelect locked={settings.lockFirearm} />
       <MakerSelect guns={guns} locked={settings.lockFirearm} />
       <div className="search-row">
-        <label className="field">
-          <span>Search firearms</span>
-          <input type="search" value={session.gunSearch} placeholder="e.g. 700" disabled={settings.lockFirearm} onChange={(e) => field.setSession({ gunSearch: e.target.value })} />
-        </label>
-        <label className="field">
-          <span>Search ammo</span>
-          <input type="search" value={session.loadSearch} placeholder="e.g. ELD-X" disabled={settings.lockFirearm} onChange={(e) => field.setSession({ loadSearch: e.target.value })} />
-        </label>
+        <TextField type="search" label="Search firearms" value={session.gunSearch} placeholder="e.g. Ruger or 700" disabled={settings.lockFirearm} onChange={(gunSearch) => field.setSession({ gunSearch })} complete={(t) => makerCompletion(t, makerCounts(guns).map((m) => m.maker))} />
+        <TextField type="search" label="Search ammo" value={session.loadSearch} placeholder="e.g. ELD-X" disabled={settings.lockFirearm} onChange={(loadSearch) => field.setSession({ loadSearch })} complete={(t) => makerCompletion(t, loadMakers(loads))} />
       </div>
       {guns.length === 0 ? <p className="rule std">No firearms in this view. Choose All Calibers, or switch to the full library.</p> : null}
 
       <label className="field">
         <span>Firearm</span>
-        <select value={session.gunId} onChange={(e) => selectGun(field, e.target.value)} disabled={settings.lockFirearm}>
+        <InputRow label="firearm" show={session.gunId !== ""} disabled={settings.lockFirearm} onClear={() => selectGun(field, "")}>
+        <select value={session.gunId} onChange={(e) => { selectGun(field, e.target.value); if (e.target.value) field.setSession({ gunSearch: "" }); }} disabled={settings.lockFirearm}>
           <option value="">Select a firearm…</option>
           {withCurrent(filterGuns(guns, session.makerFilter, session.gunSearch), gun ? guns.find((g) => g.id === gun.id) : undefined).map((g) => (
             <option key={g.id} value={g.id}>
@@ -87,10 +84,13 @@ export function SetupPanel() {
             </option>
           ))}
         </select>
+        </InputRow>
       </label>
+      {session.gunSearch.trim() || session.makerFilter !== "All" ? <p className="list-count">{filterGuns(guns, session.makerFilter, session.gunSearch).length} firearms match. Open the Firearm list to pick one.</p> : null}
       <label className="field">
         <span>Ammo</span>
-        <select value={session.loadId} onChange={(e) => field.setSession({ loadId: e.target.value })} disabled={!gun || ammoBlocked || settings.lockFirearm}>
+        <InputRow label="ammo" show={session.loadId !== ""} disabled={settings.lockFirearm} onClear={() => field.setSession({ loadId: "" })}>
+        <select value={session.loadId} onChange={(e) => field.setSession({ loadId: e.target.value, ...(e.target.value ? { loadSearch: "" } : {}) })} disabled={!gun || ammoBlocked || settings.lockFirearm}>
           <option value="">Select ammo…</option>
           {(ammoBlocked ? [] : withCurrent(filterLoads(loads, session.loadSearch), load ?? undefined)).map((l) => (
             <option key={l.id} value={l.id}>
@@ -98,6 +98,7 @@ export function SetupPanel() {
             </option>
           ))}
         </select>
+        </InputRow>
       </label>
       <p className="hint">{!gun ? "Choose a firearm to see compatible loads." : ammoBlocked ? "No ammo in the current caliber filter." : filterLoads(loads, session.loadSearch).length + " of " + loads.length + " compatible loads shown"}</p>
       <PairNotice />
@@ -165,6 +166,7 @@ export function SetupPanel() {
           </fieldset>
           <label className="field">
             <span>Angle 0–45°</span>
+            <InputRow label="angle" show={field.incline !== 0} onClear={() => field.setSession({ incline: "0" })}>
             <input
               inputMode="decimal"
               value={String(Math.min(45, Math.abs(field.incline) || 0))}
@@ -174,6 +176,7 @@ export function SetupPanel() {
                 field.setSession({ incline: String(sign * mag) });
               }}
             />
+            </InputRow>
           </label>
         </div>
       </div>
@@ -332,18 +335,14 @@ export function DopePanel() {
       {session.tool === "chart" && series && card && settings.appMode === "hunting" ? (
         <div>
           <div className="split">
-            <MeasureField label="Vital zone size (in)" internal={session.vitalIn} digits={1} toDisplay={(n) => n} toInternal={(n) => Math.max(2, Math.min(24, n))} onCommit={(vitalIn) => field.setSession({ vitalIn: vitalIn || "6" })} />
+            <VitalZoneField />
             <p className="metric-inline">
-              <strong>{mpbr == null ? "—" : fmt(displayDist(mpbr, settings.distUnit), 0)}</strong>
-              <span>Point-blank {distLabel(settings.distUnit)}</span>
+              <strong>{mpbr == null ? "—" : (field.mpbrDetail?.capped ? "> " : "") + fmt(displayDist(mpbr, settings.distUnit), 0)}</strong>
+              <span>Point-blank {distLabel(settings.distUnit)} (your zero)</span>
             </p>
           </div>
           <TrajectoryChart points={series.points} floor={series.floor} ceiling={series.ceiling} zeroYd={field.zeroYd} maxYd={field.maxYd} vitalIn={field.vital} distUnit={settings.distUnit} />
-          {field.mpbrDetail ? (
-            <p className="summary">
-              Point-blank: hold dead-on from {fmt(displayDist(field.mpbrDetail.nearYd, settings.distUnit), 0)} to {fmt(displayDist(field.mpbrDetail.farYd, settings.distUnit), 0)} {distLabel(settings.distUnit)} with a {fmt(displayDist(field.mpbrDetail.bestZeroYd, settings.distUnit), 0)} {distLabel(settings.distUnit)} zero (peak +{fmt(field.mpbrDetail.peakIn, 1)} in at {fmt(displayDist(field.mpbrDetail.peakYd, settings.distUnit), 0)} {distLabel(settings.distUnit)}). Your zero is {fmt(displayDist(field.zeroYd, settings.distUnit), 0)} {distLabel(settings.distUnit)}.
-            </p>
-          ) : null}
+          <PointBlankLine />
           <p className="hint">Shaded band is the vital zone around the line of sight. The dashed mark is your zero.</p>
         </div>
       ) : null}
@@ -369,8 +368,11 @@ function HoldTool() {
   const { p, dropIn, elev, elevTurret, driftIn, windHold, windTurret, losYd } = h;
   const inside = Math.abs(dropIn) <= field.vital / 2;
   const scoped = rowsForGameList(suit, settings.gameList, selectedGameNames(field.safe.myGameIds));
-  const game = scoped.note ? null : scoped.rows.find((r) => r.verdict.startsWith("Recommended") && bandCovers(r.band, quickYd));
-  const gameText = scoped.note
+  const targetOnly = isTargetOnlyLoad(load);
+  const game = scoped.note || targetOnly ? null : scoped.rows.find((r) => r.verdict.startsWith("Recommended") && bandCovers(r.band, quickYd));
+  const gameText = targetOnly
+    ? "Target load (FMJ, target, or match): paper and steel only. Not for hunting."
+    : scoped.note
     ? scoped.note
     : game
       ? game.name + " · " + game.verdict + " · " + game.band
@@ -396,6 +398,7 @@ function HoldTool() {
         value={Math.round(displayDist(quickYd, settings.distUnit))}
         onChange={(e) => field.setSession({ quickRange: String(parseDist(Number(e.target.value), settings.distUnit)) })}
       />
+      {settings.appMode === "hunting" ? <ExpansionNote impactFps={p.v} atYd={quickYd} /> : null}
       <div className="hero-holds">
         <article>
           <p>{fmt(elev, 2)}</p>
@@ -439,26 +442,48 @@ function HoldTool() {
         ) : null}
       </div>
       {field.distBasis === "horizontal" && field.incline ? <p className="hint">Horizontal {fmt(displayDist(quickYd, settings.distUnit), 0)} {distLabel(settings.distUnit)} = line of sight {fmt(displayDist(losYd, settings.distUnit), 0)} {distLabel(settings.distUnit)} at {fmt(Math.abs(field.incline), 0)}°.</p> : null}
-      {settings.appMode === "hunting" ? <ExpansionNote impactFps={p.v} /> : null}
       <p className={inside ? "rule modern" : "rule std"}>{settings.appMode === "hunting" ? (inside ? "Inside the vital zone — point and shoot." : "Outside the vital zone — hold over.") : "Hold for drop and wind. Confirm on paper."}</p>
       <p className="summary">{settings.appMode === "hunting" ? gameText : ""}</p>
       <p className="hint">{settings.appMode === "hunting" ? (settings.gameList === "mine" ? "Showing My Game only. " : "Showing the full game library. ") : ""}Drift is {field.drift}.</p>
+      {settings.appMode === "hunting" ? (
+        <section className="pb-section" aria-labelledby="pb-heading">
+          <h3 id="pb-heading" className="section-head">Point-blank range</h3>
+          <VitalZoneField />
+          <PointBlankLine />
+        </section>
+      ) : null}
     </div>
   );
 }
 
 /** Expansion verdict at the impact speed. Never promises expansion. */
-function ExpansionNote({ impactFps }: { impactFps: number }) {
+function ExpansionNote({ impactFps, atYd }: { impactFps: number; atYd?: number }) {
   const field = useField();
   const info = field.expInfo;
+  const du = field.settings.distUnit;
   if (!info) return null;
   const b = expansionBand(info, impactFps, field.minExp?.user ? field.minExp.fps : null);
   const v = fmt(impactFps, 0);
-  if (b.band === "na") return <p className="hint">Not an expanding bullet. Expansion does not apply.</p>;
+  const at = atYd != null ? " at " + fmt(displayDist(atYd, du), 0) + " " + distLabel(du) : "";
+  if (b.band === "na") return <p className="hint"><strong>Expansion:</strong> not an expanding bullet, so expansion does not apply.</p>;
+  const limit = field.minExp && field.minExp.fps > 0 ? (Number.isFinite(field.expLimitYd) ? " Expansion limit about " + fmt(displayDist(field.expLimitYd, du), 0) + " " + distLabel(du) + "." : " Above the expansion speed for the whole table.") : "";
   const who = info.estimate ? "conservative estimate (no maker figure)" : "maker's minimum";
-  if (b.band === "notExpected") return <p className="rule std">Expansion not expected: {v} fps impact is below the {who} of {fmt(info.floor, 0)} fps.</p>;
-  if (b.band === "marginal") return <p className="rule caution">Marginal: {v} fps impact is close to the {who} of {fmt(info.floor, 0)} fps. The bullet may not open reliably.</p>;
-  return <p className="hint">{b.label} at {v} fps impact. Lab-tested figure; expansion is never guaranteed in an animal.</p>;
+  if (b.band === "notExpected") return <p className="rule std"><strong>Expansion{at}:</strong> not expected. {v} fps impact is below the {who} of {fmt(info.floor, 0)} fps.{limit}</p>;
+  if (b.band === "marginal") return <p className="rule caution"><strong>Expansion{at}:</strong> marginal. {v} fps impact is close to the {who} of {fmt(info.floor, 0)} fps. The bullet may not open reliably.{limit}</p>;
+  return <p className="hint"><strong>Expansion{at}:</strong> {b.label.toLowerCase()} at {v} fps impact.{limit} Lab-tested figure; expansion is never guaranteed in an animal.</p>;
+}
+
+/** Vital zone size with its 2–24 in range shown, and a note when a typed value is kept inside it. */
+function VitalZoneField() {
+  const field = useField();
+  return <MeasureField label="Vital zone size (in)" internal={field.session.vitalIn} digits={1} toDisplay={(n) => n} toInternal={(n) => Math.max(2, Math.min(24, n))} range={[2, 24]} rangeUnit="in" onCommit={(vitalIn) => field.setSession({ vitalIn: vitalIn || "6" })} />;
+}
+
+function PointBlankLine() {
+  const field = useField();
+  const pb = field.mpbrDetail;
+  if (!pb) return <p className="hint pb-line">Point-blank range shows once a firearm, load, and conditions are set.</p>;
+  return <p className="summary pb-line"><strong>Point-blank:</strong> {pointBlankText(pb, field.vital, field.settings.distUnit)}</p>;
 }
 
 function TableTool() {
@@ -492,7 +517,7 @@ function TableTool() {
         </div>
       </fieldset>
       <BasisToggle />
-      {settings.appMode === "hunting" && field.minExp && field.minExp.fps > 0 ? <p className="hint">Shaded rows are below {fmt(field.minExp.fps, 0)} fps, {field.minExp.user ? "the minimum expansion speed you set" : field.expInfo?.estimate ? "a conservative estimate plus a safety margin (no maker figure)" : "the bullet maker's minimum plus a safety margin"}.</p> : null}
+      {settings.appMode === "hunting" && field.minExp && field.minExp.fps > 0 ? <p className="hint"><strong>Expansion limit {Number.isFinite(field.expLimitYd) ? "about " + fmt(displayDist(field.expLimitYd, settings.distUnit), 0) + " " + distLabel(settings.distUnit) : "beyond the table"}.</strong> Shaded rows are below {fmt(field.minExp.fps, 0)} fps, {field.minExp.user ? "the minimum expansion speed you set" : field.expInfo?.estimate ? "a conservative estimate plus a safety margin (no maker figure)" : "the bullet maker's minimum plus a safety margin"}.</p> : null}
       <div className="split">
         <button type="button" className="ghost" onClick={() => setOpen(true)}>
           Print / Save PDF
@@ -550,6 +575,7 @@ function TableTool() {
           </tbody>
         </table>
       </div>
+      <p className="hint">{dopeLegend({ distUnit: settings.distUnit, adjUnit: settings.adjUnit, click: gun.click, turretUnit: gun.unit, energy: true, shaded: settings.appMode === "hunting" && field.minExp != null && field.minExp.fps > 0 })}</p>
     </div>
   );
 }
@@ -737,7 +763,7 @@ function SightTool() {
       <div className="split">
         <label className="field">
           <span>Vertical offset (in)</span>
-          <input inputMode="decimal" value={session.sightLow} onChange={(e) => field.setSession({ sightLow: e.target.value.replace("-", "") })} />
+          <InputRow label="vertical miss" show={session.sightLow !== ""} onClear={() => field.setSession({ sightLow: "" })}><input inputMode="decimal" value={session.sightLow} onChange={(e) => field.setSession({ sightLow: e.target.value.replace("-", "") })} /></InputRow>
         </label>
         <div className="seg" role="group" aria-label="High or low">
           <button type="button" aria-pressed={session.sightVert === "high"} onClick={() => field.setSession({ sightVert: "high" })}>High</button>
@@ -747,7 +773,7 @@ function SightTool() {
       <div className="split">
         <label className="field">
           <span>Horizontal offset (in)</span>
-          <input inputMode="decimal" value={session.sightRight} onChange={(e) => field.setSession({ sightRight: e.target.value.replace("-", "") })} />
+          <InputRow label="horizontal miss" show={session.sightRight !== ""} onClear={() => field.setSession({ sightRight: "" })}><input inputMode="decimal" value={session.sightRight} onChange={(e) => field.setSession({ sightRight: e.target.value.replace("-", "") })} /></InputRow>
         </label>
         <div className="seg" role="group" aria-label="Right or left">
           <button type="button" aria-pressed={session.sightHoriz === "right"} onClick={() => field.setSession({ sightHoriz: "right" })}>Right</button>
@@ -771,7 +797,23 @@ function SightTool() {
 export function GamePanel() {
   const field = useField();
   const { suit, settings, session, safe } = field;
+  const [pickGame, setPickGame] = useState(false);
   const mine = new Set(safe.myGameIds);
+  if (field.load && isTargetOnlyLoad(field.load)) {
+    return (
+      <section className="card" aria-labelledby="game-heading">
+        <h2 id="game-heading">Game</h2>
+        <article className="species all">
+          <div className="species-top">
+            <strong>Paper and steel targets</strong>
+            <span className="pill all">Suitable</span>
+          </div>
+          <p>{field.load.name} is a target load.</p>
+        </article>
+        <p className="rule std" role="note">Not for hunting: FMJ, target, and match bullets are not made to expand, so no game is rated. This load still works normally for Hold, Table, Chart, and the other tools.</p>
+      </section>
+    );
+  }
   const scoped = suit.filter((r) => {
     if (session.region !== "All" && r.region !== session.region) return false;
     if (settings.gameList === "mine") {
@@ -814,11 +856,13 @@ export function GamePanel() {
       <div className="split filters">
         <label className="field">
           <span>Region</span>
+          <InputRow label="region" show={session.region !== "All"} onClear={() => field.setSession({ region: "All" })}>
           <select value={session.region} onChange={(e) => field.setSession({ region: e.target.value })}>
             {["All", "North America", "Europe / Asia / Exotic", "Africa — Plains Game", "Africa — Dangerous Game"].map((region) => (
               <option key={region}>{region}</option>
             ))}
           </select>
+          </InputRow>
         </label>
         <label className="switch">
           <input type="checkbox" checked={session.recommendedOnly} onChange={(e) => field.setSession({ recommendedOnly: e.target.checked })} />
@@ -827,6 +871,10 @@ export function GamePanel() {
       </div>
       <p className="summary">{topLine(summaryPool)}</p>
       <p className="counts">{VERDICT_COUNT_KEYS.map((k) => k + ": " + (verdictCounts(summaryPool)[k] ?? 0)).join(" · ")}</p>
+      <button type="button" className="ghost list-toggle" aria-expanded={pickGame} onClick={() => setPickGame((v) => !v)}>
+        {pickGame ? "Done choosing My Game" : "Choose My Game animals (" + safe.myGameIds.length + " of " + GAME.length + " checked)"}
+      </button>
+      {pickGame ? (
       <div className="check-scroll">
         {GAME.map((animal) => (
           <label key={animal.id} className="check-row">
@@ -842,6 +890,7 @@ export function GamePanel() {
           </label>
         ))}
       </div>
+      ) : null}
       <div className="game-cards">
         {scoped.map((row) => (
           <article key={row.name} className={"species " + verdictTone(row.verdict)}>
@@ -860,6 +909,9 @@ export function GamePanel() {
   );
 }
 
+/** Longest firearm list shown at once in My Safe; typing narrows it. */
+const LIST_CAP = 60;
+
 function hasSavedSettings(note: GunNote | undefined): boolean {
   if (!note) return false;
   return Boolean(note.zeroYd || note.sightHeightIn || note.customMv || note.clickValue || note.turretUnit || note.notes);
@@ -870,10 +922,13 @@ export function SafePanel() {
   const { safe, ready, tempF, altFt, pressure, incline } = field;
   const [editingGunId, setEditingGunId] = useState<string | null>(null);
   const [confirmRemove, setConfirmRemove] = useState(false);
+  const [browse, setBrowse] = useState(false);
   const editing = field.allGuns.find((g) => g.id === editingGunId) ?? null;
   const note = editing ? field.noteFor(editing.id) : emptyNote();
   const inCal = GUNS.filter((g) => !safe.caliber || calibersMatch(g.cal, safe.caliber));
   const visible = filterGuns(inCal, field.session.makerFilter, field.session.gunSearch);
+  // The library list stays hidden until the user types a search or taps Browse (or picks a caliber or maker).
+  const listOpen = browse || field.session.gunSearch.trim() !== "";
   const ownedGuns = [...safe.ownedIds.map((id) => GUNS.find((g) => g.id === id)).filter((g): g is (typeof GUNS)[number] => g != null), ...field.allGuns.filter((g) => g.custom)];
   const matrix = useMemo(() => {
     if (!ready) return [];
@@ -899,59 +954,70 @@ export function SafePanel() {
   return (
     <section className="card" aria-labelledby="safe-heading">
       <h2 id="safe-heading">My Safe</h2>
-      <p className="hint">{GUNS.length} firearms in the library. Check the ones you own.</p>
-      <CaliberSelect locked={field.settings.lockFirearm} onClear={() => setEditingGunId(null)} />
-      <MakerSelect guns={inCal} locked={field.settings.lockFirearm} />
-      <label className="field">
-        <span>Search firearms</span>
-        <input type="search" value={field.session.gunSearch} onChange={(e) => field.setSession({ gunSearch: e.target.value })} />
-      </label>
-      <div className="gun-list">
-        {visible.map((g) => {
-          const owned = safe.ownedIds.includes(g.id);
-          return (
-            <div key={g.id} className={editingGunId === g.id ? "gun-row active" : "gun-row"}>
-              <label className="check-row">
-                <input
-                  type="checkbox"
-                  checked={owned}
-                  onChange={() => {
-                    if (owned) {
-                      field.setSafe({ ownedIds: safe.ownedIds.filter((id) => id !== g.id) });
-                      if (editingGunId === g.id) {
-                        setEditingGunId(null);
-                        setConfirmRemove(false);
-                      }
-                    } else {
-                      field.setSafe({ ownedIds: [...safe.ownedIds, g.id] });
-                      setConfirmRemove(false);
-                      setEditingGunId(g.id);
-                    }
-                  }}
-                />
-                <span>
-                  {g.name}
-                  {g.std ? " · Std-Pressure" : ""}
-                </span>
-              </label>
-            </div>
-          );
-        })}
-      </div>
-      <h2>In your safe</h2>
-      {ownedGuns.length === 0 ? <p className="hint">No firearms are checked yet.</p> : null}
+      <p className="step-hint">1. Find and check the firearms you own. 2. Tap Edit to save your zero, scope, and chrono speeds. 3. Not in the library? Add your own firearm or load below.</p>
+      <ClearAllButton />
+      <h3 className="section-head">1. Find firearms you own</h3>
+      <p className="hint">{GUNS.length} firearms in the library. Pick a caliber or manufacturer, or type a name, then check the ones you own.</p>
+      <CaliberSelect locked={field.settings.lockFirearm} onClear={() => setEditingGunId(null)} onPick={() => setBrowse(true)} />
+      <MakerSelect guns={inCal} locked={field.settings.lockFirearm} onPick={() => setBrowse(true)} />
+      <TextField type="search" label="Search firearms" value={field.session.gunSearch} placeholder="e.g. Ruger or 742" onChange={(gunSearch) => field.setSession({ gunSearch })} complete={(t) => makerCompletion(t, makerCounts(inCal).map((m) => m.maker))} />
+      {listOpen ? (
+        <>
+          <p className="list-count" role="status">{visible.length === 0 ? "No firearms match." : visible.length + (visible.length === 1 ? " firearm matches" : " firearms match") + (visible.length > LIST_CAP ? "; showing the first " + LIST_CAP + ". Type more to narrow it." : ".")}</p>
+          <div className="gun-list">
+            {visible.slice(0, LIST_CAP).map((g) => {
+              const owned = safe.ownedIds.includes(g.id);
+              return (
+                <div key={g.id} className={editingGunId === g.id ? "gun-row active" : "gun-row"}>
+                  <label className="check-row">
+                    <input
+                      type="checkbox"
+                      checked={owned}
+                      onChange={() => {
+                        if (owned) {
+                          field.setSafe({ ownedIds: safe.ownedIds.filter((id) => id !== g.id) });
+                          if (editingGunId === g.id) {
+                            setEditingGunId(null);
+                            setConfirmRemove(false);
+                          }
+                        } else {
+                          field.setSafe({ ownedIds: [...safe.ownedIds, g.id] });
+                          setConfirmRemove(false);
+                          setEditingGunId(g.id);
+                          // Picked: hide the list again.
+                          setBrowse(false);
+                          field.setSession({ gunSearch: "" });
+                        }
+                      }}
+                    />
+                    <span>
+                      {g.name}
+                      {g.std ? " · Std-Pressure" : ""}
+                    </span>
+                  </label>
+                </div>
+              );
+            })}
+          </div>
+          <button type="button" className="ghost list-toggle" onClick={() => { setBrowse(false); field.setSession({ gunSearch: "" }); }}>Hide list</button>
+        </>
+      ) : (
+        <button type="button" className="ghost list-toggle" onClick={() => setBrowse(true)}>Browse {visible.length} firearms</button>
+      )}
+      <h3 className="section-head">2. In your safe</h3>
+      {ownedGuns.length === 0 ? <p className="hint">No firearms are checked yet.</p> : <p className="hint">Tap Edit to change a firearm's saved settings.</p>}
       <div className="gun-list">
         {filterGuns(ownedGuns, field.session.makerFilter, "").map((g) => (
           <div key={g.id} className="gun-row">
             <div className="check-row">
               <span>{g.name}</span>
-              {hasSavedSettings(safe.notes[g.id]) ? <span className="pill warn">Custom</span> : null}
+              {g.custom ? <span className="pill warn">Custom</span> : hasSavedSettings(safe.notes[g.id]) ? <span className="pill warn">Saved</span> : null}
               <button type="button" className="ghost" onClick={() => { setConfirmRemove(false); setEditingGunId(g.id); }}>Edit</button>
             </div>
           </div>
         ))}
       </div>
-      <h2>Saved settings</h2>
+      <h3 className="section-head">Saved settings</h3>
       {editing ? (
         <>
           <p className="editing-head">Editing: {editing.name}</p>
@@ -972,7 +1038,7 @@ export function SafePanel() {
           )}
         </>
       ) : (
-        <p className="hint">Select a firearm to edit its saved settings.</p>
+        <p className="hint">Tap Edit on a firearm in your safe to change its saved settings.</p>
       )}
       <CustomSection />
       {field.settings.appMode === "hunting" ? (
@@ -1036,12 +1102,12 @@ function NoteFields({
     <div>
       <label className="field">
         <span>Zero (yd, blank uses {catalogZero})</span>
-        <input value={current.zeroYd} disabled={locked} onChange={(e) => field.updateNote(gunId, { zeroYd: e.target.value })} />
+        <InputRow label="zero" show={current.zeroYd !== ""} disabled={locked} onClear={() => field.updateNote(gunId, { zeroYd: "" })}><input inputMode="decimal" value={current.zeroYd} disabled={locked} onChange={(e) => field.updateNote(gunId, { zeroYd: e.target.value })} /></InputRow>
       </label>
       <div className="split">
         <label className="field">
           <span>Sight height (in, blank uses {catalogSh})</span>
-          <input value={current.sightHeightIn} disabled={locked} onChange={(e) => field.updateNote(gunId, { sightHeightIn: e.target.value })} />
+          <InputRow label="sight height" show={current.sightHeightIn !== ""} disabled={locked} onClear={() => field.updateNote(gunId, { sightHeightIn: "" })}><input inputMode="decimal" value={current.sightHeightIn} disabled={locked} onChange={(e) => field.updateNote(gunId, { sightHeightIn: e.target.value })} /></InputRow>
         </label>
         <MeasureField
           label="Saved muzzle velocity (fps at 59°F)"
@@ -1065,7 +1131,7 @@ function NoteFields({
       <div className="split">
         <label className="field">
           <span>Click size (blank uses {catalogClick})</span>
-          <input value={current.clickValue} disabled={locked} onChange={(e) => field.updateNote(gunId, { clickValue: e.target.value })} />
+          <InputRow label="click size" show={current.clickValue !== ""} disabled={locked} onClear={() => field.updateNote(gunId, { clickValue: "" })}><input inputMode="decimal" value={current.clickValue} disabled={locked} onChange={(e) => field.updateNote(gunId, { clickValue: e.target.value })} /></InputRow>
         </label>
         <label className="field">
           <span>Click unit</span>
@@ -1108,14 +1174,10 @@ export function SettingsPanel() {
     }
   }
 
-  function download() {
-    const blob = new Blob([JSON.stringify(exportBackup(field.settings, field.safe, field.session), null, 2)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "field-dope-backup.json";
-    a.click();
-    URL.revokeObjectURL(url);
+  // Same path as the CSV export: the iPhone share sheet in the app (save to Files, iCloud Drive, Mail), a download on the web.
+  async function download() {
+    const outcome = await shareText(JSON.stringify(exportBackup(field.settings, field.safe, field.session), null, 2), BACKUP_FILE_NAME, "application/json");
+    setMessage(outcome === "copied" ? "Copied the backup text. Paste it into a note or file to keep it." : outcome === "failed" ? "Couldn't export the backup. Try again." : null);
   }
 
   return (
@@ -1245,10 +1307,10 @@ export function SettingsPanel() {
       <button type="button" className="primary locate" onClick={fetchWeather} disabled={locating || settings.lockWeather} aria-busy={locating}>
         {locating ? "Reading GPS and weather…" : "Use My Location & Weather"}
       </button>
-      <p className="hint">Location sent to the weather service is rounded to about a mile. Altitude stays from your GPS. Every field still works offline.</p>
+      <p className="hint">Location is only used while the app is open. Location sent to the weather service is rounded to about a mile. Altitude stays from your GPS. Every field still works offline.</p>
       {weatherNote ? <p className={weatherTone === "error" ? "banner error" : "banner info"} role={weatherTone === "error" ? "alert" : "status"}>{weatherNote}</p> : null}
       <div className="split">
-        <button type="button" className="primary" onClick={download}>
+        <button type="button" className="primary" onClick={() => void download()}>
           Export backup
         </button>
         <label className="ghost file-button">
@@ -1285,16 +1347,19 @@ export function SettingsPanel() {
 
 type SettingsChoice = "last" | "blank";
 
+export const BACKUP_FILE_NAME = "field-dope-backup.json";
+
 function selectedGameNames(ids: string[]): Set<string> {
   const want = new Set(ids);
   return new Set(GAME.filter((animal) => want.has(animal.id)).map((animal) => animal.name));
 }
 
-function CaliberSelect({ locked = false, onClear }: { locked?: boolean; onClear?: () => void }) {
+function CaliberSelect({ locked = false, onClear, onPick }: { locked?: boolean; onClear?: () => void; onPick?: () => void }) {
   const field = useField();
   return (
     <label className="field">
       <span>Caliber</span>
+      <InputRow label="caliber" show={field.safe.caliber != null} disabled={locked} onClear={() => { field.setSafe({ caliber: null }); onClear?.(); }}>
       <select
         value={field.safe.caliber ?? ""}
         disabled={locked}
@@ -1302,6 +1367,7 @@ function CaliberSelect({ locked = false, onClear }: { locked?: boolean; onClear?
           const value = e.target.value;
           field.setSafe({ caliber: value || null });
           if (!value) onClear?.();
+          else onPick?.();
         }}
       >
         <option value="">All Calibers</option>
@@ -1311,6 +1377,7 @@ function CaliberSelect({ locked = false, onClear }: { locked?: boolean; onClear?
           </option>
         ))}
       </select>
+      </InputRow>
     </label>
   );
 }
@@ -1517,8 +1584,29 @@ export function PocketCard({ labelled = true }: { labelled?: boolean }) {
           })}
         </tbody>
       </table>
+      <p className="legend">{dopeLegend({ distUnit: settings.distUnit, adjUnit: settings.adjUnit, click: gun.click, turretUnit: gun.unit }).replace("Drop and drift", "Drift")}</p>
     </article>
   );
+}
+
+/** One tap clears caliber filter, maker, firearm, ammo, and both searches. Saved firearms, loads, notes, and settings stay. */
+function ClearAllButton() {
+  const field = useField();
+  const s = field.session;
+  const anything = Boolean(field.safe.caliber || s.gunId || s.loadId || s.makerFilter !== "All" || s.gunSearch || s.loadSearch);
+  return (
+    <>
+      <button type="button" className="ghost clear-all" onClick={() => field.clearAll()} disabled={field.settings.lockFirearm || !anything}>
+        ✕ Clear all selections
+      </button>
+      <p className="hint">Clears caliber, manufacturer, firearm, ammo, and searches. Your saved firearms, loads, notes, and settings stay.</p>
+    </>
+  );
+}
+
+/** Ammo maker names (first word of each load name) for the ammo search type-ahead. */
+function loadMakers(loads: Load[]): string[] {
+  return [...new Set(loads.map((l) => l.name.split(/\s+/)[0]).filter((w) => w.length > 1 && /^[A-Za-z]/.test(w)))];
 }
 
 function withCurrent<T extends { id: string }>(list: T[], current: T | undefined): T[] {
@@ -1526,14 +1614,15 @@ function withCurrent<T extends { id: string }>(list: T[], current: T | undefined
   return [current, ...list];
 }
 
-function MakerSelect({ guns, locked = false }: { guns: Gun[]; locked?: boolean }) {
+function MakerSelect({ guns, locked = false, onPick }: { guns: Gun[]; locked?: boolean; onPick?: () => void }) {
   const field = useField();
   const makers = makerCounts(guns);
   const value = makers.some((m) => m.maker === field.session.makerFilter) ? field.session.makerFilter : "All";
   return (
     <label className="field">
       <span>Manufacturer</span>
-      <select value={value} disabled={locked} onChange={(e) => field.setSession({ makerFilter: e.target.value })}>
+      <InputRow label="manufacturer" show={value !== "All"} disabled={locked} onClear={() => field.setSession({ makerFilter: "All" })}>
+      <select value={value} disabled={locked} onChange={(e) => { field.setSession({ makerFilter: e.target.value }); if (e.target.value !== "All") onPick?.(); }}>
         <option value="All">All ({guns.length})</option>
         {makers.map((m) => (
           <option key={m.maker} value={m.maker}>
@@ -1541,6 +1630,7 @@ function MakerSelect({ guns, locked = false }: { guns: Gun[]; locked?: boolean }
           </option>
         ))}
       </select>
+      </InputRow>
     </label>
   );
 }
@@ -1633,7 +1723,9 @@ function ReticleTool() {
 function TruingTool() {
   const field = useField();
   const { gun, load, settings, session } = field;
-  const [msg, setMsg] = useState<string | null>(null);
+  const [msg, setMsgText] = useState<string | null>(null);
+  const [msgBlocked, setMsgBlocked] = useState(false);
+  const setMsg = (text: string | null, blocked = false) => { setMsgText(text); setMsgBlocked(blocked); };
   if (!gun || !load || !field.ready) return null;
   const tune = readLoadTune(field.safe, gun.id, load.id);
   const trued = pairTrueMv(field.safe, gun.id, load.id);
@@ -1644,19 +1736,19 @@ function TruingTool() {
     if (!gun || !load) return;
     const obs = parseFloat(session.trueObserved);
     if (!Number.isFinite(obs) || obs <= 0) {
-      setMsg("Enter how much you had to come up (or how far it dropped).");
+      setMsg("Enter how much you had to come up (or how far it dropped).", true);
       return;
     }
     const observed = session.trueKind === "angle" ? obs : Math.atan((settings.distUnit === "m" ? inchesToCm(obs) : obs) / (losDistance(rangeYd, field.incline, field.distBasis) * 36)) * angularFactor(settings.adjUnit);
     const res = trueMuzzleVelocity({ gun, load, tempF: field.tempF, altFt: field.altFt, pressureInHg: field.pressure, humidity: field.humidity, zeroYd: field.zeroYd, rangeYd, observed, unit: settings.adjUnit, customMv: baseMv, inclineDeg: field.incline, distBasis: field.distBasis });
     if (!res) {
-      setMsg("No sensible speed matches that. Check the distance (it must be past your zero) and the amount.");
+      setMsg("No sensible speed matches that. Check the distance (it must be past your zero) and the amount.", true);
       return;
     }
     // A trued speed that is too fast for a Std-Pressure Only firearm is not saved.
     const tooFast = savedSpeedBlock(gun, load, res.mv59);
     if (tooFast) {
-      setMsg("Not saved. Truing gave " + fmt(res.mv59, 0) + " fps. " + tooFast.reason + " Check the distance and the amount you entered.");
+      setMsg("Not saved. Truing gave " + fmt(res.mv59, 0) + " fps. " + tooFast.reason + " Check the distance and the amount you entered.", true);
       return;
     }
     const from = fmt(displayDist(rangeYd, settings.distUnit), 0) + " " + distLabel(settings.distUnit) + " · " + fmt(observed, 2) + " " + settings.adjUnit;
@@ -1673,12 +1765,12 @@ function TruingTool() {
         <button type="button" aria-pressed={session.trueKind === "drop"} onClick={() => field.setSession({ trueKind: "drop" })}>Drop ({dropLabel(settings.distUnit)})</button>
       </div>
       <MeasureField label={session.trueKind === "angle" ? "Come-up that hit (" + settings.adjUnit + ")" : "Drop below aim (" + dropLabel(settings.distUnit) + ")"} internal={session.trueObserved} digits={2} toDisplay={(n) => n} toInternal={(n) => Math.abs(n)} onCommit={(trueObserved) => field.setSession({ trueObserved })} disabled={settings.lockFirearm} />
+      {msg ? <p className={msgBlocked ? "entry-note blocked" : "summary"} role={msgBlocked ? "alert" : "status"}>{msg}</p> : null}
       <div className="split">
         <button type="button" className="primary" onClick={run} disabled={settings.lockFirearm}>True it</button>
         <button type="button" className="ghost" disabled={settings.lockFirearm || trued == null} onClick={() => { field.setSafe((prev) => writeLoadTune(prev, gun.id, load.id, { trueMv: undefined, trueFrom: undefined })); setMsg("Truing reset."); }}>Reset truing</button>
       </div>
       <p className="hint">{trued != null ? "Trued: " + fmt(trued, 0) + " fps from " + (tune.trueFrom ?? "a field check") + "." : "Not trued yet."} Without truing: {baseMv != null ? fmt(baseMv, 0) + " fps (saved)" : "catalog estimate"}.</p>
-      {msg ? <p className="summary">{msg}</p> : null}
     </div>
   );
 }
@@ -1728,6 +1820,35 @@ const CHAMBER_LABEL: Record<Chamber, string> = { "223rem": ".223 Rem", "556": "5
 const EMPTY_GUN: GunDraft = { maker: "", model: "", cal: "", barrel: "22", twist: "10", sh: "1.5", click: "0.25", unit: "MOA", zero: "100", std: "", chamber: "" };
 const EMPTY_LOAD: LoadDraft = { name: "", cal: "", wt: "", bc: "", drag: "G1", mv: "", hp: "", kind: "", jacket: "", modern: "" };
 
+/** Caliber picker for the add forms: a plain list of known calibers plus "Other (type it)". */
+function CaliberPicker({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const known = ALL_CALIBERS.includes(value);
+  const [other, setOther] = useState(value !== "" && !known);
+  const typing = other || (value !== "" && !known);
+  return (
+    <>
+      <label className="field">
+        <span>Caliber</span>
+        <InputRow label="caliber" show={value !== "" || typing} onClear={() => { setOther(false); onChange(""); }}>
+          <select
+            value={typing ? OTHER_CAL : value}
+            onChange={(e) => {
+              if (e.target.value === OTHER_CAL) { setOther(true); onChange(""); }
+              else { setOther(false); onChange(e.target.value); }
+            }}
+          >
+            <option value="">Choose a caliber…</option>
+            <option value={OTHER_CAL}>Other (type it)</option>
+            {ALL_CALIBERS.map((c) => <option key={c} value={c}>{c}</option>)}
+          </select>
+        </InputRow>
+      </label>
+      {typing ? <TextField label="Type the caliber" value={value} onChange={onChange} placeholder="e.g. .257 Roberts" /> : <p className="hint">Tap to pick from the list. Not listed? Choose Other (type it).</p>}
+    </>
+  );
+}
+const OTHER_CAL = "__other__";
+
 function CustomSection() {
   const field = useField();
   const { safe } = field;
@@ -1737,6 +1858,9 @@ function CustomSection() {
   const [msg, setMsg] = useState<string | null>(null);
   const tg = (k: keyof GunDraft) => (e: { target: { value: string } }) => setGun((d) => (d ? { ...d, [k]: e.target.value } : d));
   const tl = (k: keyof LoadDraft) => (e: { target: { value: string } }) => setLoad((d) => (d ? { ...d, [k]: e.target.value } : d));
+  const gv = (k: keyof GunDraft) => (v: string) => setGun((d) => (d ? { ...d, [k]: v } : d));
+  const lv = (k: keyof LoadDraft) => (v: string) => setLoad((d) => (d ? { ...d, [k]: v } : d));
+  const [editCustom, setEditCustom] = useState<string | null>(null);
   const liveSpeed = load ? customLoadSpeedCheck(load.cal.trim(), parseFloat(load.wt), parseFloat(load.mv), load.hp === "yes") : { status: "ok" as const, limit: null, basis: null };
   function saveGun() {
     if (!gun) return;
@@ -1766,16 +1890,41 @@ function CustomSection() {
   }
   return (
     <div>
-      <h2>Your own firearms and loads</h2>
-      <p className="hint">Added items are marked Custom, stay on this phone, and are included in backups. All safety rules apply.</p>
-      <datalist id="cal-list">{ALL_CALIBERS.map((c) => <option key={c} value={c} />)}</datalist>
+      <h3 className="section-head">3. Your own firearms and loads</h3>
+      <p className="hint">For a firearm or load that isn't in the library. Added items are marked Custom, stay on this phone, and are included in backups. All safety rules apply.</p>
       <div className="gun-list">
         {safe.customGuns.map((g) => (
           <div key={g.id} className="gun-row"><div className="check-row">
             <span>{g.maker} {g.model} · {g.cal}{g.chamber ? " · " + CHAMBER_LABEL[g.chamber] : ""}{g.std ? " · Std-Pressure" : ""}</span>
             <span className="pill warn">Custom</span>
-            <button type="button" className="ghost" disabled={locked} onClick={() => field.setSafe((prev) => ({ ...prev, customGuns: prev.customGuns.filter((x) => x.id !== g.id), hpAccepted: prev.hpAccepted.filter((x) => x !== g.id), ownedIds: prev.ownedIds.filter((x) => x !== g.id) }))}>Delete</button>
-          </div></div>
+            <button type="button" className="ghost" disabled={locked} aria-expanded={editCustom === g.id} onClick={() => setEditCustom(editCustom === g.id ? null : g.id)}>{editCustom === g.id ? "Done" : "Edit"}</button>
+            <button type="button" className="ghost" disabled={locked} onClick={() => { setEditCustom(null); field.setSafe((prev) => ({ ...prev, customGuns: prev.customGuns.filter((x) => x.id !== g.id), hpAccepted: prev.hpAccepted.filter((x) => x !== g.id), ownedIds: prev.ownedIds.filter((x) => x !== g.id) })); }}>Delete</button>
+          </div>
+          {editCustom === g.id && !locked ? (
+            <div className="card-inset">
+              <p className="hint">Changes save right away. To change anything else, delete the firearm and add it again.</p>
+              {is223Family(g.cal) ? (
+                <fieldset className="choice">
+                  <legend>What is stamped on the barrel?</legend>
+                  <div className="seg wrap" role="group">
+                    {(["223rem", "556", "wylde", "unknown"] as const).map((c) => (
+                      <button key={c} type="button" aria-pressed={g.chamber === c} onClick={() => field.setSafe((prev) => updateCustomGun(prev, g.id, { chamber: c }))}>{CHAMBER_LABEL[c]}</button>
+                    ))}
+                  </div>
+                  <p className="hint">5.56 NATO loads stay blocked unless the barrel is stamped 5.56 NATO or .223 Wylde.</p>
+                </fieldset>
+              ) : null}
+              <fieldset className="choice">
+                <legend>Standard-pressure ammunition only?</legend>
+                <div className="seg two" role="group">
+                  <button type="button" aria-pressed={g.std} onClick={() => field.setSafe((prev) => updateCustomGun(prev, g.id, { std: true }))}>Yes</button>
+                  <button type="button" aria-pressed={!g.std} onClick={() => field.setSafe((prev) => updateCustomGun(prev, g.id, { std: false }))}>No</button>
+                </div>
+                <p className="hint">Yes blocks high-pressure, +P, and hyper-velocity loads right away. No allows them only after you accept the one-time disclaimer for this firearm.</p>
+              </fieldset>
+            </div>
+          ) : null}
+          </div>
         ))}
         {safe.customLoads.map((l) => (
           <div key={l.id} className="gun-row"><div className="check-row">
@@ -1789,20 +1938,20 @@ function CustomSection() {
         <div className="card-inset">
           <h3>Add a firearm</h3>
           <div className="split">
-            <label className="field"><span>Maker</span><input value={gun.maker} onChange={tg("maker")} /></label>
-            <label className="field"><span>Model</span><input value={gun.model} onChange={tg("model")} /></label>
+            <TextField label="Maker" value={gun.maker} onChange={gv("maker")} complete={(t) => makerCompletion(t)} />
+            <TextField label="Model" value={gun.model} onChange={gv("model")} />
           </div>
-          <label className="field"><span>Caliber (pick or type)</span><input list="cal-list" value={gun.cal} onChange={tg("cal")} /></label>
+          <CaliberPicker value={gun.cal} onChange={gv("cal")} />
           <div className="split">
-            <label className="field"><span>Barrel (in)</span><input inputMode="decimal" value={gun.barrel} onChange={tg("barrel")} /></label>
-            <label className="field"><span>Twist (1 in …)</span><input inputMode="decimal" value={gun.twist} onChange={tg("twist")} /></label>
-          </div>
-          <div className="split">
-            <label className="field"><span>Sight height (in)</span><input inputMode="decimal" value={gun.sh} onChange={tg("sh")} /></label>
-            <label className="field"><span>Zero (yd)</span><input inputMode="decimal" value={gun.zero} onChange={tg("zero")} /></label>
+            <TextField label="Barrel (in)" inputMode="decimal" value={gun.barrel} onChange={gv("barrel")} />
+            <TextField label="Twist (1 in …)" inputMode="decimal" value={gun.twist} onChange={gv("twist")} />
           </div>
           <div className="split">
-            <label className="field"><span>Click size</span><input inputMode="decimal" value={gun.click} onChange={tg("click")} /></label>
+            <TextField label="Sight height (in)" inputMode="decimal" value={gun.sh} onChange={gv("sh")} />
+            <TextField label="Zero (yd)" inputMode="decimal" value={gun.zero} onChange={gv("zero")} />
+          </div>
+          <div className="split">
+            <TextField label="Click size" inputMode="decimal" value={gun.click} onChange={gv("click")} />
             <label className="field"><span>Click unit</span><select value={gun.unit} onChange={tg("unit")}><option value="MOA">MOA</option><option value="MIL">MIL</option></select></label>
           </div>
           {is223Family(gun.cal.trim()) ? (
@@ -1833,18 +1982,21 @@ function CustomSection() {
       {load ? (
         <div className="card-inset">
           <h3>Add a load or handload</h3>
-          <label className="field"><span>Name</span><input value={load.name} onChange={tl("name")} placeholder="e.g. 165 gr handload" /></label>
-          <label className="field"><span>Caliber (pick or type)</span><input list="cal-list" value={load.cal} onChange={tl("cal")} /></label>
+          <TextField label="Name" value={load.name} onChange={lv("name")} placeholder="e.g. 165 gr handload" />
+          <CaliberPicker value={load.cal} onChange={lv("cal")} />
           <div className="split">
-            <label className="field"><span>Bullet weight (gr)</span><input inputMode="decimal" value={load.wt} onChange={tl("wt")} /></label>
-            <label className="field">
-              <span>Muzzle velocity (fps)</span>
-              <input inputMode="decimal" value={load.mv} onChange={tl("mv")} aria-invalid={liveSpeed.status === "refuse" || undefined} />
-              {liveSpeed.status !== "ok" ? <small className="entry-note blocked" role="alert">{loadSpeedMessage(liveSpeed, parseFloat(load.mv), load.hp === "yes")}</small> : null}
-            </label>
+            <TextField label="Bullet weight (gr)" inputMode="decimal" value={load.wt} onChange={lv("wt")} />
+            <TextField
+              label="Muzzle velocity (fps)"
+              inputMode="decimal"
+              value={load.mv}
+              onChange={lv("mv")}
+              invalid={liveSpeed.status === "refuse"}
+              note={liveSpeed.status !== "ok" ? <small className="entry-note blocked" role="alert">{loadSpeedMessage(liveSpeed, parseFloat(load.mv), load.hp === "yes")}</small> : null}
+            />
           </div>
           <div className="split">
-            <label className="field"><span>BC</span><input inputMode="decimal" value={load.bc} onChange={tl("bc")} /></label>
+            <TextField label="BC" inputMode="decimal" value={load.bc} onChange={lv("bc")} />
             <label className="field"><span>Drag model</span><select value={load.drag} onChange={tl("drag")}><option value="G1">G1</option><option value="G7">G7</option></select></label>
           </div>
           <fieldset className="choice">

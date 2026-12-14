@@ -324,6 +324,85 @@ export function computeMpbrDetail(gun: Gun, load: Load, tempF: number, altFt: nu
   return { farYd: far, nearYd: near, bestZeroYd: lo, nearZeroYd: nearZero, peakYd: best.peakS / 3, peakIn: best.peak * 12 };
 }
 
+/** How far the trajectory is computed for the point-blank range at the user's zero. */
+export const POINT_BLANK_MAX_YD = 1500;
+
+export type PointBlank = {
+  /** The user's zero (yd) the range is based on. */
+  zeroYd: number;
+  /** Half the vital zone (in): the bullet stays within this much above or below the aim point. */
+  halfIn: number;
+  /** Hold dead-on from nearYd to farYd (line of sight, yd). nearYd is 0 when the bullet is inside the zone from the muzzle. */
+  nearYd: number;
+  farYd: number;
+  /** Which way the bullet leaves the zone at farYd: "high" (rises above it), "low" (drops below it), or "none" (still inside at the end of the computed range). */
+  exit: "high" | "low" | "none";
+  /** true when the bullet is still inside the zone at POINT_BLANK_MAX_YD: the range is "beyond" farYd. */
+  capped: boolean;
+  /** Highest point of the path above the line of sight inside the range (in), and where (yd). */
+  peakIn: number;
+  peakYd: number;
+  /**
+   * When the bullet rises above the zone (exit "high") and comes back into it: the stretch it is too high
+   * (highFromYd..highToYd, up to highPeakIn), and where it finally drops below the zone (backInToYd; capped if never).
+   */
+  rejoin?: { highFromYd: number; highToYd: number; highPeakIn: number; backInToYd: number; capped: boolean };
+};
+
+/**
+ * Point-blank range at the user's own zero (no re-zero suggestion): the distances where the bullet stays within half the
+ * vital zone above or below the line of sight, starting from the muzzle side. Level shot. null for a blocked pair or bad
+ * input, or when the bullet is never inside the zone.
+ */
+export function pointBlankAtZero(gun: Gun, load: Load, tempF: number, altFt: number, vital: number, zeroYd: number, pressureInHg = STANDARD_PRESSURE_INHG, customMv?: number | null, rh = HUMIDITY_PERCENT): PointBlank | null {
+  if (isBlockedPair(gun, load) || isSpeedBlockedFor(gun, load, customMv ?? null)) return null;
+  const g7 = load.drag === "G7";
+  const bc = g7 ? load.g7 : load.g1;
+  const fin = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+  if (!(fin(vital) && vital > 0 && fin(zeroYd) && zeroYd > 0 && fin(bc) && bc > 0 && fin(load.mv) && load.mv > 0 && fin(tempF) && tempF > -450 && fin(altFt) && altFt < 100000 && fin(pressureInHg) && pressureInHg > 0 && fin(rh) && fin(gun.sh) && (customMv == null || (fin(customMv) && customMv > 0)))) return null;
+  const rho = densityRatio(tempF, altFt, rh, pressureInHg);
+  const sos = speedOfSound(tempF);
+  const em = effectiveMv(gun, load, tempF, customMv);
+  const half = vital / 2 / 12;
+  const traj = solveTrajectory(em.mv, bc, g7, rho, sos, zeroYd, gun.sh, POINT_BLANK_MAX_YD).traj;
+  if (traj.length < 2) return null;
+  const inside = (n: number) => Math.abs(n) <= half + 1e-9;
+  const cross = (a: Sample, b: Sample, level: number) => (a.s + ((level - a.n) / (b.n - a.n)) * (b.s - a.s)) / 3;
+  let start = traj.findIndex((p) => inside(p.n));
+  if (start < 0) return null;
+  const near = start === 0 ? 0 : cross(traj[start - 1], traj[start], traj[start - 1].n > half ? half : -half);
+  let far = traj[traj.length - 1].s / 3;
+  let exit: PointBlank["exit"] = "none";
+  let peak = -Infinity;
+  let peakS = 0;
+  for (let i = start; i < traj.length; i++) {
+    const p = traj[i];
+    if (!inside(p.n)) {
+      exit = p.n > half ? "high" : "low";
+      far = cross(traj[i - 1], p, exit === "high" ? half : -half);
+      break;
+    }
+    if (p.n > peak) { peak = p.n; peakS = p.s; }
+  }
+  const capped = exit === "none" && far >= POINT_BLANK_MAX_YD - 1;
+  let rejoin: PointBlank["rejoin"];
+  if (exit === "high") {
+    let i = traj.findIndex((p) => p.s / 3 > far);
+    let highPeak = -Infinity;
+    for (; i > 0 && i < traj.length && traj[i].n > half; i++) highPeak = Math.max(highPeak, traj[i].n);
+    if (i > 0 && i < traj.length) {
+      const highTo = cross(traj[i - 1], traj[i], half);
+      let backIn = traj[traj.length - 1].s / 3;
+      let stillIn = true;
+      for (; i < traj.length; i++) {
+        if (traj[i].n < -half) { backIn = cross(traj[i - 1], traj[i], -half); stillIn = false; break; }
+      }
+      rejoin = { highFromYd: far, highToYd: highTo, highPeakIn: highPeak * 12, backInToYd: backIn, capped: stillIn && backIn >= POINT_BLANK_MAX_YD - 1 };
+    }
+  }
+  return { zeroYd, halfIn: vital / 2, nearYd: near, farYd: far, exit, capped, peakIn: peak * 12, peakYd: peakS / 3, ...(rejoin ? { rejoin } : {}) };
+}
+
 export function computeMpbr(gun: Gun, load: Load, tempF: number, altFt: number, vital: number, pressureInHg = STANDARD_PRESSURE_INHG, customMv?: number | null, rh = HUMIDITY_PERCENT): number {
   return computeMpbrDetail(gun, load, tempF, altFt, vital, pressureInHg, customMv, rh)?.farYd ?? 0;
 }

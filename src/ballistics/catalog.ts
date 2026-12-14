@@ -306,6 +306,17 @@ export function makerCounts(guns: Gun[]): { maker: string; count: number }[] {
   return [...counts.entries()].map(([maker, count]) => ({ maker, count })).sort((a, b) => a.maker.localeCompare(b.maker));
 }
 
+/**
+ * Type-ahead for maker names: the first maker (alphabetical) whose name starts with what was typed, ignoring case.
+ * "R" gives Remington, "Ru" gives Ruger. null when nothing matches, the text is empty, or it already is the full name.
+ */
+export function makerCompletion(typed: string, makers: readonly string[] = MAKERS): string | null {
+  const t = typed.replace(/^\s+/, "").toLowerCase();
+  if (!t) return null;
+  const hit = [...makers].sort((a, b) => a.localeCompare(b)).find((m) => m.toLowerCase().startsWith(t));
+  return hit && hit.toLowerCase() !== t ? hit : null;
+}
+
 function norm(s: string): string {
   return s.toLowerCase().replace(/[^a-z0-9.]+/g, " ").trim();
 }
