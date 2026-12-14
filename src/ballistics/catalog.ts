@@ -1,5 +1,8 @@
 import raw from "../catalog.json";
-import { expansionInfo } from "./expansion";
+import { expansionInfo, inferLoadKind, nameImpliesLead, type LoadKind } from "./expansion";
+import { saamiListed } from "./saamiLookup";
+
+export type { LoadKind };
 
 export type BulletType = "expanding" | "solid" | "fmj" | "target";
 
@@ -185,8 +188,41 @@ export function loadById(id: string): Load | undefined {
  * Hard safety block: a Std-Pressure Only firearm (built-in, or a custom one the user marked
  * standard-pressure) never pairs with a high-pressure, +P, or hyper-velocity load.
  */
-export function isBlockedPair(gun: Pick<Gun, "std"> & Partial<Pick<Gun, "cal" | "chamber">>, load: Pick<Load, "hp"> & Partial<Pick<Load, "cal">>): boolean {
-  return isPressureBlocked(gun, load) || isChamberBlocked(gun, load);
+export function isBlockedPair(gun: Pick<Gun, "std"> & Partial<Pick<Gun, "cal" | "chamber">>, load: Pick<Load, "hp"> & Partial<Pick<Load, "cal" | "wt" | "mv" | "custom">>): boolean {
+  return isPressureBlocked(gun, load) || isSpeedBlocked(gun, load) || isChamberBlocked(gun, load);
+}
+
+/** A custom load is blocked on a Std-Pressure Only firearm when it is more than 5% faster than the fastest comparable factory load. */
+export const SPEED_MARGIN = 1.05;
+const REFERENCE_WEIGHT_WINDOW = 0.15;
+
+/**
+ * Fastest built-in factory load of a cartridge (standard-pressure only, unless includeHp) with a bullet weight
+ * within 15% of wt. When none is that close, the loads nearest in weight are used. null when the cartridge has
+ * no factory load of that kind.
+ */
+export function factoryReferenceSpeed(cal: string, wt: number, includeHp = false): number | null {
+  const pool = LOADS.filter((l) => calibersMatch(l.cal, cal) && (includeHp || !l.hp) && l.mv > 0);
+  if (!pool.length) return null;
+  const near = pool.filter((l) => Math.abs(l.wt - wt) <= wt * REFERENCE_WEIGHT_WINDOW);
+  if (near.length) return Math.max(...near.map((l) => l.mv));
+  const gap = Math.min(...pool.map((l) => Math.abs(l.wt - wt)));
+  return Math.max(...pool.filter((l) => Math.abs(l.wt - wt) <= gap + 5).map((l) => l.mv));
+}
+
+/**
+ * Std-Pressure Only firearm with a custom load marked standard-pressure whose typed speed is more than 5% above
+ * the fastest comparable standard-pressure factory load. Applies where SAAMI lists no velocity for the cartridge
+ * (where it does, the SAAMI speed check covers it). A cartridge with no standard-pressure factory load at all is
+ * blocked for custom loads on these firearms.
+ */
+export function isSpeedBlocked(gun: Pick<Gun, "std">, load: Partial<Pick<Load, "hp" | "cal" | "wt" | "mv" | "custom">>): boolean {
+  if (gun.std === false || load.custom !== true || load.hp !== false || !load.cal) return false;
+  const wt = load.wt ?? 0;
+  if (saamiListed(load.cal, wt)) return false;
+  if (!(load.mv != null && load.mv > 0)) return true;
+  const ref = factoryReferenceSpeed(load.cal, wt, false);
+  return ref == null || load.mv > ref * SPEED_MARGIN;
 }
 
 /** Std-Pressure Only firearm with a high-pressure, +P, or hyper-velocity load. */
@@ -200,15 +236,13 @@ export function compatibleLoads(gun: Gun, pool: Load[] = LOADS): Load[] {
 }
 
 /** Default pick: an expanding hunting bullet first, then any hunting load, then anything compatible. */
-export function preferredLoad(gun: Gun, pool?: Load[]): Load {
+export function preferredLoad(gun: Gun, pool?: Load[]): Load | undefined {
   const opts = compatibleLoads(gun, pool);
   if (gun.id === XPR_ID) {
     const named = opts.find((l) => l.id === POWER_SHOK_ID);
     if (named) return named;
   }
-  const pick = opts.find((l) => l.bullet === "expanding" && !l.modernOnly && !(gun.gasPistol && l.lead)) ?? opts.find((l) => l.hunt) ?? opts[0];
-  if (!pick) throw new Error("No compatible load for " + gun.name);
-  return pick;
+  return opts.find((l) => l.bullet === "expanding" && !l.modernOnly && !(gun.gasPistol && l.lead)) ?? opts.find((l) => l.hunt) ?? opts[0];
 }
 
 export function speciesId(name: string): string | undefined {
@@ -247,14 +281,39 @@ export function filterLoads(loads: Load[], query: string): Load[] {
 /** A firearm the user added. Stored locally and in backups. */
 export type CustomGunData = { id: string; maker: string; model: string; cal: string; barrel: number; twist: number; sh: number; click: number; unit: "MOA" | "MIL"; zero: number; std: boolean; chamber?: Chamber };
 /** A load or handload the user added. */
-export type CustomLoadData = { id: string; name: string; cal: string; wt: number; bc: number; drag: "G1" | "G7"; mv: number; hp: boolean };
+export type CustomLoadData = {
+  id: string; name: string; cal: string; wt: number; bc: number; drag: "G1" | "G7"; mv: number; hp: boolean;
+  /** Bullet type the user chose. Missing (older saves): decided from the name. */
+  kind?: LoadKind;
+  /** false = copper-jacketed or plated; anything else is treated as lead. */
+  lead?: boolean;
+  /** .45-70 only: true = for modern lever actions only. */
+  modernOnly?: boolean;
+};
+
+/** Most restrictive wins: FMJ / target / match, then cast lead, then solid, then expanding. */
+const KIND_RANK: Record<LoadKind, number> = { expanding: 0, solid: 1, cast: 2, fmj: 3 };
+
+/** The bullet type used for a custom load: the user's answer, or the name when the name points to a more restrictive type. */
+export function effectiveLoadKind(d: Pick<CustomLoadData, "name" | "kind">): LoadKind {
+  const given: LoadKind = d.kind ?? "expanding";
+  const named = inferLoadKind(d.name);
+  return KIND_RANK[named] > KIND_RANK[given] ? named : given;
+}
+
+/** Fastest .45-70 factory load that is not marked modern-lever-only. Custom .45-70 loads faster than this are treated as modern-lever-only. */
+const STANDARD_4570_MAX_FPS = Math.max(0, ...LOADS.filter((l) => l.cal === ".45-70" && !l.modernOnly).map((l) => l.mv));
 
 export function customGun(d: CustomGunData): Gun {
-  return { id: d.id, name: (d.maker + " " + d.model).trim(), maker: d.maker || "Custom", cal: d.cal, barrel: d.barrel, sh: d.sh, zero: d.zero, twist: d.twist, unit: d.unit, click: d.click, scope: d.click + " " + d.unit + " per click", std: d.std !== false, group: 1.5, gasPistol: false, custom: true, ...(FAMILY_223.has(d.cal) ? { chamber: d.chamber ?? "unknown" } : {}) };
+  return { id: d.id, name: (d.maker + " " + d.model).trim(), maker: d.maker || "Custom", cal: d.cal, barrel: d.barrel, sh: d.sh, zero: d.zero, twist: d.twist, unit: d.unit, click: d.click, scope: d.click + " " + d.unit + " per click", std: d.std !== false, group: 1.5, gasPistol: false, custom: true, ...(FAMILY_223.has(d.cal) ? { chamber: d.chamber ?? (d.cal === "5.56" ? "556" : "unknown") } : {}) };
 }
 
 export function customLoad(d: CustomLoadData): Load {
-  return { id: d.id, name: d.name, cal: d.cal, wt: d.wt, g1: d.drag === "G1" ? d.bc : d.bc * 2, g7: d.drag === "G7" ? d.bc : d.bc / 2, mv: d.mv, ref: 0, drag: d.drag, type: "Custom", bullet: "expanding", hp: d.hp !== false, tc: 0.5, hunt: true, vital: 8, lead: false, modernOnly: false, minExp: expansionInfo({ name: d.name, cal: d.cal, bullet: "expanding" }).appMin, custom: true };
+  const kind = effectiveLoadKind(d);
+  const bullet: BulletType = kind === "expanding" ? "expanding" : kind === "solid" ? "solid" : kind === "fmj" ? "fmj" : "target";
+  const lead = d.lead !== false || kind === "cast" || nameImpliesLead(d.name);
+  const modernOnly = d.cal === ".45-70" && (d.modernOnly !== false || d.mv > STANDARD_4570_MAX_FPS);
+  return { id: d.id, name: d.name, cal: d.cal, wt: d.wt, g1: d.drag === "G1" ? d.bc : d.bc * 2, g7: d.drag === "G7" ? d.bc : d.bc / 2, mv: d.mv, ref: 0, drag: d.drag, type: "Custom", bullet, hp: d.hp !== false, tc: 0.5, hunt: kind === "expanding" || kind === "solid", vital: 8, lead, modernOnly, minExp: expansionInfo({ name: d.name, cal: d.cal, bullet }).appMin, custom: true };
 }
 
 type CustomHolder = { customGuns?: CustomGunData[]; customLoads?: CustomLoadData[] };

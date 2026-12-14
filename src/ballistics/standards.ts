@@ -1,6 +1,6 @@
 // Generated reference data. Pressure limits and SAAMI nominal velocities per cartridge.
 // Sources: ANSI/SAAMI Z299.4-2025 (centerfire rifle), Z299.3-2022 (pistol/revolver), Z299.1-R2026 (rimfire),
-// SAAMI 5.56 Commercial public introduction (2026-06-22), and the C.I.P. TDCC public tables (bobp.cip-bobp.org).
+// SAAMI 5.56 Commercial public introduction (issued 2026-06-22, accepted and announced 2026-10-12), and the C.I.P. TDCC public tables (bobp.cip-bobp.org).
 // SAAMI MAP = maximum average pressure, psi, piezo transducer. CIP Pmax = maximum average pressure, bar, at tap
 // location tapMm from the case head. The two systems measure differently; numbers are not directly comparable.
 // rows: [minGr, maxGr, nominal instrumental velocity fps] from the SAAMI velocity table, measured in testBarrelIn.

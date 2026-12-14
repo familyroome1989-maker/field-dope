@@ -1,4 +1,4 @@
-import { GAME, SPECIES_ROWS, isBlockedPair, isPressureBlocked, type Gun, type Load, type SpeciesRow } from "./catalog";
+import { GAME, SPECIES_ROWS, isBlockedPair, isPressureBlocked, isSpeedBlocked, type Gun, type Load, type SpeciesRow } from "./catalog";
 import { classUnsuitable, expansionInfo, gameGroup } from "./expansion";
 import { HUMIDITY_PERCENT, STANDARD_PRESSURE_INHG, atDist, densityRatio, effectiveMv, integrate, muzzleEnergy, solveTrajectory, speedOfSound, type Solution } from "./solver";
 
@@ -41,8 +41,9 @@ export function evaluateSuitability(gun: Gun, load: Load, tempF: number, altFt: 
   if (isBlockedPair(gun, load)) {
     // Safety guard: no trajectory is computed for a blocked pair.
     const pressure = isPressureBlocked(gun, load);
-    const verdict = pressure ? "Unsafe (High-Pressure)" : "Unsafe (5.56 in .223 Chamber)";
-    const note = pressure ? "High-pressure load on Std-Pressure Only firearm" : "5.56 NATO ammunition in a chamber marked .223 Rem";
+    const speed = !pressure && isSpeedBlocked(gun, load);
+    const verdict = pressure ? "Unsafe (High-Pressure)" : speed ? "Unsafe (Fast Custom Load)" : "Unsafe (5.56 in .223 Chamber)";
+    const note = pressure ? "High-pressure load on Std-Pressure Only firearm" : speed ? "Custom load faster than comparable factory loads on Std-Pressure Only firearm" : "5.56 NATO ammunition in a chamber marked .223 Rem";
     return SPECIES_ROWS.map((sp, idx) => ({ idx, name: sp[0], region: sp[1], verdict, note, band: "—", maxEth: "—", limit: "—", sortKey: 600000 + (idx + 1) / 10000, rank: "—" }));
   }
   const rho = densityRatio(tempF, altFt, rh, pressureInHg);

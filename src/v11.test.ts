@@ -48,7 +48,7 @@ describe("safety: hard block on every built-in pair", () => {
           expect(offered.has(load.id)).toBe(true);
         }
       }
-      if (compatibleLoads(gun).length) expect(preferredLoad(gun).hp && gun.std).toBe(false);
+      if (compatibleLoads(gun).length) expect(preferredLoad(gun)?.hp && gun.std).toBe(false);
     }
     expect(blocked).toBeGreaterThan(0);
   });
@@ -59,7 +59,7 @@ describe("safety: hard block on every built-in pair", () => {
     for (const id of ["a-180", "a-181", "a-189", "a-191"]) expect(ids).toContain(id);
     expect(ids).not.toContain("a-182");
     expect(ids).not.toContain("a-184");
-    expect(preferredLoad(cooey).id).not.toBe("a-039");
+    expect(preferredLoad(cooey)?.id).not.toBe("a-039");
   });
 
   it("allows factory .44 Mag in the Desert Eagle but cautions on lead-core bullets", () => {
@@ -69,7 +69,7 @@ describe("safety: hard block on every built-in pair", () => {
     const lead = checkPair(de, loadById("a-206")!);
     expect(lead.blocked).toBe(false);
     expect(lead.cautions.join(" ")).toMatch(/jacketed or plated/);
-    expect(preferredLoad(de).lead).toBe(false);
+    expect(preferredLoad(de)?.lead).toBe(false);
   });
 
   it("cautions on modern-lever-only .45-70 loads", () => {

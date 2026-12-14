@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { ALL_CALIBERS, CALIBERS, COVERAGE_TIERS, GAME, GUNS, compatibleLoads, is223Family, type Chamber, type CustomGunData, type CustomLoadData, filterGuns, filterLoads, makerCounts, type Gun, type Load } from "./ballistics/catalog";
+import { ALL_CALIBERS, CALIBERS, COVERAGE_TIERS, GAME, GUNS, compatibleLoads, is223Family, type Chamber, type CustomGunData, type CustomLoadData, type LoadKind, filterGuns, filterLoads, makerCounts, type Gun, type Load } from "./ballistics/catalog";
 import { expansionBand, expansionInfo, expansionSourceText, userMinCaution } from "./ballistics/expansion";
 import { atDist, angularFactor, effectiveMv, fmt, losDistance, muzzleEnergy, sightCorrection, trueMuzzleVelocity, turretClicks, type DopeRow } from "./ballistics/solver";
 import { Reticle } from "./components/Reticle";
@@ -1687,10 +1687,10 @@ function MinExpField({ loadId, loads }: { loadId: string; loads: Load[] }) {
 }
 
 type GunDraft = { maker: string; model: string; cal: string; barrel: string; twist: string; sh: string; click: string; unit: "MOA" | "MIL"; zero: string; std: "" | "yes" | "no"; chamber: "" | Chamber };
-type LoadDraft = { name: string; cal: string; wt: string; bc: string; drag: "G1" | "G7"; mv: string; hp: "" | "yes" | "no" };
+type LoadDraft = { name: string; cal: string; wt: string; bc: string; drag: "G1" | "G7"; mv: string; hp: "" | "yes" | "no"; kind: "" | LoadKind; jacket: "" | "yes" | "no" | "unsure"; modern: "" | "yes" | "no" };
 const CHAMBER_LABEL: Record<Chamber, string> = { "223rem": ".223 Rem", "556": "5.56 NATO", wylde: ".223 Wylde", unknown: "Not sure" };
 const EMPTY_GUN: GunDraft = { maker: "", model: "", cal: "", barrel: "22", twist: "10", sh: "1.5", click: "0.25", unit: "MOA", zero: "100", std: "", chamber: "" };
-const EMPTY_LOAD: LoadDraft = { name: "", cal: "", wt: "", bc: "", drag: "G1", mv: "", hp: "" };
+const EMPTY_LOAD: LoadDraft = { name: "", cal: "", wt: "", bc: "", drag: "G1", mv: "", hp: "", kind: "", jacket: "", modern: "" };
 
 function CustomSection() {
   const field = useField();
@@ -1705,8 +1705,8 @@ function CustomSection() {
     if (!gun) return;
     if (!gun.model.trim() || !gun.cal.trim()) return setMsg("Enter at least a model and a caliber.");
     if (!gun.std) return setMsg("Answer the standard-pressure question.");
-    if (is223Family(gun.cal.trim()) && !gun.chamber) return setMsg("Answer the barrel stamp question.");
-    const data = sanitizeCustomGuns([{ id: newCustomId("cg"), maker: gun.maker, model: gun.model, cal: gun.cal, barrel: gun.barrel, twist: gun.twist, sh: gun.sh, click: gun.click, unit: gun.unit, zero: gun.zero, std: gun.std === "yes", chamber: gun.chamber || "unknown" }])[0] as CustomGunData | undefined;
+    if (is223Family(gun.cal.trim()) && gun.cal.trim() !== "5.56" && !gun.chamber) return setMsg("Answer the barrel stamp question.");
+    const data = sanitizeCustomGuns([{ id: newCustomId("cg"), maker: gun.maker, model: gun.model, cal: gun.cal, barrel: gun.barrel, twist: gun.twist, sh: gun.sh, click: gun.click, unit: gun.unit, zero: gun.zero, std: gun.std === "yes", chamber: gun.chamber || (gun.cal.trim() === "5.56" ? "556" : "unknown") }])[0] as CustomGunData | undefined;
     if (!data) return setMsg("Check the entries.");
     field.setSafe((prev) => ({ ...prev, customGuns: [...prev.customGuns, data] }));
     setGun(null);
@@ -1716,7 +1716,10 @@ function CustomSection() {
     if (!load) return;
     if (!load.name.trim() || !load.cal.trim() || !(parseFloat(load.wt) > 0) || !(parseFloat(load.bc) > 0) || !(parseFloat(load.mv) > 0)) return setMsg("Enter name, caliber, weight, BC, and velocity.");
     if (!load.hp) return setMsg("Answer the high-pressure question.");
-    const data = sanitizeCustomLoads([{ id: newCustomId("cl"), name: load.name, cal: load.cal, wt: load.wt, bc: load.bc, drag: load.drag, mv: load.mv, hp: load.hp === "yes" }])[0] as CustomLoadData | undefined;
+    if (!load.kind) return setMsg("Choose the bullet type.");
+    if (!load.jacket) return setMsg("Answer the jacket question.");
+    if (load.cal.trim() === ".45-70" && !load.modern) return setMsg("Answer the modern lever action question.");
+    const data = sanitizeCustomLoads([{ id: newCustomId("cl"), name: load.name, cal: load.cal, wt: load.wt, bc: load.bc, drag: load.drag, mv: load.mv, hp: load.hp === "yes", kind: load.kind, lead: load.jacket !== "yes", ...(load.cal.trim() === ".45-70" ? { modernOnly: load.modern !== "no" } : {}) }])[0] as CustomLoadData | undefined;
     if (!data) return setMsg("Check the entries.");
     field.setSafe((prev) => ({ ...prev, customLoads: [...prev.customLoads, data] }));
     setLoad(null);
@@ -1809,6 +1812,35 @@ function CustomSection() {
             </div>
             <p className="hint">If unsure, answer Yes. High-pressure loads never show on standard-pressure firearms.</p>
           </fieldset>
+          <fieldset className="choice">
+            <legend>Bullet type</legend>
+            <div className="seg" role="group">
+              <button type="button" aria-pressed={load.kind === "expanding"} onClick={() => setLoad({ ...load, kind: "expanding" })}>Expanding</button>
+              <button type="button" aria-pressed={load.kind === "fmj"} onClick={() => setLoad({ ...load, kind: "fmj" })}>FMJ / target</button>
+              <button type="button" aria-pressed={load.kind === "solid"} onClick={() => setLoad({ ...load, kind: "solid" })}>Solid</button>
+              <button type="button" aria-pressed={load.kind === "cast"} onClick={() => setLoad({ ...load, kind: "cast" })}>Cast lead</button>
+            </div>
+            <p className="hint">FMJ, target, match, and cast lead bullets are never recommended for game. A name such as FMJ, Match, SMK, or Cast is treated the same way, whatever you pick.</p>
+          </fieldset>
+          <fieldset className="choice">
+            <legend>Is the bullet copper-jacketed or plated (not bare lead)?</legend>
+            <div className="seg" role="group">
+              <button type="button" aria-pressed={load.jacket === "yes"} onClick={() => setLoad({ ...load, jacket: "yes" })}>Yes</button>
+              <button type="button" aria-pressed={load.jacket === "no"} onClick={() => setLoad({ ...load, jacket: "no" })}>No</button>
+              <button type="button" aria-pressed={load.jacket === "unsure"} onClick={() => setLoad({ ...load, jacket: "unsure" })}>Not sure</button>
+            </div>
+            <p className="hint">Gas-operated pistols need jacketed or plated bullets. Anything but Yes is treated as lead.</p>
+          </fieldset>
+          {load.cal.trim() === ".45-70" ? (
+            <fieldset className="choice">
+              <legend>Is this a modern lever action only .45-70 load?</legend>
+              <div className="seg" role="group">
+                <button type="button" aria-pressed={load.modern === "yes"} onClick={() => setLoad({ ...load, modern: "yes" })}>Yes</button>
+                <button type="button" aria-pressed={load.modern === "no"} onClick={() => setLoad({ ...load, modern: "no" })}>No</button>
+              </div>
+              <p className="hint">If unsure, answer Yes. Loads faster than standard factory .45-70 are treated as modern-lever-only either way.</p>
+            </fieldset>
+          ) : null}
           <div className="split">
             <button type="button" className="primary" onClick={saveLoad}>Save load</button>
             <button type="button" className="ghost" onClick={() => setLoad(null)}>Cancel</button>

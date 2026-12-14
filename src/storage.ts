@@ -1,4 +1,4 @@
-import { XPR_ID, compatibleLoads, gunById, is223Family, libraryGuns, libraryLoads, preferredLoad, type Chamber, type CustomGunData, type CustomLoadData } from "./ballistics/catalog";
+import { XPR_ID, compatibleLoads, gunById, is223Family, libraryGuns, libraryLoads, preferredLoad, type Chamber, type CustomGunData, type CustomLoadData, type LoadKind } from "./ballistics/catalog";
 import { clampTo } from "./limits";
 import type { AdjUnit, DistUnit, PressureUnit, TempUnit, WindUnit } from "./units";
 
@@ -178,7 +178,7 @@ function sessionShape(gunId: string, loadId: string): Session {
 export function filledSession(): Session {
   const gun = gunById(XPR_ID);
   const load = preferredLoad(gun);
-  return sessionShape(gun.id, load.id);
+  return sessionShape(gun.id, load?.id ?? "");
 }
 
 export function blankSession(): Session {
@@ -449,7 +449,8 @@ export function sanitizeCustomGuns(input: unknown): CustomGunData[] {
       zero: numIn(g.zero, "zeroYd", 100),
       std: g.std !== false,
       // .223 / 5.56 family: barrel stamp; anything missing or unknown keeps 5.56 NATO blocked.
-      ...(is223Family(cal) ? { chamber: (["223rem", "556", "wylde"].includes(g.chamber as string) ? g.chamber : "unknown") as Chamber } : {}),
+      // A caliber labelled exactly "5.56" (5.56 NATO) with no stamp answer defaults to 556; ".223" and the rest stay unknown.
+      ...(is223Family(cal) ? { chamber: (["223rem", "556", "wylde"].includes(g.chamber as string) ? g.chamber : g.chamber === undefined && cal === "5.56" ? "556" : "unknown") as Chamber } : {}),
     });
   }
   return out.slice(0, 200);
@@ -473,6 +474,11 @@ export function sanitizeCustomLoads(input: unknown): CustomLoadData[] {
       drag: l.drag === "G7" ? "G7" : "G1",
       mv: numIn(l.mv, "muzzleFps", 2700),
       hp: l.hp !== false,
+      // Bullet type, jacket, and modern-lever answers. Older saves have none: the name decides the type, and the
+      // bullet is treated as lead (a caution on gas-operated pistols only).
+      ...(l.kind === "expanding" || l.kind === "fmj" || l.kind === "solid" || l.kind === "cast" ? { kind: l.kind as LoadKind } : {}),
+      ...(typeof l.lead === "boolean" ? { lead: l.lead } : {}),
+      ...(typeof l.modernOnly === "boolean" ? { modernOnly: l.modernOnly } : {}),
     });
   }
   return out.slice(0, 300);

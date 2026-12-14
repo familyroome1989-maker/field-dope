@@ -47,7 +47,7 @@ export const BULLET_LINES = {
   ttsx: L("ttsx", "Barnes TTSX", "premium", 1800, null, true, "Barnes (water-tank test; recommends 1,900-2,000+)"),
   lrx: L("lrx", "Barnes LRX", "premium", 1600, null, true, "Barnes (water-tank test; recommends 1,700-1,800+)"),
   tsx: L("tsx", "Barnes TSX / XFB / XPB", "premium", 2000, null, false, "No maker figure found (estimate)"),
-  tactx: L("tactx", "Barnes TAC-TX", "standard", 2000, null, false, "No maker figure found (estimate)"),
+  tactx: L("tactx", "Barnes TAC-TX (all-copper)", "premium", 2000, null, false, "Barnes: all-copper expanding bullet for short AR barrels; no velocity figure found (estimate)"),
   harvest: L("harvest", "Barnes Harvest", "standard", 2000, null, false, "No maker figure found (estimate)"),
   eldx: L("eldx", "Hornady ELD-X", "standard", 1800, 2800, true, "Hornady 2026 catalog"),
   sst: L("sst", "Hornady SST", "standard", 2000, 2800, true, "Hornady 2026 catalog"),
@@ -70,11 +70,32 @@ const HANDGUN = new Set(["9mm", ".45ACP", "10mm", ".357Mag", ".44Mag"]);
 /** Straight-wall (and near straight-wall) rifle cartridges in the catalog. */
 export const STRAIGHT_WALL = new Set([".350Leg", ".400Leg", ".450BM", ".444Marlin", ".45-70", ".360BH", ".44Mag", ".357Mag"]);
 
+/** Names that mean a bullet that is not made for game: FMJ, ball, target, match, and cast or plain lead target bullets. */
+const FMJ_NAME = /\bfmj\b|full[- ]metal|\bball\b|\bmatch\b|matchking|\bsmk\b|\botm\b|\btarget\b/i;
+const CAST_NAME = /\bcast\b|\blead\b(?![- ]?free)|\blrn\b|\blswc\b|\bswc\b|wadcutter|\bwc\b|\blfn\b|gas[- ]check/i;
+const SOLID_NAME = /solid core|sledgehammer|\bdgs\b|\bsolid\b/i;
+
+/** What a custom load's name says about the bullet. FMJ / target names win over cast, cast over solid. */
+export type LoadKind = "expanding" | "fmj" | "solid" | "cast";
+export function inferLoadKind(name: string): LoadKind {
+  if (FMJ_NAME.test(name)) return "fmj";
+  if (CAST_NAME.test(name)) return "cast";
+  if (SOLID_NAME.test(name)) return "solid";
+  return "expanding";
+}
+
+/** Names that point to a lead (not jacketed or plated) bullet. */
+export function nameImpliesLead(name: string): boolean {
+  return CAST_NAME.test(name);
+}
+
 /** Which bullet line a load belongs to (by bullet type, caliber, and name). Unknown loads get the conservative soft-point estimate. */
 export function bulletLineFor(load: Pick<Load, "name" | "cal" | "bullet">): BulletLine {
   const n = load.name;
   const B = BULLET_LINES;
-  if (load.bullet === "solid" || /solid core|sledgehammer|\bdgs\b/i.test(n)) return B.solid;
+  // Names that say FMJ, match, target or cast lead decide the class whatever the bullet type says.
+  if (FMJ_NAME.test(n) || CAST_NAME.test(n)) return RIMFIRE.has(load.cal) ? B.rimfireSolid : B.nonHunting;
+  if (load.bullet === "solid" || /solid core|sledgehammer|\bdgs\b/i.test(n)) return RIMFIRE.has(load.cal) ? B.rimfireSolid : B.solid;
   if (/v-max|vmax|\bntx\b|varmint/i.test(n)) return B.varmint;
   if (load.bullet === "fmj" || load.bullet === "target") return RIMFIRE.has(load.cal) ? B.rimfireSolid : B.nonHunting;
   if (RIMFIRE.has(load.cal)) return B.rimfire;
@@ -181,7 +202,7 @@ export const SMALL_RIMFIRE_GAME = new Set(["Squirrel", "Rabbit / Hare", "Weasel"
 
 export function classUnsuitable(cls: BulletClass, group: GameGroup, speciesName?: string): string | null {
   if (cls === "rimfireSolid" && !SMALL_RIMFIRE_GAME.has(speciesName ?? "")) return "Rimfire solid (non-expanding): suitable only for squirrel and rabbit/hare-sized game";
-  if (cls === "nonHunting") return "FMJ, target, or match bullet: not made for game";
+  if (cls === "nonHunting") return "FMJ, target, match, or cast lead bullet: not made for game";
   if (cls === "varmint" && group !== "small") return "Varmint bullet: built to break up fast, not enough penetration for this animal";
   if (cls === "standard" && (group === "dangerous" || group === "heavyDangerous")) return "Standard cup-and-core bullet: not built for dangerous game";
   if (cls === "solid" && group !== "heavyDangerous") return "Solid (non-expanding) bullet: meant for heavy dangerous game only";

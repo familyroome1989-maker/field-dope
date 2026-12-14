@@ -90,14 +90,22 @@ export function integrate(mv: number, bc: number, rho: number, sos: number, thet
   return out;
 }
 
+/**
+ * Linear interpolation of a trajectory at distance s (ft). Distances outside the computed samples are clamped to
+ * the first or last sample (never extrapolated). An empty or one-sample trajectory returns that sample, or zeros.
+ */
 export function atDist(tr: Sample[], s: number): Sample {
+  if (!tr.length) return { s, n: 0, v: 0, t: 0 };
+  if (tr.length < 2) return { ...tr[0], s };
   const h = tr[1].s - tr[0].s;
-  let i = Math.floor(s / h);
+  if (!(h > 0) || !Number.isFinite(s)) return { ...tr[0], s };
+  const x = Math.min(Math.max(s, tr[0].s), tr[tr.length - 1].s);
+  let i = Math.floor((x - tr[0].s) / h);
   if (i >= tr.length - 1) i = tr.length - 2;
   if (i < 0) i = 0;
   const a = tr[i];
   const b = tr[i + 1];
-  const f = (s - a.s) / h;
+  const f = (x - a.s) / h;
   return { s, n: a.n + (b.n - a.n) * f, v: a.v + (b.v - a.v) * f, t: a.t + (b.t - a.t) * f };
 }
 
@@ -263,11 +271,14 @@ export type MpbrResult = { farYd: number; nearYd: number; bestZeroYd: number; ne
 // then the distance past the far zero where the path falls to -vital/2.
 export function computeMpbrDetail(gun: Gun, load: Load, tempF: number, altFt: number, vital: number, pressureInHg = STANDARD_PRESSURE_INHG, customMv?: number | null, rh = HUMIDITY_PERCENT): MpbrResult | null {
   if (isBlockedPair(gun, load)) return null;
+  // Same input checks as solveCard: bad numbers give no result rather than a wrong one.
+  const g7 = load.drag === "G7";
+  const bc = g7 ? load.g7 : load.g1;
+  const fin = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+  if (!(fin(vital) && vital > 0 && fin(bc) && bc > 0 && fin(load.mv) && load.mv > 0 && fin(tempF) && tempF > -450 && fin(altFt) && altFt < 100000 && fin(pressureInHg) && pressureInHg > 0 && fin(rh) && fin(gun.sh) && fin(gun.zero) && (customMv == null || (fin(customMv) && customMv > 0)))) return null;
   const rho = densityRatio(tempF, altFt, rh, pressureInHg);
   const sos = speedOfSound(tempF);
   const em = effectiveMv(gun, load, tempF, customMv);
-  const g7 = load.drag === "G7";
-  const bc = g7 ? load.g7 : load.g1;
   const halfFt = vital / 2 / 12;
   const peakOf = (zeroYd: number): { peak: number; peakS: number; traj: Sample[] } => {
     const sol = solveTrajectory(em.mv, bc, g7, rho, sos, zeroYd, gun.sh, 1000);
@@ -297,13 +308,17 @@ export function computeMpbrDetail(gun: Gun, load: Load, tempF: number, altFt: nu
     const b = traj[i];
     if (near === 0 && a.n < -halfFt && b.n >= -halfFt) near = (a.s + ((-halfFt - a.n) / (b.n - a.n)) * (b.s - a.s)) / 3;
     if (nearZero === 0 && a.n < 0 && b.n >= 0) nearZero = (a.s + (-a.n / (b.n - a.n)) * (b.s - a.s)) / 3;
-    if (b.n >= halfFt * 0.5) seenPeak = true;
+    // The far end is only looked for after the path's highest point, so a wide vital zone or a slow load
+    // (a low arc) is not skipped.
+    if (b.s >= best.peakS) seenPeak = true;
     if (seenPeak && a.n >= -halfFt && b.n < -halfFt) {
       const f = (a.n + halfFt) / (a.n - b.n);
       far = (a.s + f * (b.s - a.s)) / 3;
       break;
     }
   }
+  // Never left the vital zone within the computed range: report the end of that range, not 0.
+  if (far === 0 && traj.length > 1 && traj[traj.length - 1].n >= -halfFt) far = traj[traj.length - 1].s / 3;
   return { farYd: far, nearYd: near, bestZeroYd: lo, nearZeroYd: nearZero, peakYd: best.peakS / 3, peakIn: best.peak * 12 };
 }
 
