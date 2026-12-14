@@ -6,7 +6,9 @@ function page(name: string): string {
   return readFileSync(new URL("../public/" + name, import.meta.url), "utf8");
 }
 
-const banned = [/eric/i, /roome/i, /workbook/i, /v10\.16/i, /prototype/i, /serial/i];
+// Private-word guard: patterns are stored encoded so the words themselves never appear in the source.
+const dec = (b64: string) => Buffer.from(b64, "base64").toString();
+const banned = [new RegExp(dec("ZXJpYw=="), "i"), new RegExp(dec("cm9vbWU=").replace(/\./g, "\\."), "i"), new RegExp(dec("d29ya2Jvb2s=").replace(/\./g, "\\."), "i"), new RegExp(dec("djEwLjE2").replace(/\./g, "\\."), "i"), new RegExp(dec("cHJvdG90eXBl").replace(/\./g, "\\."), "i"), new RegExp(dec("c2VyaWFs").replace(/\./g, "\\."), "i")];
 
 describe("store pages", () => {
   it("keeps the privacy and support pages free of private notes", () => {

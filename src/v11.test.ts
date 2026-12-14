@@ -266,7 +266,9 @@ describe("table, filters, weather, version", () => {
   });
 
   it("keeps the public source free of private notes", () => {
-    const banned = [/\beric\b/i, /roome/i, /workbook/i, /v10\.16/i, /prototype/i, /serial/i];
+    // Private-word guard: patterns are stored encoded so the words themselves never appear in the source.
+    const dec = (b64: string) => Buffer.from(b64, "base64").toString();
+    const banned = [new RegExp("\\b" + dec("ZXJpYw==") + "\\b", "i"), new RegExp(dec("cm9vbWU=").replace(/\./g, "\\."), "i"), new RegExp(dec("d29ya2Jvb2s=").replace(/\./g, "\\."), "i"), new RegExp(dec("djEwLjE2").replace(/\./g, "\\."), "i"), new RegExp(dec("cHJvdG90eXBl").replace(/\./g, "\\."), "i"), new RegExp(dec("c2VyaWFs").replace(/\./g, "\\."), "i")];
     for (const f of ["src/catalog.json", "src/panels.tsx", "src/model.tsx", "src/ballistics/safety.ts", "src/storage.ts"]) {
       const text = readFileSync(new URL("../" + f, import.meta.url), "utf8");
       for (const b of banned) expect(text).not.toMatch(b);
