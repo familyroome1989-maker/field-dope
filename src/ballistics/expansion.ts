@@ -6,7 +6,7 @@ import type { Load } from "./catalog";
  * premium: bonded, partitioned or monolithic copper. dgExpanding: heavy dangerous-game expanding.
  * solid: non-expanding solids. nonHunting: FMJ, target and match bullets.
  */
-export type BulletClass = "varmint" | "standard" | "premium" | "dgExpanding" | "solid" | "nonHunting";
+export type BulletClass = "varmint" | "standard" | "premium" | "dgExpanding" | "solid" | "nonHunting" | "rimfireSolid";
 
 export type BulletLine = {
   id: string;
@@ -61,10 +61,14 @@ export const BULLET_LINES = {
   berger: L("berger", "Berger hunting bullet", "standard", 2000, null, false, "No maker figure found (estimate)"),
   bonded: L("bonded", "Bonded soft point (Power Max, Federal Bonded)", "premium", 1900, null, false, "No maker figure found (estimate)"),
   softPoint: L("softPoint", "Cup-and-core soft point", "standard", 2000, null, false, "No maker figure found (estimate)"),
+  rimfireSolid: L("rimfireSolid", "Rimfire solid (round nose, LRN, solid)", "rimfireSolid", 0, null, true, "Non-expanding; suitable for small game only"),
+  straightWallSoftPoint: L("straightWallSoftPoint", "Traditional jacketed soft point (straight-wall cartridge)", "standard", 1500, null, false, "Estimate: straight-wall soft points typically begin opening near 1,500 fps; ~1,700 fps for full mushrooming."),
 } as const satisfies Record<string, BulletLine>;
 
 const RIMFIRE = new Set([".22LR", ".22WMR", ".17HMR"]);
 const HANDGUN = new Set(["9mm", ".45ACP", "10mm", ".357Mag", ".44Mag"]);
+/** Straight-wall (and near straight-wall) rifle cartridges in the catalog. */
+export const STRAIGHT_WALL = new Set([".350Leg", ".400Leg", ".450BM", ".444Marlin", ".45-70", ".360BH", ".44Mag", ".357Mag"]);
 
 /** Which bullet line a load belongs to (by bullet type, caliber, and name). Unknown loads get the conservative soft-point estimate. */
 export function bulletLineFor(load: Pick<Load, "name" | "cal" | "bullet">): BulletLine {
@@ -72,9 +76,14 @@ export function bulletLineFor(load: Pick<Load, "name" | "cal" | "bullet">): Bull
   const B = BULLET_LINES;
   if (load.bullet === "solid" || /solid core|sledgehammer|\bdgs\b/i.test(n)) return B.solid;
   if (/v-max|vmax|\bntx\b|varmint/i.test(n)) return B.varmint;
-  if (load.bullet === "fmj" || load.bullet === "target") return B.nonHunting;
+  if (load.bullet === "fmj" || load.bullet === "target") return RIMFIRE.has(load.cal) ? B.rimfireSolid : B.nonHunting;
   if (RIMFIRE.has(load.cal)) return B.rimfire;
-  if (HANDGUN.has(load.cal)) return /\bxtp\b/i.test(n) ? B.xtp : B.handgun;
+  if (HANDGUN.has(load.cal)) {
+    if (/fusion/i.test(n)) return /fusion tipped/i.test(n) ? B.fusionTipped : B.fusion;
+    // Traditional jacketed soft points in .357 Mag / .44 Mag use the straight-wall soft-point estimate.
+    if (STRAIGHT_WALL.has(load.cal) && !/fusion|tip|bonded/i.test(n) && /\bjsp\b|soft point|\bsp\b|\bsprn\b/i.test(n) && !/hollow|\bjhp\b|\bsjhp\b/i.test(n)) return B.straightWallSoftPoint;
+    return /\bxtp\b/i.test(n) ? B.xtp : B.handgun;
+  }
   if (/terminal ascent/i.test(n)) return B.terminalAscent;
   if (/trophy bonded tip/i.test(n)) return B.trophyBondedTip;
   if (/bear claw/i.test(n)) return B.bearClaw;
@@ -99,6 +108,8 @@ export function bulletLineFor(load: Pick<Load, "name" | "cal" | "bullet">): Bull
   if (/ballistic tip/i.test(n)) return B.ballisticTip;
   if (/berger/i.test(n)) return B.berger;
   if (/bonded|power max/i.test(n)) return B.bonded;
+  // Traditional (plain, not tipped) jacketed soft points in straight-wall cartridges: estimated 1,500 fps.
+  if (STRAIGHT_WALL.has(load.cal) && !/tip|deer season|hollow|\bhp\b/i.test(n)) return B.straightWallSoftPoint;
   return B.softPoint;
 }
 
@@ -142,7 +153,7 @@ export function expansionBand(info: ExpansionInfo, impactFps: number, userMin: n
 /** Plain words describing where the default comes from, for the UI. */
 export function expansionSourceText(info: ExpansionInfo): string {
   if (!info.expands) return info.line.label + ": not an expanding bullet.";
-  const what = info.estimate ? "Estimate: no maker figure found. Conservative " + info.floor + " fps used" : "Maker's minimum " + info.floor + " fps (" + info.line.source + ")";
+  const what = info.estimate ? (info.line.id === "straightWallSoftPoint" ? info.line.source : "Estimate: no maker figure found. Conservative " + info.floor + " fps used") : "Maker's minimum " + info.floor + " fps (" + info.line.source + ")";
   return info.line.label + ". " + what + "; app default " + info.appMin + " fps adds a safety margin. Expansion is tested in gel or water and is never guaranteed in an animal.";
 }
 
@@ -166,6 +177,7 @@ export function gameGroup(gameClass: string): GameGroup {
 
 /** Reason a bullet class is unsuitable for a species group at any velocity, or null. */
 export function classUnsuitable(cls: BulletClass, group: GameGroup): string | null {
+  if (cls === "rimfireSolid") return group === "small" ? null : "Rimfire solid (non-expanding): suitable for small game only";
   if (cls === "nonHunting") return "FMJ, target, or match bullet: not made for game";
   if (cls === "varmint" && group !== "small") return "Varmint bullet: built to break up fast, not enough penetration for this animal";
   if (cls === "standard" && (group === "dangerous" || group === "heavyDangerous")) return "Standard cup-and-core bullet: not built for dangerous game";

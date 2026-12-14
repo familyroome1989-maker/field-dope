@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { ALL_CALIBERS, GAME, GUNS, LOADS, compatibleLoads, customGun, customLoad, gunById, isChamberBlocked, loadById, type Gun } from "./catalog";
+import { ALL_CALIBERS, GAME, GUNS, LOADS, XPR_ID, POWER_SHOK_ID, compatibleLoads, customGun, customLoad, gunById, isChamberBlocked, loadById, type Gun } from "./catalog";
 import { CARTRIDGE_STANDARDS } from "./standards";
 import { CHAMBER_BLOCK_REASON, checkPair, dopeAllowed, pressureLimits, saamiCeiling, speedCaution } from "./safety";
-import { BULLET_LINES, appMinFor, bulletLineFor, classUnsuitable, expansionBand, expansionInfo, gameGroup, userMinCaution } from "./expansion";
+import { BULLET_LINES, appMinFor, bulletLineFor, classUnsuitable, expansionBand, expansionInfo, expansionSourceText, gameGroup, userMinCaution } from "./expansion";
 import { evaluateSuitability } from "./suitability";
 import { computeMpbrDetail, effectiveMv, solveCard, trueMuzzleVelocity } from "./solver";
 import { sanitizeCustomGuns, sanitizeSafe } from "../storage";
@@ -306,7 +306,7 @@ describe("DOPE CSV expansion column", () => {
 
 describe("line table sanity", () => {
   it("every line has a floor of 0 only when it does not expand", () => {
-    for (const l of Object.values(BULLET_LINES)) expect(l.floor === 0).toBe(l.cls === "solid" || l.cls === "nonHunting");
+    for (const l of Object.values(BULLET_LINES)) expect(l.floor === 0).toBe(l.cls === "solid" || l.cls === "nonHunting" || l.cls === "rimfireSolid");
   });
   it("keeps effectiveMv untouched by the new checks", () => {
     const g: Gun = gunById("f-001");
@@ -314,3 +314,61 @@ describe("line table sanity", () => {
     expect(effectiveMv(g, l, 59).source).toBe("catalog");
   });
 });
+
+describe("rimfire solids and straight-wall soft points", () => {
+  const verdict = (gunId: string, loadId: string, species: string) => evaluateSuitability(gunById(gunId), loadById(loadId)!, 59, 0, 50).find((r) => r.name === species)!;
+
+  it("treats rimfire solids as suitable for small game only", () => {
+    for (const id of ["a-180", "a-039", "a-183", "a-189", "a-190", "a-194"]) {
+      expect(expansionInfo(loadById(id)!).line.cls, id).toBe("rimfireSolid");
+    }
+    // Rimfire varmint tips stay varmint bullets.
+    expect(expansionInfo(loadById("a-036")!).line.cls).toBe("varmint");
+    for (const sp of ["Squirrel", "Rabbit / Hare"]) {
+      expect(verdict("f-080", "a-180", sp).verdict, sp).not.toBe("Not Recommended (Wrong Bullet)");
+      expect(verdict("f-080", "a-180", sp).verdict.startsWith("Recommended"), sp).toBe(true);
+    }
+    for (const sp of ["Whitetail Deer", "Mule Deer"]) {
+      const row = verdict("f-080", "a-180", sp);
+      expect(row.verdict).toBe("Not Recommended (Wrong Bullet)");
+      expect(row.note).toMatch(/small game only/);
+    }
+  });
+
+  it("keeps centerfire FMJ and target bullets unsuitable on all game, and leaves the .44 solid as it was", () => {
+    expect(expansionInfo(loadById("a-001")!).line.cls).toBe("nonHunting");
+    expect(verdict("f-003", "a-001", "Prairie Dog").verdict).toBe("Not Recommended (Wrong Bullet)");
+    expect(expansionInfo(loadById("a-206")!).line.cls).toBe("solid");
+    expect(classUnsuitable("solid", "small")).not.toBeNull();
+  });
+
+  it("uses the 1,500 fps straight-wall soft-point estimate (app default 1,650), labelled as an estimate", () => {
+    for (const id of ["a-029", "a-028", "a-178", "a-298", "a-147", "a-300", "a-035"]) {
+      const l = loadById(id)!;
+      const info = expansionInfo(l);
+      expect(info.line.id, id).toBe("straightWallSoftPoint");
+      expect(info.floor).toBe(1500);
+      expect(info.estimate).toBe(true);
+      expect(l.minExp).toBe(1650);
+    }
+    expect(expansionSourceText(expansionInfo(loadById("a-029")!))).toMatch(/straight-wall soft points typically begin opening near 1,500 fps/);
+    // Bottleneck soft points keep the 2,000 fps estimate.
+    const bottle = LOADS.find((l) => l.cal === ".30-06" && expansionInfo(l).line.id === "softPoint")!;
+    expect(expansionInfo(bottle).floor).toBe(2000);
+    // Maker-published figures and other lines keep priority in straight-wall cartridges.
+    expect(expansionInfo(loadById("a-024")!).line.id).toBe("fusion");
+    expect(expansionInfo(loadById("a-201")!).line.id).toBe("fusion");
+    expect(expansionInfo(loadById("a-027")!).line.id).toBe("interlock");
+    expect(expansionInfo(loadById("a-026")!).line.id).toBe("ftx");
+    // A hollow point is not a traditional soft point.
+    expect(expansionInfo(loadById("a-135")!).line.id).toBe("softPoint");
+    // .35 Rem is bottlenecked, so it keeps the general estimate.
+    expect(expansionInfo(loadById("a-258")!).line.id).toBe("softPoint");
+  });
+
+  it("rates the XPR .350 Legend with Power-Shok deer out to 200 yd again", () => {
+    const rows = evaluateSuitability(gunById(XPR_ID), loadById(POWER_SHOK_ID)!, 59, 600, 100, 29.92, 2195, 0);
+    expect(rows.find((r) => r.name === "Whitetail Deer")!.band).toBe("0–200 yd");
+  });
+});
+

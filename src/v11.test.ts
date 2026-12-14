@@ -131,7 +131,7 @@ describe("game verdicts", () => {
     const load = loadById(POWER_SHOK_ID)!;
     const plain = evaluateSuitability(gun, load, 59, 600, 100, 29.92, 2195, 0, 50);
     const strict = evaluateSuitability(gun, load, 59, 600, 100, 29.92, 2195, 0, 50, 2150);
-    const loose = evaluateSuitability(gun, load, 59, 600, 100, 29.92, 2195, 0, 50, 1600);
+    const loose = evaluateSuitability(gun, load, 59, 600, 100, 29.92, 2195, 0, 50, 1800);
     expect(strict.some((r, i) => r.maxEth !== plain[i].maxEth || r.verdict !== plain[i].verdict)).toBe(true);
     expect(loose.some((r, i) => r.maxEth !== plain[i].maxEth || r.verdict !== plain[i].verdict)).toBe(true);
     expect(evaluateSuitability(gun, load, 59, 600, 100, 29.92, 2195, 0, 50, null)).toEqual(plain);
