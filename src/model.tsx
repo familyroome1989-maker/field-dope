@@ -199,7 +199,9 @@ export function pairState(gun: Gun, load: Load, safe: SafeData, note?: GunNote |
   const me = minExpFor(safe, load);
   let pair = withSpeedCaution(withSpeedCaution(checkPair(gun, load, safe.hpAccepted), speedCaution(gun, load, userMv, effectiveMv(gun, load, 59).mv)), userMinCaution(expansionInfo(load), me.user ? me.fps : null));
   // Std-Pressure Only firearm with a custom load whose saved, measured, or trued speed is too fast: hard block.
-  if (!pair.blocked && isCustomSpeedBlocked(gun, load, userMv)) pair = { blocked: true, blockReason: speedBlockReasonFor(load), needsDisclaimer: false, cautions: [] };
+  // Only a speed the user saved, measured, or trued counts as measured; the typed speed was already checked above.
+  const measuredMv = pairChrono(safe, gun.id, load.id, note ?? undefined);
+  if (!pair.blocked && isCustomSpeedBlocked(gun, load, measuredMv)) pair = { blocked: true, blockReason: speedBlockReasonFor(load), needsDisclaimer: false, cautions: [] };
   return { pair, ok: !pair.blocked && !pair.needsDisclaimer };
 }
 

@@ -62,6 +62,30 @@ describe("custom loads above the SAAMI ceiling on Std-Pressure Only firearms", (
     expect(fine.pair.blocked).toBe(false);
   });
 
+  it("uses the barrel-adjusted ceiling for a saved, chrono, or trued speed on a custom load", () => {
+    const short = saamiCeiling(".30-06", 150, 22)!.ceiling;
+    const full = saamiCeiling(".30-06", 150, 24)!.ceiling;
+    // Typed at a speed between the adjusted and the unadjusted limit: allowed (load-manual data).
+    const typed = customLoad(cl({ name: "150 gr handload", cal: ".30-06", wt: 150, mv: short + 30 }));
+    expect(isBlockedPair(rem742, typed)).toBe(false);
+    expect(pairState(rem742, typed, sanitizeSafe(null)).pair.blocked).toBe(false);
+    // The same speed saved from the user's own 22 in barrel: blocked.
+    const saved = { ...sanitizeSafe(null), loadData: { [rem742.id]: { [typed.id]: { chronoMv: String(short + 30) } } } };
+    expect(pairState(rem742, typed, saved).pair).toMatchObject({ blocked: true, blockReason: SAAMI_SPEED_BLOCK_REASON });
+    const trued = { ...sanitizeSafe(null), loadData: { [rem742.id]: { [typed.id]: { trueMv: String(full - 10) } } } };
+    expect(pairState(rem742, typed, trued).pair.blocked).toBe(true);
+    // A saved speed at or under the adjusted limit is not blocked.
+    const okSaved = { ...sanitizeSafe(null), loadData: { [rem742.id]: { [typed.id]: { chronoMv: String(short) } } } };
+    expect(pairState(rem742, typed, okSaved).pair.blocked).toBe(false);
+  });
+
+  it("does not apply the barrel-adjusted block to a modern firearm", () => {
+    const modern = GUNS.find((g) => g.cal === ".30-06" && !g.std)!;
+    const typed = customLoad(cl({ name: "150 gr handload", cal: ".30-06", wt: 150, mv: 2900 }));
+    const saved = { ...sanitizeSafe(null), loadData: { [modern.id]: { [typed.id]: { chronoMv: "3600" } } } };
+    expect(pairState(modern, typed, saved).pair.blocked).toBe(false);
+  });
+
   it("keeps STRONG CAUTION (not a block) for saved, chrono, or trued speeds on catalog loads", () => {
     const load = LOADS.find((l) => l.id === "a-017")!;
     const safe = { ...sanitizeSafe(null), loadData: { [rem742.id]: { [load.id]: { chronoMv: "3400" } } } };

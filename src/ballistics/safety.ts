@@ -50,12 +50,19 @@ export function speedBlockReasonFor(load: Partial<Pick<Load, "cal" | "wt">>): st
 
 /**
  * True when a Std-Pressure Only firearm (built-in, or custom and answered standard-pressure only) is paired with a
- * custom load whose speed (typed, or a speed the user later saved, measured, or trued) is too fast for it.
+ * custom load whose speed is too fast for it. The typed speed (usually load-manual data from a test barrel) uses the
+ * limit without a barrel deduction. A speed the user later saved, measured, or trued on their own barrel uses the
+ * barrel-adjusted limit.
  */
 export function isCustomSpeedBlocked(gun: Gun, load: Load, speedFps: number | null = null): boolean {
   if (load.custom !== true || gun.std === false) return false;
   if (isSpeedBlocked(gun, load)) return true;
-  return speedFps != null && speedFps > 0 && isSpeedBlocked(gun, { ...load, mv: speedFps });
+  if (speedFps == null || !(speedFps > 0) || load.hp !== false) return false;
+  // Measured from the user's own barrel: a shorter barrel gives less speed at the same pressure, so the
+  // barrel-adjusted ceiling (the caution ceiling) applies.
+  const c = saamiCeiling(load.cal, load.wt, gun.barrel);
+  if (c) return speedFps > c.ceiling;
+  return isSpeedBlocked(gun, { ...load, mv: speedFps });
 }
 
 export function checkPair(gun: Gun, load: Load, acceptedGunIds: readonly string[] = []): PairCheck {
