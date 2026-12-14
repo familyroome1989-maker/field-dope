@@ -1,4 +1,4 @@
-/** Generic, unbranded hash reticle. Draws the hold point for the current distance. */
+/** Plain, unbranded hash reticle. Draws the hold point for the current distance. */
 export function Reticle({ unit, elev, wind }: { unit: "MOA" | "MIL"; elev: number; wind: number }) {
   // Hash spacing and span in reticle units.
   const minor = unit === "MIL" ? 0.5 : 2;

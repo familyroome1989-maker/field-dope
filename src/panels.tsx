@@ -1549,7 +1549,7 @@ function ReticleTool() {
       <p className="summary">
         Put the target on the circle: {fmt(Math.abs(h.elev), 1)} {settings.adjUnit} {h.elev >= 0 ? "hold over" : "hold under"} · {fmt(Math.abs(h.windHold), 1)} {settings.adjUnit} {windSide}.
       </p>
-      <p className="hint">Generic {settings.adjUnit} hash reticle with marks every {settings.adjUnit === "MIL" ? "0.5 MIL" : "2 MOA"}. Holds assume a second-focal-plane scope at the magnification where its marks are true, or any first-focal-plane scope. Switch MOA/MIL in Settings.</p>
+      <p className="hint">Plain, unbranded {settings.adjUnit} hash reticle with marks every {settings.adjUnit === "MIL" ? "0.5 MIL" : "2 MOA"}. Holds assume a second-focal-plane scope at the magnification where its marks are true, or any first-focal-plane scope. Switch MOA/MIL in Settings.</p>
     </div>
   );
 }
