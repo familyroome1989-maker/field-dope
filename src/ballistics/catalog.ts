@@ -1,6 +1,6 @@
 import raw from "../catalog.json";
 import { expansionInfo, inferLoadKind, nameImpliesLead, type LoadKind } from "./expansion";
-import { saamiBlockCeiling, standardKey } from "./saamiLookup";
+import { calKeyText, saamiBlockCeiling, standardKey } from "./saamiLookup";
 
 export type { LoadKind };
 
@@ -68,7 +68,7 @@ export type SpeciesRow = [string, string, number, number, number, number, number
 
 /** Lower case, single spaces, no spaces next to dots or slashes: "5.56 NATO", "5.56nato" and " .223  Rem " compare equal to their plain forms. */
 function normCal(cal: string): string {
-  return cal.toLowerCase().replace(/\s+/g, " ").trim().replace(/\s*([./])\s*/g, "$1");
+  return calKeyText(cal);
 }
 
 const FAMILY_223 = new Set([".223", ".223 rem", ".223 remington", ".223rem", ".223 wylde", ".223wylde", "5.56", "5.56 nato", "5.56nato", "5.56x45", "5.56x45mm", "5.56 x 45", "5.56 x 45mm", "5.56 mm", "5.56mm"].map(normCal));
@@ -379,7 +379,7 @@ export function customLoad(d: CustomLoadData): Load {
   const kind = effectiveLoadKind(d);
   const bullet: BulletType = kind === "expanding" ? "expanding" : kind === "solid" ? "solid" : kind === "fmj" ? "fmj" : "target";
   const lead = d.lead !== false || kind === "cast" || nameImpliesLead(d.name);
-  const modernOnly = d.cal === ".45-70" && (d.modernOnly !== false || d.mv > STANDARD_4570_MAX_FPS);
+  const modernOnly = canonicalCaliber(d.cal) === ".45-70" && (d.modernOnly !== false || d.mv > STANDARD_4570_MAX_FPS);
   return { id: d.id, name: d.name, cal: d.cal, wt: d.wt, g1: d.drag === "G1" ? d.bc : d.bc * 2, g7: d.drag === "G7" ? d.bc : d.bc / 2, mv: d.mv, ref: 0, drag: d.drag, type: "Custom", bullet, hp: d.hp !== false, tc: 0.5, hunt: kind === "expanding" || kind === "solid", vital: 8, lead, modernOnly, minExp: expansionInfo({ name: d.name, cal: d.cal, bullet }).appMin, custom: true };
 }
 

@@ -359,7 +359,8 @@ export function FieldProvider({ children }: { children: ReactNode }) {
   const compareMoa = compareRaw && session.compareLoadId ? pairMoa(safe, compareRaw.id, session.compareLoadId) : null;
   const tunedCompare = compareGun && compareMoa ? { ...compareGun, group: compareMoa } : compareGun;
   const compareLoads = compareGun ? compatibleLoads(compareGun, allLoads) : [];
-  const compareLoad = compareGun ? (compareLoads.find((l) => l.id === session.compareLoadId) ?? compareLoads[0] ?? null) : null;
+  // Same as the main Ammo field: an empty compareLoadId means no compare ammo was picked.
+  const compareLoad = compareGun && session.compareLoadId ? (compareLoads.find((l) => l.id === session.compareLoadId) ?? compareLoads[0] ?? null) : null;
 
   const clampedFields: string[] = [];
   const clampField = (label: string, key: Parameters<typeof clampReport>[0], v: number | null) => {

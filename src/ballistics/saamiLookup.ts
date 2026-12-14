@@ -9,16 +9,25 @@ import { CARTRIDGE_STANDARDS } from "./standards";
  */
 export function standardKey(cal: string): string {
   if (cal in CARTRIDGE_STANDARDS) return cal;
-  const n = cal.toLowerCase().replace(/×/g, "x").replace(/\s+/g, " ").trim().replace(/\s*([./-])\s*/g, "$1");
+  const n = calKeyText(cal);
   if (n in ALIASES) return ALIASES[n];
   const bare = n.replace(/^[.\s]+/, "");
   if (bare in ALIASES) return ALIASES[bare];
   return cal.trim();
 }
 
+/**
+ * Lower case, single spaces, no spaces around dots, slashes or dashes, and no period at the end of a word
+ * (".308 Win." and "300 Win. Mag." read like ".308 Win" and "300 Win Mag"). A leading dot (".308") and a decimal
+ * point ("6.5") stay.
+ */
+export function calKeyText(cal: string): string {
+  return cal.toLowerCase().replace(/×/g, "x").replace(/['’]/g, "").replace(/\s+/g, " ").trim().replace(/\s*([./-])\s*/g, "$1").replace(/([a-z])\.(?=[a-z])/g, "$1 ").replace(/([a-z0-9])\.(?=\s|$)/g, "$1").replace(/\s+/g, " ");
+}
+
 const ALIASES: Readonly<Record<string, string>> = (() => {
   const out: Record<string, string> = {};
-  const norm = (s: string) => s.toLowerCase().replace(/×/g, "x").replace(/\s+/g, " ").trim().replace(/\s*([./-])\s*/g, "$1");
+  const norm = calKeyText;
   for (const [key, std] of Object.entries(CARTRIDGE_STANDARDS)) {
     if (!std.saami) continue;
     const full = norm(std.saami);
@@ -32,8 +41,8 @@ const ALIASES: Readonly<Record<string, string>> = (() => {
     "308 win": ".308", "308 winchester": ".308", "300 win mag": ".300WM", "300 winchester magnum": ".300WM", "300 win magnum": ".300WM",
     "7mm rem mag": "7mmRM", "7mm remington magnum": "7mmRM", "7mm-08 rem": "7mm-08", "6.5 creedmoor": "6.5CM", "6.5creedmoor": "6.5CM",
     "350 legend": ".350Leg", "400 legend": ".400Leg", "300 blackout": ".300BLK", "300 blk": ".300BLK", "300 aac blackout": ".300BLK", "300aac": ".300BLK",
-    "270 win": ".270", "243 win": ".243", "30-30 win": ".30-30", "45-70 govt": ".45-70", "45-70 gov": ".45-70", "45-70 government": ".45-70", "45 70": ".45-70",
-    "357 magnum": ".357Mag", "44 magnum": ".44Mag", "44 rem mag": ".44Mag", "22 long rifle": ".22LR", "22 lr": ".22LR", ".22 lr": ".22LR", "22 magnum": ".22WMR", "22 wmr": ".22WMR",
+    "270 win": ".270", "243 win": ".243", "30-30 win": ".30-30", "22-250 rem": ".22-250", "22-250 remington": ".22-250", "243 winchester": ".243", "270 winchester": ".270", "30-30 winchester": ".30-30", "45-70 govt": ".45-70", "45-70 gov": ".45-70", "45-70 government": ".45-70", "45 70": ".45-70",
+    "357 magnum": ".357Mag", "44 magnum": ".44Mag", "44 rem mag": ".44Mag", "22 long rifle": ".22LR", "22 lr": ".22LR", ".22 lr": ".22LR", "22 l r": ".22LR", ".22 l r": ".22LR", "22 magnum": ".22WMR", "22 wmr": ".22WMR",
     "17 hmr": ".17HMR", "9mm luger": "9mm", "9x19": "9mm", "9mm para": "9mm", "45 auto": ".45ACP", "45 acp": ".45ACP", ".45 acp": ".45ACP", "10mm auto": "10mm",
     "6.5 grendel": "6.5Grendel", "6mm creedmoor": "6mmCM", "7.62x39mm": "7.62x39", "7.62 x 39": "7.62x39", "303 british": ".303Brit", "450 bushmaster": ".450BM",
     "6.8 spc": "6.8SPC", "6.5 prc": "6.5PRC", "300 prc": ".300PRC", "7mm prc": "7mmPRC", "338 lapua": "", "224 valkyrie": ".224Valk", "6mm arc": "6mmARC",

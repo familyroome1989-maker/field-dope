@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { ALL_CALIBERS, CALIBERS, COVERAGE_TIERS, GAME, GUNS, calibersMatch, compatibleLoads, chamberFromCalLabel, customLoadSpeedCheck, type LoadSpeedCheck, is223Family, type Chamber, type CustomGunData, type CustomLoadData, type LoadKind, filterGuns, filterLoads, makerCompletion, makerCounts, type Gun, type Load } from "./ballistics/catalog";
+import { ALL_CALIBERS, CALIBERS, COVERAGE_TIERS, GAME, GUNS, calibersMatch, canonicalCaliber, compatibleLoads, chamberFromCalLabel, customLoadSpeedCheck, type LoadSpeedCheck, is223Family, type Chamber, type CustomGunData, type CustomLoadData, type LoadKind, filterGuns, filterLoads, makerCompletion, makerCounts, preferredLoad, type Gun, type Load } from "./ballistics/catalog";
 import { expansionBand, expansionInfo, expansionSourceText, isTargetOnlyLoad, userMinCaution } from "./ballistics/expansion";
 import { atDist, angularFactor, effectiveMv, fmt, losDistance, muzzleEnergy, sightCorrection, trueMuzzleVelocity, turretClicks, type DopeRow } from "./ballistics/solver";
 import { Reticle } from "./components/Reticle";
@@ -631,13 +631,14 @@ function RangeCard({ row, beyond = false }: { row: DopeRow; beyond?: boolean }) 
 function CompareTool() {
   const field = useField();
   const { compareGun, compareLoad, compareLoads, compareCard, compareSuit, compareMpbr, card, suit, mpbr, gun, load, settings, maxYd } = field;
-  if (!gun || !load || !compareGun || !compareLoad) return <p>Select a firearm on Inputs, then pick a second rifle to compare.</p>;
+  if (!gun || !load) return <p>Select a firearm and ammo on Inputs, then pick a second rifle to compare.</p>;
+  if (!compareGun) return <p>Select a firearm on Inputs, then pick a second rifle to compare.</p>;
   const row = (solved: NonNullable<typeof card> | null, at: number) => {
     if (!solved) return null;
     const p = atDist(solved.sol.traj, at * 3);
     const cross = field.windMph * Math.sin((field.windDeg * Math.PI) / 180);
     const lag = p.t - (at * 3) / solved.em.mv;
-    return { drop: p.n * 12, drift: cross * 1.46667 * lag * 12, energy: muzzleEnergy(solved === card ? load.wt : compareLoad.wt, p.v) };
+    return { drop: p.n * 12, drift: cross * 1.46667 * lag * 12, energy: muzzleEnergy(solved === card ? load.wt : compareLoad?.wt ?? 0, p.v) };
   };
   const yard = Math.min(maxYd, 300);
   // The trajectory is along the line of sight; convert the shown distance the same way the DOPE table does.
@@ -654,7 +655,13 @@ function CompareTool() {
     <div>
       <label className="field">
         <span>Compare firearm</span>
-        <select value={compareGun.id} onChange={(e) => field.setSession({ compareGunId: e.target.value })}>
+        <select value={compareGun.id} onChange={(e) => {
+          const compareGunId = e.target.value;
+          const next = field.allGuns.find((g) => g.id === compareGunId);
+          const opts = next ? compatibleLoads(next, field.allLoads) : [];
+          const keep = opts.find((l) => l.id === field.session.compareLoadId) ?? (next ? preferredLoad(next, opts) : undefined);
+          field.setSession({ compareGunId, compareLoadId: keep?.id ?? "" });
+        }}>
           {field.allGuns.map((g) => (
             <option key={g.id} value={g.id}>
               {g.name}
@@ -664,7 +671,8 @@ function CompareTool() {
       </label>
       <label className="field">
         <span>Compare ammo</span>
-        <select value={compareLoad.id} onChange={(e) => field.setSession({ compareLoadId: e.target.value })}>
+        <select value={compareLoad?.id ?? ""} onChange={(e) => field.setSession({ compareLoadId: e.target.value })}>
+          <option value="">Select ammo…</option>
           {compareLoads.map((l) => (
             <option key={l.id} value={l.id}>
               {l.name}{speedTag(field.safe, compareGun, l, field.tempF)}
@@ -672,6 +680,8 @@ function CompareTool() {
           ))}
         </select>
       </label>
+      {!compareLoad ? <p className="hint">Pick ammo to compare.</p> : (
+      <>
       {cp?.blocked ? <p className="rule std" role="alert">{cp.blockReason} No DOPE is shown for this pair.</p> : null}
       {cp && !cp.blocked && cp.needsDisclaimer ? (
         <div className="rule caution" role="alert">
@@ -705,23 +715,23 @@ function CompareTool() {
               <td>{compareLoad.name}{speedTag(field.safe, compareGun, compareLoad, field.tempF)}</td>
             </tr>
             <tr>
-              <td>Drop at {fmt(displayDist(yard, settings.distUnit), 0)}{field.incline && field.distBasis === "horizontal" ? " (horizontal)" : ""}</td>
+              <td>Drop ({dropLabel(settings.distUnit)}) at {fmt(displayDist(yard, settings.distUnit), 0)} {distLabel(settings.distUnit)}{field.incline && field.distBasis === "horizontal" ? " (horizontal)" : ""}</td>
               <td>{a ? fmt(displayDrop(a.drop, settings.distUnit), 2) : "—"}</td>
               <td>{b ? fmt(displayDrop(b.drop, settings.distUnit), 2) : "—"}</td>
             </tr>
             <tr>
-              <td>Drift</td>
+              <td>Drift ({dropLabel(settings.distUnit)})</td>
               <td>{a ? fmt(displayDrop(a.drift, settings.distUnit), 2) : "—"}</td>
               <td>{b ? fmt(displayDrop(b.drift, settings.distUnit), 2) : "—"}</td>
             </tr>
             <tr>
-              <td>Energy</td>
+              <td>Energy (ft-lb)</td>
               <td>{a ? fmt(a.energy, 0) : "—"}</td>
               <td>{b ? fmt(b.energy, 0) : "—"}</td>
             </tr>
             {settings.appMode === "hunting" ? (
             <tr>
-              <td>Point-blank</td>
+              <td>Point-blank ({distLabel(settings.distUnit)})</td>
               <td>{mpbr == null ? "—" : fmt(displayDist(mpbr, settings.distUnit), 0)}</td>
               <td>{compareMpbr == null ? "—" : fmt(displayDist(compareMpbr, settings.distUnit), 0)}</td>
             </tr>
@@ -736,6 +746,8 @@ function CompareTool() {
           </tbody>
         </table>
       </div>
+      </>
+      )}
     </div>
   );
 }
@@ -1024,7 +1036,7 @@ export function SafePanel() {
           <p className="editing-head">Editing: {editing.name}</p>
           <p className="hint">Changes save automatically.</p>
           <button type="button" className="ghost reset" onClick={() => setEditingGunId(null)}>Done</button>
-          <NoteFields gunId={editing.id} note={note} catalogZero={editing.zero} catalogSh={editing.sh} catalogClick={editing.click} catalogUnit={editing.unit} locked={field.settings.lockFirearm} />
+          <NoteFields key={editing.id} gunId={editing.id} note={note} catalogZero={editing.zero} catalogSh={editing.sh} catalogClick={editing.click} catalogUnit={editing.unit} locked={field.settings.lockFirearm} />
           <LoadTuneFields key={editing.id} gunId={editing.id} loads={compatibleLoads(editing, field.allLoads)} />
           {editing.custom ? (
             <p className="hint">To remove a firearm you added, use Delete under "3. Your own firearms and loads".</p>
@@ -1884,8 +1896,8 @@ function CustomSection() {
     if (speed.status === "refuse") return setMsg(loadSpeedMessage(speed, parseFloat(load.mv), load.hp === "yes"));
     if (!load.kind) return setMsg("Choose the bullet type.");
     if (!load.jacket) return setMsg("Answer the jacket question.");
-    if (load.cal.trim() === ".45-70" && !load.modern) return setMsg("Answer the modern lever action question.");
-    const data = sanitizeCustomLoads([{ id: newCustomId("cl"), name: load.name, cal: load.cal, wt: load.wt, bc: load.bc, drag: load.drag, mv: load.mv, hp: load.hp === "yes" || speed.status !== "ok", kind: load.kind, lead: load.jacket !== "yes", ...(load.cal.trim() === ".45-70" ? { modernOnly: load.modern !== "no" } : {}) }])[0] as CustomLoadData | undefined;
+    if (canonicalCaliber(load.cal) === ".45-70" && !load.modern) return setMsg("Answer the modern lever action question.");
+    const data = sanitizeCustomLoads([{ id: newCustomId("cl"), name: load.name, cal: load.cal, wt: load.wt, bc: load.bc, drag: load.drag, mv: load.mv, hp: load.hp === "yes" || speed.status !== "ok", kind: load.kind, lead: load.jacket !== "yes", ...(canonicalCaliber(load.cal) === ".45-70" ? { modernOnly: load.modern !== "no" } : {}) }])[0] as CustomLoadData | undefined;
     if (!data) return setMsg("Check the entries.");
     field.setSafe((prev) => ({ ...prev, customLoads: [...prev.customLoads, data] }));
     setLoad(null);
@@ -2029,7 +2041,7 @@ function CustomSection() {
             </div>
             <p className="hint">Gas-operated pistols need jacketed or plated bullets. Anything but Yes is treated as lead.</p>
           </fieldset>
-          {load.cal.trim() === ".45-70" ? (
+          {canonicalCaliber(load.cal) === ".45-70" ? (
             <fieldset className="choice">
               <legend>Is this a modern lever action only .45-70 load?</legend>
               <div className="seg" role="group">
