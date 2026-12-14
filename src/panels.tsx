@@ -1,8 +1,9 @@
 import { useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { CALIBERS, COVERAGE_TIERS, GAME, GUNS, compatibleLoads, filterGuns, filterLoads, makerCounts, type Gun, type Load } from "./ballistics/catalog";
+import { ALL_CALIBERS, CALIBERS, COVERAGE_TIERS, GAME, GUNS, compatibleLoads, type CustomGunData, type CustomLoadData, filterGuns, filterLoads, makerCounts, type Gun, type Load } from "./ballistics/catalog";
 import { atDist, angularFactor, effectiveMv, fmt, losDistance, muzzleEnergy, sightCorrection, trueMuzzleVelocity, turretClicks, type DopeRow } from "./ballistics/solver";
 import { Reticle } from "./components/Reticle";
+import { HP_DISCLAIMER, checkPair } from "./ballistics/safety";
 import { APP_BUILD, APP_VERSION } from "./version";
 import { dopeCsv, shareText } from "./exporting";
 import { VERDICT_COUNT_KEYS, evaluateSuitability, rowsForGameList, topRecommendedNames, verdictCounts, verdictTone } from "./ballistics/suitability";
@@ -11,7 +12,7 @@ import { MeasureField } from "./components/MeasureField";
 import { WindCompass } from "./components/WindCompass";
 import { applyNote, customMvFor, minExpFor, pairBaseMv, pairChrono, pairMoa, pairTrueMv, selectGun, useField, zeroFor, type SuitRow } from "./model";
 import { isNativeApp, shareNativeCard } from "./native";
-import { TABLE_RANGES, TABLE_STEPS, emptyNote, exportBackup, parseBackup, readLoadTune, writeLoadTune, type GunNote, type SafeData } from "./storage";
+import { TABLE_RANGES, TABLE_STEPS, newCustomId, sanitizeCustomGuns, sanitizeCustomLoads, emptyNote, exportBackup, parseBackup, readLoadTune, writeLoadTune, type GunNote, type SafeData } from "./storage";
 import { altLabel, displayAlt, displayDist, displayDrop, displayPressure, displayTemp, displayWind, distLabel, dropLabel, parseAlt, parseDist, parsePressure, parseTemp, parseWind, pressureLabel, tempLabel, windLabel } from "./units";
 import { FieldError, describeConditions, loadFieldConditions } from "./weather";
 
@@ -607,7 +608,7 @@ function CompareTool() {
       <label className="field">
         <span>Compare firearm</span>
         <select value={compareGun.id} onChange={(e) => field.setSession({ compareGunId: e.target.value })}>
-          {GUNS.map((g) => (
+          {field.allGuns.map((g) => (
             <option key={g.id} value={g.id}>
               {g.name}
             </option>
@@ -831,18 +832,18 @@ export function SafePanel() {
   const { safe, ready, tempF, altFt, pressure, incline } = field;
   const [editingGunId, setEditingGunId] = useState<string | null>(null);
   const [confirmRemove, setConfirmRemove] = useState(false);
-  const editing = GUNS.find((g) => g.id === editingGunId) ?? null;
+  const editing = field.allGuns.find((g) => g.id === editingGunId) ?? null;
   const note = editing ? field.noteFor(editing.id) : emptyNote();
   const inCal = GUNS.filter((g) => !safe.caliber || g.cal === safe.caliber);
   const visible = filterGuns(inCal, field.session.makerFilter, field.session.gunSearch);
-  const ownedGuns = safe.ownedIds.map((id) => GUNS.find((g) => g.id === id)).filter((g): g is (typeof GUNS)[number] => g != null);
+  const ownedGuns = [...safe.ownedIds.map((id) => GUNS.find((g) => g.id === id)).filter((g): g is (typeof GUNS)[number] => g != null), ...field.allGuns.filter((g) => g.custom)];
   const matrix = useMemo(() => {
     if (!ready) return [];
     return safe.ownedIds.map((id) => {
-      const raw = GUNS.find((g) => g.id === id);
+      const raw = field.allGuns.find((g) => g.id === id);
       if (!raw) return null;
       const shaped = applyNote(raw, safe.notes[id]);
-      const loads = compatibleLoads(shaped).filter((l) => l.hunt).slice(0, 8);
+      const loads = compatibleLoads(shaped, field.allLoads).filter((l) => l.hunt && !checkPair(shaped, l, safe.hpAccepted).needsDisclaimer).slice(0, 8);
       const covered: Record<string, boolean> = {};
       for (const tier of COVERAGE_TIERS) covered[tier] = false;
       for (const load of loads) {
@@ -918,7 +919,7 @@ export function SafePanel() {
           <p className="hint">Changes save automatically.</p>
           <button type="button" className="ghost reset" onClick={() => setEditingGunId(null)}>Done</button>
           <NoteFields gunId={editing.id} note={note} catalogZero={editing.zero} catalogSh={editing.sh} catalogClick={editing.click} catalogUnit={editing.unit} locked={field.settings.lockFirearm} />
-          <LoadTuneFields key={editing.id} gunId={editing.id} loads={compatibleLoads(editing)} />
+          <LoadTuneFields key={editing.id} gunId={editing.id} loads={compatibleLoads(editing, field.allLoads)} />
           {confirmRemove ? (
             <div className="rule std">
               <p>Remove {editing.name} from My Safe?</p>
@@ -934,6 +935,7 @@ export function SafePanel() {
       ) : (
         <p className="hint">Select a firearm to edit its saved settings.</p>
       )}
+      <CustomSection />
       {field.settings.appMode === "hunting" ? (
       <>
       <h2>Coverage</h2>
@@ -1487,7 +1489,20 @@ function PairNotice() {
   const pair = field.pair;
   if (!pair) return null;
   if (pair.blocked) return <p className="rule std" role="alert">{pair.blockReason} No DOPE is shown for this pair.</p>;
-  if (pair.needsDisclaimer) return <p className="rule caution" role="alert"><strong>CAUTION</strong>Accept the firearm's high-pressure disclaimer before DOPE is shown.</p>;
+  if (pair.needsDisclaimer && field.gun) {
+    const gunId = field.gun.id;
+    return (
+      <div className="rule caution" role="alert">
+        <strong>CAUTION: HIGH-PRESSURE LOAD</strong>
+        <p>This is a high-pressure, +P, or hyper-velocity load on a firearm you added. The app can't know what your firearm is rated for.</p>
+        <p>{HP_DISCLAIMER}</p>
+        <div className="split">
+          <button type="button" className="danger" onClick={() => field.setSafe((prev) => ({ ...prev, hpAccepted: [...new Set([...prev.hpAccepted, gunId])] }))}>I accept for this firearm</button>
+          <button type="button" className="ghost" onClick={() => field.setSession({ loadId: "" })}>Pick another load</button>
+        </div>
+      </div>
+    );
+  }
   if (!pair.cautions.length) return null;
   return (
     <div className="rule caution" role="note">
@@ -1624,6 +1639,133 @@ function MinExpField({ loadId, loads }: { loadId: string; loads: Load[] }) {
         }
       />
       <p className="hint">{me.user ? "Your value also tightens the game verdicts for this load." : "Leave blank for the default. Check the bullet maker's figure."}</p>
+    </div>
+  );
+}
+
+type GunDraft = { maker: string; model: string; cal: string; barrel: string; twist: string; sh: string; click: string; unit: "MOA" | "MIL"; zero: string; std: "" | "yes" | "no" };
+type LoadDraft = { name: string; cal: string; wt: string; bc: string; drag: "G1" | "G7"; mv: string; hp: "" | "yes" | "no" };
+const EMPTY_GUN: GunDraft = { maker: "", model: "", cal: "", barrel: "22", twist: "10", sh: "1.5", click: "0.25", unit: "MOA", zero: "100", std: "" };
+const EMPTY_LOAD: LoadDraft = { name: "", cal: "", wt: "", bc: "", drag: "G1", mv: "", hp: "" };
+
+function CustomSection() {
+  const field = useField();
+  const { safe } = field;
+  const locked = field.settings.lockFirearm;
+  const [gun, setGun] = useState<GunDraft | null>(null);
+  const [load, setLoad] = useState<LoadDraft | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  const tg = (k: keyof GunDraft) => (e: { target: { value: string } }) => setGun((d) => (d ? { ...d, [k]: e.target.value } : d));
+  const tl = (k: keyof LoadDraft) => (e: { target: { value: string } }) => setLoad((d) => (d ? { ...d, [k]: e.target.value } : d));
+  function saveGun() {
+    if (!gun) return;
+    if (!gun.model.trim() || !gun.cal.trim()) return setMsg("Enter at least a model and a caliber.");
+    if (!gun.std) return setMsg("Answer the standard-pressure question.");
+    const data = sanitizeCustomGuns([{ id: newCustomId("cg"), maker: gun.maker, model: gun.model, cal: gun.cal, barrel: gun.barrel, twist: gun.twist, sh: gun.sh, click: gun.click, unit: gun.unit, zero: gun.zero, std: gun.std === "yes" }])[0] as CustomGunData | undefined;
+    if (!data) return setMsg("Check the entries.");
+    field.setSafe((prev) => ({ ...prev, customGuns: [...prev.customGuns, data] }));
+    setGun(null);
+    setMsg("Added " + data.maker + " " + data.model + ".");
+  }
+  function saveLoad() {
+    if (!load) return;
+    if (!load.name.trim() || !load.cal.trim() || !(parseFloat(load.wt) > 0) || !(parseFloat(load.bc) > 0) || !(parseFloat(load.mv) > 0)) return setMsg("Enter name, caliber, weight, BC, and velocity.");
+    if (!load.hp) return setMsg("Answer the high-pressure question.");
+    const data = sanitizeCustomLoads([{ id: newCustomId("cl"), name: load.name, cal: load.cal, wt: load.wt, bc: load.bc, drag: load.drag, mv: load.mv, hp: load.hp === "yes" }])[0] as CustomLoadData | undefined;
+    if (!data) return setMsg("Check the entries.");
+    field.setSafe((prev) => ({ ...prev, customLoads: [...prev.customLoads, data] }));
+    setLoad(null);
+    setMsg("Added " + data.name + ".");
+  }
+  return (
+    <div>
+      <h2>Your own firearms and loads</h2>
+      <p className="hint">Added items are marked Custom, stay on this phone, and are included in backups. All safety rules apply.</p>
+      <datalist id="cal-list">{ALL_CALIBERS.map((c) => <option key={c} value={c} />)}</datalist>
+      <div className="gun-list">
+        {safe.customGuns.map((g) => (
+          <div key={g.id} className="gun-row"><div className="check-row">
+            <span>{g.maker} {g.model} · {g.cal}{g.std ? " · Std-Pressure" : ""}</span>
+            <span className="pill warn">Custom</span>
+            <button type="button" className="ghost" disabled={locked} onClick={() => field.setSafe((prev) => ({ ...prev, customGuns: prev.customGuns.filter((x) => x.id !== g.id), hpAccepted: prev.hpAccepted.filter((x) => x !== g.id), ownedIds: prev.ownedIds.filter((x) => x !== g.id) }))}>Delete</button>
+          </div></div>
+        ))}
+        {safe.customLoads.map((l) => (
+          <div key={l.id} className="gun-row"><div className="check-row">
+            <span>{l.name} · {l.cal} · {l.wt} gr · {l.drag} {l.bc} · {l.mv} fps{l.hp ? " · High-pressure" : ""}</span>
+            <span className="pill warn">Custom</span>
+            <button type="button" className="ghost" disabled={locked} onClick={() => field.setSafe((prev) => ({ ...prev, customLoads: prev.customLoads.filter((x) => x.id !== l.id) }))}>Delete</button>
+          </div></div>
+        ))}
+      </div>
+      {gun ? (
+        <div className="card-inset">
+          <h3>Add a firearm</h3>
+          <div className="split">
+            <label className="field"><span>Maker</span><input value={gun.maker} onChange={tg("maker")} /></label>
+            <label className="field"><span>Model</span><input value={gun.model} onChange={tg("model")} /></label>
+          </div>
+          <label className="field"><span>Caliber (pick or type)</span><input list="cal-list" value={gun.cal} onChange={tg("cal")} /></label>
+          <div className="split">
+            <label className="field"><span>Barrel (in)</span><input inputMode="decimal" value={gun.barrel} onChange={tg("barrel")} /></label>
+            <label className="field"><span>Twist (1 in …)</span><input inputMode="decimal" value={gun.twist} onChange={tg("twist")} /></label>
+          </div>
+          <div className="split">
+            <label className="field"><span>Sight height (in)</span><input inputMode="decimal" value={gun.sh} onChange={tg("sh")} /></label>
+            <label className="field"><span>Zero (yd)</span><input inputMode="decimal" value={gun.zero} onChange={tg("zero")} /></label>
+          </div>
+          <div className="split">
+            <label className="field"><span>Click size</span><input inputMode="decimal" value={gun.click} onChange={tg("click")} /></label>
+            <label className="field"><span>Click unit</span><select value={gun.unit} onChange={tg("unit")}><option value="MOA">MOA</option><option value="MIL">MIL</option></select></label>
+          </div>
+          <fieldset className="choice">
+            <legend>Is this an older firearm that should use standard-pressure ammunition only?</legend>
+            <div className="seg" role="group">
+              <button type="button" aria-pressed={gun.std === "yes"} onClick={() => setGun({ ...gun, std: "yes" })}>Yes</button>
+              <button type="button" aria-pressed={gun.std === "no"} onClick={() => setGun({ ...gun, std: "no" })}>No</button>
+            </div>
+            <p className="hint">Yes blocks high-pressure, +P, and hyper-velocity loads, the same as the built-in older firearms. No allows them only after you accept a one-time disclaimer.</p>
+          </fieldset>
+          <div className="split">
+            <button type="button" className="primary" onClick={saveGun}>Save firearm</button>
+            <button type="button" className="ghost" onClick={() => setGun(null)}>Cancel</button>
+          </div>
+        </div>
+      ) : null}
+      {load ? (
+        <div className="card-inset">
+          <h3>Add a load or handload</h3>
+          <label className="field"><span>Name</span><input value={load.name} onChange={tl("name")} placeholder="e.g. 165 gr handload" /></label>
+          <label className="field"><span>Caliber (pick or type)</span><input list="cal-list" value={load.cal} onChange={tl("cal")} /></label>
+          <div className="split">
+            <label className="field"><span>Bullet weight (gr)</span><input inputMode="decimal" value={load.wt} onChange={tl("wt")} /></label>
+            <label className="field"><span>Muzzle velocity (fps)</span><input inputMode="decimal" value={load.mv} onChange={tl("mv")} /></label>
+          </div>
+          <div className="split">
+            <label className="field"><span>BC</span><input inputMode="decimal" value={load.bc} onChange={tl("bc")} /></label>
+            <label className="field"><span>Drag model</span><select value={load.drag} onChange={tl("drag")}><option value="G1">G1</option><option value="G7">G7</option></select></label>
+          </div>
+          <fieldset className="choice">
+            <legend>Is this a high-pressure, +P, or hyper-velocity load?</legend>
+            <div className="seg" role="group">
+              <button type="button" aria-pressed={load.hp === "yes"} onClick={() => setLoad({ ...load, hp: "yes" })}>Yes</button>
+              <button type="button" aria-pressed={load.hp === "no"} onClick={() => setLoad({ ...load, hp: "no" })}>No</button>
+            </div>
+            <p className="hint">If unsure, answer Yes. High-pressure loads never show on standard-pressure firearms.</p>
+          </fieldset>
+          <div className="split">
+            <button type="button" className="primary" onClick={saveLoad}>Save load</button>
+            <button type="button" className="ghost" onClick={() => setLoad(null)}>Cancel</button>
+          </div>
+        </div>
+      ) : null}
+      {!gun && !load ? (
+        <div className="split">
+          <button type="button" className="ghost" disabled={locked} onClick={() => { setMsg(null); setGun({ ...EMPTY_GUN }); }}>Add firearm</button>
+          <button type="button" className="ghost" disabled={locked} onClick={() => { setMsg(null); setLoad({ ...EMPTY_LOAD }); }}>Add load</button>
+        </div>
+      ) : null}
+      {msg ? <p className="hint">{msg}</p> : null}
     </div>
   );
 }

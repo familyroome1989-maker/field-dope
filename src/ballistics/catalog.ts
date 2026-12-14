@@ -217,3 +217,32 @@ export function filterGuns(guns: Gun[], maker: string, query: string): Gun[] {
 export function filterLoads(loads: Load[], query: string): Load[] {
   return loads.filter((l) => matchesSearch(l.name + " " + l.cal + " " + l.type, query));
 }
+
+/** A firearm the user added. Stored locally and in backups. */
+export type CustomGunData = { id: string; maker: string; model: string; cal: string; barrel: number; twist: number; sh: number; click: number; unit: "MOA" | "MIL"; zero: number; std: boolean };
+/** A load or handload the user added. */
+export type CustomLoadData = { id: string; name: string; cal: string; wt: number; bc: number; drag: "G1" | "G7"; mv: number; hp: boolean };
+
+export function customGun(d: CustomGunData): Gun {
+  return { id: d.id, name: (d.maker + " " + d.model).trim(), maker: d.maker || "Custom", cal: d.cal, barrel: d.barrel, sh: d.sh, zero: d.zero, twist: d.twist, unit: d.unit, click: d.click, scope: d.click + " " + d.unit + " per click", std: d.std !== false, group: 1.5, gasPistol: false, custom: true };
+}
+
+export function customLoad(d: CustomLoadData): Load {
+  return { id: d.id, name: d.name, cal: d.cal, wt: d.wt, g1: d.drag === "G1" ? d.bc : d.bc * 2, g7: d.drag === "G7" ? d.bc : d.bc / 2, mv: d.mv, ref: 0, drag: d.drag, type: "Custom", bullet: "expanding", hp: d.hp !== false, tc: 0.5, hunt: true, vital: 8, lead: false, modernOnly: false, minExp: 0, custom: true };
+}
+
+type CustomHolder = { customGuns?: CustomGunData[]; customLoads?: CustomLoadData[] };
+
+export function libraryGuns(safe?: CustomHolder | null): Gun[] {
+  return safe?.customGuns?.length ? [...GUNS, ...safe.customGuns.map(customGun)] : GUNS;
+}
+
+export function libraryLoads(safe?: CustomHolder | null): Load[] {
+  return safe?.customLoads?.length ? [...LOADS, ...safe.customLoads.map(customLoad)] : LOADS;
+}
+
+export function findGun(id: string, safe?: CustomHolder | null): Gun | undefined {
+  return libraryGuns(safe).find((g) => g.id === id);
+}
+
+export const ALL_CALIBERS = [...new Set([...GUNS.map((g) => g.cal), ...LOADS.map((l) => l.cal)])].sort((a, b) => a.localeCompare(b));

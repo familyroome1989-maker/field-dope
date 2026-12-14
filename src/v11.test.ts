@@ -4,7 +4,8 @@ import { GUNS, LOADS, XPR_ID, POWER_SHOK_ID, calibersMatch, compatibleLoads, fil
 import { checkPair, dopeAllowed } from "./ballistics/safety";
 import { chartLabelStep, computeMpbr, computeMpbrDetail, densityAltitudeFt, dopeRows, effectiveMv, expansionLimitYd, solveCard, trueMuzzleVelocity, type CardInput } from "./ballistics/solver";
 import { evaluateSuitability } from "./ballistics/suitability";
-import { DEFAULT_SETTINGS, exportBackup, parseBackup, resolveStartupSession, sanitizeSafe, type Session } from "./storage";
+import { DEFAULT_SETTINGS, exportBackup, parseBackup, resolveStartupSession, sanitizeCustomGuns, sanitizeCustomLoads, sanitizeSafe, type Session } from "./storage";
+import { customGun, customLoad, libraryGuns, libraryLoads } from "./ballistics/catalog";
 import { LIMITS, clampTo } from "./limits";
 import { fetchWithTimeout } from "./weather";
 import { APP_BUILD, APP_VERSION } from "./version";
@@ -147,7 +148,7 @@ describe("backup restore", () => {
     expect(partial.safe.ownedIds).toEqual(["f-001"]);
     expect(partial.safe.notes["f-001"].zeroYd).toBe("200");
     expect(partial.safe.loadData["f-001"]["a-014"].chronoMv).toBe("2800");
-    expect(partial.safe.hpAccepted).toEqual(["cg-9"]);
+    expect(partial.safe.hpAccepted).toEqual([]); // no such custom firearm
     expect(partial.settings.theme).toBe("light");
     expect(partial.session.gunId).toBe("");
     const odd = parseBackup(JSON.stringify({ kind: "field-dope", settings: { theme: 7, keepAwake: "yes" }, session: { gunId: "f-014", maxRange: "9999", tableStep: "7", temp: 40 } }))!;
@@ -261,5 +262,64 @@ describe("table, filters, weather, version", () => {
       const text = readFileSync(new URL("../" + f, import.meta.url), "utf8");
       for (const b of banned) expect(text).not.toMatch(b);
     }
+  });
+});
+
+describe("custom firearms and loads", () => {
+  const raw = {
+    kind: "field-dope",
+    safe: {
+      customGuns: [
+        { id: "cg-old", maker: "Old", model: "Lever", cal: ".30-06", std: true },
+        { id: "cg-new", maker: "New", model: "Bolt", cal: ".30-06", std: false, zero: 99999 },
+        { id: "cg-nostd", maker: "Mystery", model: "Gun", cal: ".30-06" },
+        { id: "f-007", maker: "Fake", model: "Override", cal: ".30-06", std: false },
+        { id: "cg-nocal", model: "X" },
+      ],
+      customLoads: [
+        { id: "cl-hot", name: "Hot handload", cal: ".30-06", wt: 165, bc: 0.45, drag: "G1", mv: 2950, hp: true },
+        { id: "cl-mild", name: "Mild handload", cal: ".30-06", wt: 165, bc: 0.45, mv: 2600, hp: false },
+        { id: "cl-unknown", name: "Unknown", cal: ".30-06", wt: 165, bc: 0.45, mv: 2700 },
+      ],
+      hpAccepted: ["cg-old", "cg-new", "f-007"],
+    },
+    session: { gunId: "cg-old", loadId: "cl-hot" },
+  };
+
+  it("sanitises custom entries and fails safe on missing answers", () => {
+    const parsed = parseBackup(JSON.stringify(raw))!;
+    expect(parsed.safe.customGuns.map((g) => g.id)).toEqual(["cg-old", "cg-new", "cg-nostd"]);
+    expect(parsed.safe.customGuns.find((g) => g.id === "cg-nostd")!.std).toBe(true);
+    expect(parsed.safe.customGuns.find((g) => g.id === "cg-new")!.zero).toBe(1000);
+    expect(parsed.safe.customLoads.find((l) => l.id === "cl-unknown")!.hp).toBe(true);
+    expect(parsed.safe.hpAccepted).toEqual(["cg-new"]);
+    // Restored session on a standard-pressure custom gun never keeps the hot load.
+    expect(parsed.session.gunId).toBe("cg-old");
+    expect(parsed.session.loadId).not.toBe("cl-hot");
+    expect(parsed.session.loadId).not.toBe("cl-unknown");
+    expect(sanitizeCustomGuns("junk")).toEqual([]);
+    expect(sanitizeCustomLoads([null, 5, {}])).toEqual([]);
+  });
+
+  it("applies the hard block and disclaimer to custom pairs", () => {
+    const safe = sanitizeSafe(raw.safe);
+    const guns = libraryGuns(safe);
+    const pool = libraryLoads(safe);
+    expect(guns.length).toBe(GUNS.length + 3);
+    const old = guns.find((g) => g.id === "cg-old")!;
+    const modern = guns.find((g) => g.id === "cg-new")!;
+    const hot = pool.find((l) => l.id === "cl-hot")!;
+    expect(compatibleLoads(old, pool).some((l) => l.hp)).toBe(false);
+    expect(solveCard(input(old, hot))).toBeNull();
+    expect(checkPair(modern, hot, []).needsDisclaimer).toBe(true);
+    expect(checkPair(modern, hot, safe.hpAccepted).needsDisclaimer).toBe(false);
+    expect(checkPair(modern, hot, safe.hpAccepted).cautions.length).toBe(1);
+    // A hot custom load stays blocked on built-in Std-Pressure firearms.
+    expect(compatibleLoads(gunById("f-007"), pool).some((l) => l.id === "cl-hot" || l.id === "cl-unknown")).toBe(false);
+    expect(compatibleLoads(gunById("f-007"), pool).some((l) => l.id === "cl-mild")).toBe(true);
+    expect(customGun(safe.customGuns[0]).custom).toBe(true);
+    expect(customLoad(safe.customLoads[0]).custom).toBe(true);
+    const card = solveCard(input(modern, pool.find((l) => l.id === "cl-mild")!));
+    expect(card).not.toBeNull();
   });
 });

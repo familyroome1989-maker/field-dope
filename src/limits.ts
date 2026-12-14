@@ -14,6 +14,9 @@ export const LIMITS = {
   vitalIn: [2, 24],
   minExpFps: [0, 3500],
   moa: [0.1, 10],
+  barrelIn: [1, 40],
+  twistIn: [1, 60],
+  bulletGr: [10, 1000],
 } as const satisfies Record<string, readonly [number, number]>;
 
 export type LimitKey = keyof typeof LIMITS;

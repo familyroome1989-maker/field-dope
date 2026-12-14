@@ -9,6 +9,9 @@ import {
   compatibleLoads,
   gunById,
   preferredLoad,
+  findGun,
+  libraryGuns,
+  libraryLoads,
   type Gun,
   type Load,
 } from "./ballistics/catalog";
@@ -147,6 +150,8 @@ type FieldValue = {
   saveError: boolean;
   dismissSaveError: () => void;
   wakeNote: string | null;
+  allGuns: Gun[];
+  allLoads: Load[];
 };
 
 const FieldContext = createContext<FieldValue | null>(null);
@@ -188,7 +193,7 @@ export function minExpFor(safe: SafeData, load: Load): { fps: number; user: bool
 export function FieldProvider({ children }: { children: ReactNode }) {
   const [settings, setSettingsState] = useState<Settings>(() => loadSettings());
   const [safe, setSafeState] = useState<SafeData>(() => loadSafe());
-  const [session, setSessionState] = useState<Session>(() => loadSession(loadSettings()));
+  const [session, setSessionState] = useState<Session>(() => loadSession(loadSettings(), loadSafe()));
   const [compassTracking, setCompassTracking] = useState(false);
   const [saveError, setSaveError] = useState(false);
   const [wakeNote, setWakeNote] = useState<string | null>(null);
@@ -276,7 +281,9 @@ export function FieldProvider({ children }: { children: ReactNode }) {
 
   const noteFor = (id: string) => safe.notes[id] ?? emptyNote();
 
-  const rawGun = GUNS.find((g) => g.id === session.gunId) ?? null;
+  const allGuns = useMemo(() => libraryGuns(safe), [safe.customGuns]);
+  const allLoads = useMemo(() => libraryLoads(safe), [safe.customLoads]);
+  const rawGun = allGuns.find((g) => g.id === session.gunId) ?? null;
   const activeNote = rawGun ? safe.notes[rawGun.id] : undefined;
   const gun = useMemo(() => (rawGun ? applyNote(rawGun, activeNote) : null), [rawGun, activeNote]);
   const zeroYd = rawGun ? zeroFor(rawGun, activeNote) : 100;
@@ -286,24 +293,24 @@ export function FieldProvider({ children }: { children: ReactNode }) {
 
   const loads = useMemo(() => {
     if (!gun) return [];
-    const all = compatibleLoads(gun);
+    const all = compatibleLoads(gun, allLoads);
     if (!safe.caliber) return all;
     return all.filter((l) => l.cal === safe.caliber);
-  }, [gun, safe.caliber]);
+  }, [gun, safe.caliber, allLoads]);
   const ammoBlocked = gun != null && loads.length === 0;
   const load = gun ? (loads.find((l) => l.id === session.loadId) ?? loads[0] ?? null) : null;
   const pair = gun && load ? checkPair(gun, load, safe.hpAccepted) : null;
   const dopeOk = pair != null && !pair.blocked && !pair.needsDisclaimer;
 
   const guns = useMemo(() => {
-    return GUNS.filter((g) => inCaliber(g.cal, safe.caliber)).filter((g) => settings.firearmList === "library" || safe.ownedIds.includes(g.id));
-  }, [safe.caliber, safe.ownedIds, settings.firearmList]);
+    return allGuns.filter((g) => inCaliber(g.cal, safe.caliber)).filter((g) => settings.firearmList === "library" || g.custom || safe.ownedIds.includes(g.id));
+  }, [safe.caliber, safe.ownedIds, settings.firearmList, allGuns]);
 
-  const compareRaw = GUNS.find((g) => g.id === session.compareGunId) ?? null;
+  const compareRaw = allGuns.find((g) => g.id === session.compareGunId) ?? null;
   const compareGun = compareRaw ? applyNote(compareRaw, safe.notes[compareRaw.id]) : null;
   const compareMoa = compareRaw && session.compareLoadId ? pairMoa(safe, compareRaw.id, session.compareLoadId) : null;
   const tunedCompare = compareGun && compareMoa ? { ...compareGun, group: compareMoa } : compareGun;
-  const compareLoads = compareGun ? compatibleLoads(compareGun) : [];
+  const compareLoads = compareGun ? compatibleLoads(compareGun, allLoads) : [];
   const compareLoad = compareGun ? (compareLoads.find((l) => l.id === session.compareLoadId) ?? compareLoads[0] ?? null) : null;
 
   const clampedFields: string[] = [];
@@ -488,6 +495,8 @@ export function FieldProvider({ children }: { children: ReactNode }) {
     saveError,
     dismissSaveError: () => setSaveError(false),
     wakeNote,
+    allGuns,
+    allLoads,
   };
 
   return <FieldContext.Provider value={value}>{children}</FieldContext.Provider>;
@@ -504,16 +513,18 @@ export function selectGun(field: FieldValue, id: string): void {
     field.setSession({ gunId: "", loadId: "" });
     return;
   }
-  const next = gunById(id);
+  const next = findGun(id, field.safe) ?? gunById(id);
   const note = field.safe.notes[next.id];
   const shaped = applyNote(next, note);
-  const opts = compatibleLoads(shaped).filter((l) => !field.safe.caliber || l.cal === field.safe.caliber);
-  const pick = opts.find((l) => l.id === field.session.loadId) ?? preferredLoad(shaped, opts.length ? opts : undefined);
+  const pool = libraryLoads(field.safe);
+  const opts = compatibleLoads(shaped, pool).filter((l) => !field.safe.caliber || l.cal === field.safe.caliber);
+  const any = opts.length ? opts : compatibleLoads(shaped, pool);
+  const pick = any.find((l) => l.id === field.session.loadId) ?? (any.length ? preferredLoad(shaped, any) : null);
   field.setSession({
     gunId: shaped.id,
-    loadId: pick.id,
+    loadId: pick?.id ?? "",
     compareGunId: field.session.compareGunId || shaped.id,
-    compareLoadId: field.session.compareLoadId || pick.id,
+    compareLoadId: field.session.compareLoadId || pick?.id || "",
   });
 }
 

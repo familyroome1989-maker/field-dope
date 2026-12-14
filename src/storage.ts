@@ -1,4 +1,5 @@
-import { GUNS, LOADS, XPR_ID, compatibleLoads, gunById, preferredLoad } from "./ballistics/catalog";
+import { XPR_ID, compatibleLoads, gunById, libraryGuns, libraryLoads, preferredLoad, type CustomGunData, type CustomLoadData } from "./ballistics/catalog";
+import { clampTo } from "./limits";
 import type { AdjUnit, DistUnit, PressureUnit, TempUnit, WindUnit } from "./units";
 
 export const SETTINGS_KEY = "field-dope-settings";
@@ -61,6 +62,8 @@ export type SafeData = {
   minExp: Record<string, string>;
   /** Custom firearms whose one-time high-pressure disclaimer was accepted (reserved for custom firearms). */
   hpAccepted: string[];
+  customGuns: CustomGunData[];
+  customLoads: CustomLoadData[];
 };
 
 export type Session = {
@@ -128,7 +131,7 @@ export function writeGunNote(notes: Record<string, GunNote>, id: string, patch: 
   return { ...notes, [id]: { ...(notes[id] ?? emptyNote()), ...patch } };
 }
 
-export const DEFAULT_SAFE: SafeData = { ownedIds: [], caliber: null, notes: {}, myGameIds: [], loadData: {}, minExp: {}, hpAccepted: [] };
+export const DEFAULT_SAFE: SafeData = { ownedIds: [], caliber: null, notes: {}, myGameIds: [], loadData: {}, minExp: {}, hpAccepted: [], customGuns: [], customLoads: [] };
 
 export const TABLE_RANGES = [100, 200, 300, 500, 600, 800, 1000];
 export const TABLE_STEPS = [10, 25, 50, 100];
@@ -235,7 +238,10 @@ export function loadSafe(): SafeData {
 
 export function sanitizeSafe(input: unknown): SafeData {
   const raw = asObject<Partial<SafeData>>(input);
-  const ownedIds = Array.isArray(raw?.ownedIds) ? raw.ownedIds.filter((id) => GUNS.some((g) => g.id === id)) : [];
+  const customGuns = sanitizeCustomGuns(raw?.customGuns);
+  const customLoads = sanitizeCustomLoads(raw?.customLoads);
+  const known = libraryGuns({ customGuns });
+  const ownedIds = Array.isArray(raw?.ownedIds) ? raw.ownedIds.filter((id) => known.some((g) => g.id === id)) : [];
   const myGameIds = Array.isArray(raw?.myGameIds) ? raw.myGameIds.filter((id): id is string => typeof id === "string") : [];
   const legacyCalibers = (raw as { calibers?: unknown } | null)?.calibers;
   let caliber: string | null = null;
@@ -245,7 +251,7 @@ export function sanitizeSafe(input: unknown): SafeData {
   if (raw?.notes && typeof raw.notes === "object") {
     for (const [id, value] of Object.entries(raw.notes)) {
       const note = asObject<Record<string, unknown>>(value);
-      if (!GUNS.some((g) => g.id === id) || !note) continue;
+      if (!known.some((g) => g.id === id) || !note) continue;
       notes[id] = {
         zeroYd: str(note.zeroYd) ?? "",
         sightHeightIn: str(note.sightHeightIn) ?? "",
@@ -275,10 +281,11 @@ export function sanitizeSafe(input: unknown): SafeData {
   }
   const minExp: Record<string, string> = {};
   const rawMin = asObject<Record<string, unknown>>(raw?.minExp);
-  if (rawMin) for (const [id, v] of Object.entries(rawMin)) if (LOADS.some((l) => l.id === id) && str(v) != null) minExp[id] = str(v)!;
+  if (rawMin) for (const [id, v] of Object.entries(rawMin)) if (libraryLoads({ customLoads }).some((l) => l.id === id) && str(v) != null) minExp[id] = str(v)!;
   // Only custom firearms can carry a disclaimer acceptance; built-in firearms never do.
-  const hpAccepted = Array.isArray(raw?.hpAccepted) ? raw.hpAccepted.filter((id): id is string => typeof id === "string" && !GUNS.some((g) => g.id === id)) : [];
-  return { ownedIds, caliber, notes, myGameIds, loadData, minExp, hpAccepted };
+  // Only modern custom firearms can carry a disclaimer acceptance; built-in or standard-pressure ones never do.
+  const hpAccepted = Array.isArray(raw?.hpAccepted) ? raw.hpAccepted.filter((id): id is string => typeof id === "string" && customGuns.some((g) => g.id === id && g.std === false)) : [];
+  return { ownedIds, caliber, notes, myGameIds, loadData, minExp, hpAccepted, customGuns, customLoads };
 }
 
 export function readLoadTune(safe: SafeData, gunId: string, loadId: string): LoadTune {
@@ -302,16 +309,19 @@ function wrapDeg(value: unknown, fallback: number): number {
   return ((n % 360) + 360) % 360;
 }
 
-export function resolveStartupSession(settings: Settings, input: Partial<Session> | null): Session {
+export function resolveStartupSession(settings: Settings, input: Partial<Session> | null, safe?: Pick<SafeData, "customGuns" | "customLoads"> | null): Session {
   if (settings.startup === "blank") return blankSession();
   const stored = asObject<Partial<Session>>(input);
-  if (!stored?.gunId || !GUNS.some((g) => g.id === stored.gunId)) return blankSession();
-  const gun = GUNS.find((g) => g.id === stored.gunId)!;
-  const loads = compatibleLoads(gun);
-  const load = loads.find((l) => l.id === stored.loadId) ?? preferredLoad(gun);
-  const compareGun = GUNS.find((g) => g.id === stored.compareGunId) ?? gun;
-  const compareLoads = compatibleLoads(compareGun);
-  const compareLoad = compareLoads.find((l) => l.id === stored.compareLoadId) ?? preferredLoad(compareGun);
+  const guns = libraryGuns(safe);
+  const pool = libraryLoads(safe);
+  if (!stored?.gunId || !guns.some((g) => g.id === stored.gunId)) return blankSession();
+  const gun = guns.find((g) => g.id === stored.gunId)!;
+  const loads = compatibleLoads(gun, pool);
+  const load = loads.find((l) => l.id === stored.loadId) ?? loads[0];
+  if (!load) return { ...blankSession(), gunId: gun.id, compareGunId: gun.id };
+  const compareGun = guns.find((g) => g.id === stored.compareGunId) ?? gun;
+  const compareLoads = compatibleLoads(compareGun, pool);
+  const compareLoad = compareLoads.find((l) => l.id === stored.compareLoadId) ?? compareLoads[0] ?? load;
   const legacyHour = (stored as { windHour?: number }).windHour;
   const legacyWind = typeof stored.windFromDeg === "number" ? stored.windFromDeg : clockHourToDeg(Number(legacyHour));
   return {
@@ -360,8 +370,8 @@ function clockHourToDeg(hour: number): number {
   return h * 30;
 }
 
-export function loadSession(settings: Settings): Session {
-  return resolveStartupSession(settings, readJson<Partial<Session>>(SESSION_KEY));
+export function loadSession(settings: Settings, safe?: SafeData): Session {
+  return resolveStartupSession(settings, readJson<Partial<Session>>(SESSION_KEY), safe);
 }
 
 function write(key: string, value: unknown): boolean {
@@ -407,6 +417,65 @@ export function parseBackup(text: string): BackupFile | null {
   if (!raw.settings && !raw.safe && !raw.session) return null;
   const settings = sanitizeSettings(raw.settings);
   const safe = sanitizeSafe(raw.safe);
-  const session = resolveStartupSession({ ...settings, startup: "last" }, asObject<Partial<Session>>(raw.session));
+  const session = resolveStartupSession({ ...settings, startup: "last" }, asObject<Partial<Session>>(raw.session), safe);
   return { kind: "field-dope", settings, safe, session };
+}
+
+const numIn = (v: unknown, key: Parameters<typeof clampTo>[0], fallback: number): number => {
+  const n = typeof v === "number" ? v : typeof v === "string" ? parseFloat(v) : NaN;
+  return Number.isFinite(n) ? clampTo(key, n) : fallback;
+};
+const text = (v: unknown, max = 60): string => (typeof v === "string" ? v.replace(/[\u0000-\u001f]/g, "").trim().slice(0, max) : "");
+
+/** Custom firearms: ids must be "cg-…"; missing standard-pressure answer is treated as standard-pressure (blocked). */
+export function sanitizeCustomGuns(input: unknown): CustomGunData[] {
+  if (!Array.isArray(input)) return [];
+  const out: CustomGunData[] = [];
+  for (const item of input) {
+    const g = asObject<Record<string, unknown>>(item);
+    if (!g || typeof g.id !== "string" || !/^cg-[a-z0-9-]{1,40}$/i.test(g.id) || out.some((x) => x.id === g.id)) continue;
+    const cal = text(g.cal, 30);
+    if (!cal) continue;
+    out.push({
+      id: g.id,
+      maker: text(g.maker) || "Custom",
+      model: text(g.model) || "Firearm",
+      cal,
+      barrel: numIn(g.barrel, "barrelIn", 22),
+      twist: numIn(g.twist, "twistIn", 10),
+      sh: numIn(g.sh, "sightHeightIn", 1.5),
+      click: numIn(g.click, "clickValue", 0.25),
+      unit: g.unit === "MIL" ? "MIL" : "MOA",
+      zero: numIn(g.zero, "zeroYd", 100),
+      std: g.std !== false,
+    });
+  }
+  return out.slice(0, 200);
+}
+
+/** Custom loads: ids must be "cl-…"; missing high-pressure answer is treated as high-pressure. */
+export function sanitizeCustomLoads(input: unknown): CustomLoadData[] {
+  if (!Array.isArray(input)) return [];
+  const out: CustomLoadData[] = [];
+  for (const item of input) {
+    const l = asObject<Record<string, unknown>>(item);
+    if (!l || typeof l.id !== "string" || !/^cl-[a-z0-9-]{1,40}$/i.test(l.id) || out.some((x) => x.id === l.id)) continue;
+    const cal = text(l.cal, 30);
+    if (!cal) continue;
+    out.push({
+      id: l.id,
+      name: text(l.name) || "Custom load",
+      cal,
+      wt: numIn(l.wt, "bulletGr", 150),
+      bc: numIn(l.bc, "bc", 0.4),
+      drag: l.drag === "G7" ? "G7" : "G1",
+      mv: numIn(l.mv, "muzzleFps", 2700),
+      hp: l.hp !== false,
+    });
+  }
+  return out.slice(0, 300);
+}
+
+export function newCustomId(prefix: "cg" | "cl"): string {
+  return prefix + "-" + Date.now().toString(36) + "-" + Math.floor(Math.random() * 1e6).toString(36);
 }

@@ -627,3 +627,5 @@ textarea { width: 100%; font: inherit; font-size: 16px; color: inherit; backgrou
 @media (max-width: 380px) { .search-row { grid-template-columns: minmax(0, 1fr); } }
 .save-banner { margin: 8px 12px 0; }
 .version { color: var(--muted); font-size: 0.85rem; }
+.card-inset { border: 1px solid var(--line); border-radius: 12px; padding: 10px; margin: 8px 0; }
+.choice legend { white-space: normal; }
