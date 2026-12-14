@@ -36,7 +36,11 @@
         <h2>New in 1.1</h2>
         <ul>
           <li>Manufacturer filter and text search for firearms and ammo, in the full library and My Safe.</li>
-          <li>Time of flight, density altitude, and the farthest distance where the bullet still expands (rows past it are shaded).</li>
+          <li>Time of flight, density altitude, and the expansion limit: the farthest distance where impact speed stays above the bullet's minimum expansion speed (rows past it are shaded in hunting mode).</li>
+          <li>Expansion guidance by bullet line: each line uses the bullet maker's published minimum speed plus a safety margin, or a clearly labelled conservative estimate when no maker figure exists. Impact speeds are rated "expansion not expected", "marginal", or "within the maker's range". Expansion is never guaranteed.</li>
+          <li>Bullet type matched to the animal: varmint bullets on deer-size and larger game, standard cup-and-core bullets on dangerous game, solids on non-dangerous game, and FMJ or target bullets on any game are marked Not Recommended.</li>
+          <li>Speed check: a speed you save, chronograph, or true that is above the fastest speed SAAMI lists for that cartridge and bullet weight (adjusted for a shorter barrel) gets a caution. A chronograph can't measure pressure, so a lower speed doesn't prove a load is safe.</li>
+          <li>5.56 NATO ammunition is blocked in firearms chambered .223 Rem. Firearms marked 5.56 NATO or .223 Wylde accept both. A .223 or 5.56 firearm you add asks what is stamped on the barrel.</li>
           <li>DOPE table steps of 10, 25, 50, or 100 yards, out to 1,000 yards, with CSV export and Print / Save PDF.</li>
           <li>Line-of-sight or horizontal distance for angled shots.</li>
           <li>Point-blank range with your own vital-zone size and a best-zero suggestion.</li>
