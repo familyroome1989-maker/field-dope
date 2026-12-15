@@ -1,4 +1,4 @@
-import { GUNS, canonicalCaliber, type Gun, type Load } from "./catalog";
+import { LOADS, GUNS, canonicalCaliber, type Gun, type Load } from "./catalog";
 import { densityRatio, HUMIDITY_PERCENT, STANDARD_PRESSURE_INHG } from "./solver";
 
 /**
@@ -59,9 +59,58 @@ export type StabilityConditions = { tempF: number; altFt: number; pressureInHg: 
 
 export const STANDARD_CONDITIONS: StabilityConditions = { tempF: 59, altFt: 0, pressureInHg: STANDARD_PRESSURE_INHG, rh: HUMIDITY_PERCENT };
 
+/**
+ * Bullet diameter for a caliber written by the user for a custom load, from the SAAMI / CIP nominal bullet
+ * diameter. Only cartridges whose diameter is unambiguous are listed; anything else stays unknown.
+ */
+const KNOWN_DIAMETERS: Record<string, number> = {
+  "17hmr": 0.172, "17hornet": 0.172, "17wsm": 0.172,
+  "204ruger": 0.204,
+  "22lr": 0.223, "22longrifle": 0.223, "22wmr": 0.224, "22magnum": 0.224, "22hornet": 0.224, "218bee": 0.224,
+  "22-250": 0.224, "22250": 0.224, "222": 0.224, "222rem": 0.224, "223": 0.224, "223rem": 0.224, "556": 0.224, "556nato": 0.224,
+  "224valkyrie": 0.224, "220swift": 0.224, "221fireball": 0.224, "2250": 0.224,
+  "6mm": 0.243, "6mmrem": 0.243, "6mmcreedmoor": 0.243, "6mmbr": 0.243, "6mmbrnorma": 0.243, "6mmarc": 0.243, "6x47lapua": 0.243, "243": 0.243, "243win": 0.243, "240weatherby": 0.243,
+  "257roberts": 0.257, "25-06": 0.257, "2506": 0.257, "2506rem": 0.257, "25wssm": 0.257, "257weatherby": 0.257, "257weatherbymagnum": 0.257,
+  "65mm": 0.264, "65creedmoor": 0.264, "65prc": 0.264, "65grendel": 0.264, "65x55": 0.264, "65x55swedish": 0.264, "65x55se": 0.264, "65-284": 0.264, "65284": 0.264, "260": 0.264, "260rem": 0.264, "264winmag": 0.284,
+  "68spc": 0.277, "68remspec": 0.277, "270": 0.277, "270win": 0.277, "270wsm": 0.277, "270weatherby": 0.277, "270weatherbymag": 0.277, "270weatherbymagnum": 0.277,
+  "7mm": 0.284, "7mm08": 0.284, "7-08": 0.284, "7mmremmag": 0.284, "7mmprc": 0.284, "7mmwsm": 0.284, "7mmweatherby": 0.284, "7stwm": 0.284, "7x57": 0.284, "7x64": 0.284, "280": 0.284, "280rem": 0.284, "280ai": 0.284, "280ackley": 0.284, "280ackleyimproved": 0.284, "28nosler": 0.284, "7mmbackcountry": 0.284,
+  "30": 0.308, "308": 0.308, "308win": 0.308, "3006": 0.308, "3006sprg": 0.308, "3006springfield": 0.308, "3030": 0.308, "3030win": 0.308, "300wm": 0.308, "300winmag": 0.308, "300winchestermagnum": 0.308,
+  "300wsm": 0.308, "300prc": 0.308, "300savage": 0.308, "300blk": 0.308, "300blackout": 0.308, "300weatherby": 0.308, "300weatherbymagnum": 0.308, "762x51": 0.308, "762nato": 0.308, "30nosler": 0.308, "300rum": 0.308, "300wby": 0.308,
+  "762x39": 0.310, "762x39soviet": 0.310,
+  "303": 0.311, "303british": 0.311,
+  "338": 0.338, "338winmag": 0.338, "338lapua": 0.338, "338lapuamag": 0.338, "338lapuamagnum": 0.338, "338federal": 0.338, "338rum": 0.338, "338norma": 0.338, "338weathery": 0.338, "338weatherbymagnum": 0.338,
+  "9mm": 0.355, "9mmluger": 0.355, "350legend": 0.355, "357mag": 0.357, "357magnum": 0.357, "357sig": 0.355, "38special": 0.357,
+  "35rem": 0.358, "35remington": 0.358, "35whelen": 0.358, "358win": 0.358, "360buckhammer": 0.358,
+  "93x62": 0.366, "6.5x47lapua": 0.264, "762x54r": 0.311,
+  "375hh": 0.375, "375h&h": 0.375, "375h&hmag": 0.375, "375holland&holland": 0.375, "375ruger": 0.375,
+  "10mmauto": 0.400, "10mm": 0.400, "400legend": 0.4005,
+  "405win": 0.411,
+  "416rem": 0.416, "416remmag": 0.416, "416rigby": 0.416, "416weatherby": 0.416,
+  "44mag": 0.429, "44magnum": 0.429, "44remmag": 0.429, "44special": 0.429, "444marlin": 0.429,
+  "45acp": 0.451, "45auto": 0.451,
+  "450bushmaster": 0.452,
+  "45-70": 0.458, "4570": 0.458, "4570gov": 0.458, "4570government": 0.458, "458winmag": 0.458, "458lott": 0.458, "458socom": 0.458,
+};
+
+function calKeyLoose(cal: string): string {
+  return cal.toLowerCase().replace(/[\s_]+/g, "").replace(/^\./, "");
+}
+
+/** Bullet diameter (in) for a load: the catalog value, else a catalog load of the same caliber, else a known diameter for the caliber text. 0 when unknown. */
+export function diameterFor(load: Load): number {
+  if (load.dia && load.dia > 0) return load.dia;
+  const c = canonicalCaliber(load.cal);
+  const same = LOADS.find((l) => canonicalCaliber(l.cal) === c && l.dia && l.dia > 0);
+  if (same?.dia) return same.dia;
+  const k = calKeyLoose(load.cal);
+  const forms = [k, k.replace(/\./g, ""), k.replace(/[\s.\-_]/g, "")];
+  for (const f of forms) if (KNOWN_DIAMETERS[f]) return KNOWN_DIAMETERS[f];
+  return 0;
+}
+
 /** Stability for this firearm and load at this speed and air. Null when the twist or bullet diameter is unknown. */
 export function stabilityFor(gun: Gun, load: Load, velocityFps: number, cond: StabilityConditions = STANDARD_CONDITIONS): Stability | null {
-  const dia = load.dia ?? 0;
+  const dia = diameterFor(load);
   if (!(gun.twist > 0) || !(dia > 0) || !(load.wt > 0) || !(velocityFps > 0)) return null;
   const lengthIn = estimateBulletLengthIn(load.wt, dia, load.name);
   const base = millerSg(load.wt, dia, lengthIn, gun.twist);
@@ -82,10 +131,11 @@ export function factoryTwistFor(cal: string): number {
 /**
  * Whether the check applies. Factory ammunition in a barrel with a factory twist for its caliber is made to stabilize
  * there, and the length estimate is too rough to second-guess the maker, so that pair is not flagged. Custom loads,
- * and any firearm with a slower twist than the factory rifles of its caliber, are checked.
+ * firearms the user added (whose twist the user entered), and any firearm with a slower twist than the factory
+ * firearms of its caliber, are checked.
  */
 export function stabilityApplies(gun: Gun, load: Load): boolean {
-  if (load.custom) return true;
+  if (load.custom || gun.custom) return true;
   const factory = factoryTwistFor(gun.cal);
   return !(factory > 0 && gun.twist <= factory + 1e-9);
 }
@@ -102,3 +152,10 @@ export function stabilityCaution(gun: Gun, load: Load, velocityFps: number, cond
   }
   return "Marginal twist: stability is " + sg + " in a " + twist + " twist (bullet length estimated). Accuracy may suffer, more so in cold or dense air. Check your group on paper.";
 }
+
+/** True when the twist check applies to this pair but the bullet diameter is unknown, so it could not be checked. */
+export function stabilityUnknown(gun: Gun, load: Load): boolean {
+  return stabilityApplies(gun, load) && gun.twist > 0 && load.wt > 0 && !(diameterFor(load) > 0);
+}
+
+export const STABILITY_UNKNOWN_NOTE = "Twist stability couldn't be checked: the bullet diameter for this caliber isn't known.";

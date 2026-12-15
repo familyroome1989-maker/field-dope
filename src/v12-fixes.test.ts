@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { GUNS, LOADS, compatibleLoads, customLoad, isBlockedPair, loadById } from "./ballistics/catalog";
-import { dopeRows, effectiveMv, headwindFps, solveCard, type CardInput } from "./ballistics/solver";
-import { estimateBulletLengthIn, millerSg, stabilityCaution, stabilityFor } from "./ballistics/stability";
+import { dopeRows, effectiveMv, headwindFps, pointBlankAtZero, solveCard, trueMuzzleVelocity, type CardInput } from "./ballistics/solver";
+import { diameterFor, estimateBulletLengthIn, millerSg, stabilityCaution, stabilityFor, stabilityUnknown } from "./ballistics/stability";
 import { DEFAULT_SETTINGS, resolveStartupSession, type Session } from "./storage";
 import { evaluateSuitability } from "./ballistics/suitability";
 import raw from "./catalog.json";
@@ -162,5 +162,56 @@ describe("test-barrel audit", () => {
     expect(ref("a-031")).toBe(4); // Federal AE9AP: 4 in
     expect(ref("a-035")).toBe(4); // Federal AE357A: 4 in (vented)
     expect(loadById("a-029")!.ref).toBe(16);
+  });
+});
+
+describe("Gemini build 6 review", () => {
+  const tIn = (headFps: number) => ({ gun, load, tempF: 59, altFt: 0, pressureInHg: 29.92, humidity: 50, zeroYd: 100, rangeYd: 300, observed: 0, unit: "MOA" as const, headFps });
+  it("truing uses the along-range wind: a headwind day trues higher than calm for the same observed come-up", () => {
+    const calmCard = solveCard({ ...base(90), maxYd: 300 })!;
+    const observed = dopeRows({ ...base(90), maxYd: 300, stepYd: 100 }, calmCard).find((r) => r.yards === 300)!.elev;
+    const calm = trueMuzzleVelocity({ ...tIn(0), observed })!;
+    const head = trueMuzzleVelocity({ ...tIn(headwindFps(20, 0)), observed })!;
+    const tail = trueMuzzleVelocity({ ...tIn(headwindFps(20, 180)), observed })!;
+    expect(head.mv59).toBeGreaterThan(calm.mv59 + 5);
+    expect(tail.mv59).toBeLessThan(calm.mv59 - 5);
+    expect(read("src/panels.tsx")).toContain("headFps: headwindFps(field.windMph, field.windDeg) });");
+  });
+  it("point-blank at the current zero follows head and tail wind", () => {
+    const pb = (h: number) => pointBlankAtZero(gun, load, 59, 0, 6, 200, 29.92, null, 50, h)!.farYd;
+    expect(pb(headwindFps(20, 0))).toBeLessThan(pb(0));
+    expect(pb(headwindFps(20, 180))).toBeGreaterThan(pb(0));
+    expect(pb(headwindFps(20, 90))).toBeCloseTo(pb(0), 6);
+    const model = read("src/model.tsx");
+    expect(model).toContain("customMv, humidity, headFps) : null)");
+    expect(model).toContain("safe.notes[compareRaw.id]), humidity, headFps)?.farYd");
+  });
+  it("custom firearms are twist-checked even at a factory twist; factory pairs on factory guns still are not", () => {
+    const smk = LOADS.find((l) => l.id === "a-004")!;
+    const ar = GUNS.find((g) => compatibleLoads(g, LOADS).some((l) => l.id === smk.id))!;
+    expect(stabilityCaution(ar, smk, smk.mv)).toBeNull();
+    const custom = { ...ar, id: "c-gun", twist: ar.twist, custom: true };
+    const cg = { ...custom, twist: 10 };
+    expect(stabilityCaution(cg, smk, smk.mv)).not.toBeNull();
+    for (const g of GUNS) for (const l of compatibleLoads(g, LOADS)) {
+      if (isBlockedPair(g, l) || g.custom) continue;
+      expect(stabilityCaution(g, l, effectiveMv(g, l, 59).mv), g.name + " / " + l.name).toBeNull();
+    }
+  });
+  it("finds a bullet diameter for a typed custom caliber, and reports when it can't be checked", () => {
+    const mk = (cal: string, wt: number) => customLoad({ id: "u-" + cal, name: wt + " gr handload", cal, wt, bc: 0.4, drag: "G1", mv: 2600, kind: "expanding" } as Parameters<typeof customLoad>[0]);
+    expect(diameterFor(mk(".257 Roberts", 117))).toBe(0.257);
+    expect(diameterFor(mk(".338 Lapua Mag", 300))).toBe(0.338);
+    const odd = mk("Mystery caliber", 150);
+    expect(diameterFor(odd)).toBe(0);
+    expect(stabilityUnknown(gun, odd)).toBe(true);
+    expect(stabilityCaution(gun, odd, 2600)).toBeNull();
+    expect(stabilityUnknown(gun, load)).toBe(false);
+    expect(read("src/panels.tsx")).toContain("{field.twistUnchecked ? <p className=\"hint\" role=\"note\">{STABILITY_UNKNOWN_NOTE}</p> : null}");
+  });
+  it("Compare's clear button says Clear compare, and support says second-firearm compare", () => {
+    expect(read("src/panels.tsx")).toContain("✕ Clear compare");
+    expect(read("public/support.html")).toContain("a second-firearm compare");
+    expect(read("public/support.html")).not.toMatch(/rifle/i);
   });
 });

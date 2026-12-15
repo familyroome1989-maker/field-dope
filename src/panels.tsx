@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { ALL_CALIBERS, CALIBERS, COVERAGE_TIERS, GAME, GUNS, calibersMatch, canonicalCaliber, compatibleLoads, chamberFromCalLabel, customLoadSpeedCheck, type LoadSpeedCheck, is223Family, type Chamber, type CustomGunData, type CustomLoadData, type LoadKind, filterGuns, filterLoads, makerCompletion, makerCounts, type Gun, type Load } from "./ballistics/catalog";
 import { expansionBand, expansionInfo, expansionSourceText, isTargetOnlyLoad, userMinCaution } from "./ballistics/expansion";
-import { atDist, angularFactor, effectiveMv, fmt, losDistance, muzzleEnergy, sightCorrection, trueMuzzleVelocity, turretClicks, type DopeRow } from "./ballistics/solver";
+import { atDist, angularFactor, effectiveMv, headwindFps, fmt, losDistance, muzzleEnergy, sightCorrection, trueMuzzleVelocity, turretClicks, type DopeRow } from "./ballistics/solver";
 import { Reticle } from "./components/Reticle";
 import { HP_DISCLAIMER, checkPair, savedSpeedBlock, speedEntryCheck } from "./ballistics/safety";
 import { APP_BUILD, APP_VERSION } from "./version";
@@ -13,6 +13,7 @@ import { MeasureField } from "./components/MeasureField";
 import { InfoTip } from "./components/InfoTip";
 import { InputRow, TextField } from "./components/Clear";
 import { WindCompass } from "./components/WindCompass";
+import { STABILITY_UNKNOWN_NOTE } from "./ballistics/stability";
 import { applyNote, minExpFor, pairBaseMv, pairChrono, pairMoa, pairState, pairTrueMv, selectGun, useField, zeroFor, type SuitRow } from "./model";
 import { isNativeApp, shareNativeCard } from "./native";
 import { TABLE_RANGES, TABLE_STEPS, type ThemeChoice, newCustomId, sanitizeCustomGuns, sanitizeCustomLoads, emptyNote, exportBackup, parseBackup, readLoadTune, updateCustomGun, writeLoadTune, type GunNote, type SafeData } from "./storage";
@@ -101,6 +102,7 @@ export function SetupPanel() {
       </label>
       <p className="hint">{!gun ? "Choose a firearm to see compatible loads." : ammoBlocked ? "No ammo in the current caliber filter." : filterLoads(loads, session.loadSearch).length + " of " + loads.length + " compatible loads shown"}</p>
       <PairNotice />
+      {field.twistUnchecked ? <p className="hint" role="note">{STABILITY_UNKNOWN_NOTE}</p> : null}
       {gun ? (
         <div className={gun.std ? "rule std" : "rule modern"} role="note">
           {gun.std ? "Std-Pressure Only. High-pressure, +P, and hyper-velocity loads stay hidden." : "Modern firearm. High-pressure loads are allowed."}
@@ -553,7 +555,7 @@ export function CompareTool() {
         </InputRow>
       </label>
       <button type="button" className="ghost clear-all" onClick={clearCompare} disabled={!compareGun && !compareLoad}>
-        ✕ Clear all
+        ✕ Clear compare
       </button>
       {!compareGun ? <p className="hint">Pick a firearm to compare.</p> : !compareLoad ? <p className="hint">Pick ammo to compare.</p> : (
       <>
@@ -1675,7 +1677,7 @@ export function TruingTool() {
       return;
     }
     const observed = session.trueKind === "angle" ? obs : Math.atan(parseDrop(obs, settings.distUnit) / (losDistance(rangeYd, field.incline, field.distBasis) * 36)) * angularFactor(settings.adjUnit);
-    const res = trueMuzzleVelocity({ gun, load, tempF: field.tempF, altFt: field.altFt, pressureInHg: field.pressure, humidity: field.humidity, zeroYd: field.zeroYd, rangeYd, observed, unit: settings.adjUnit, customMv: baseMv, inclineDeg: field.incline, distBasis: field.distBasis });
+    const res = trueMuzzleVelocity({ gun, load, tempF: field.tempF, altFt: field.altFt, pressureInHg: field.pressure, humidity: field.humidity, zeroYd: field.zeroYd, rangeYd, observed, unit: settings.adjUnit, customMv: baseMv, inclineDeg: field.incline, distBasis: field.distBasis, headFps: headwindFps(field.windMph, field.windDeg) });
     if (!res) {
       setMsg("No sensible speed matches that. Check the distance (it must be past your zero) and the amount.", true);
       return;

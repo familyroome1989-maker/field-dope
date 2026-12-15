@@ -18,7 +18,7 @@ import {
 } from "./ballistics/catalog";
 import { pointBlankAtZero, densityAltitudeFt, effectiveMv, headwindFps, dopeRows, driftWay, expansionLimitYd, fmt, losDistance, muzzleEnergy, num, relativeWindFrom, sightInClicks, solveCard, trajectorySeries, turretClicks, type DopeRow, type DriftWay, type PointBlank } from "./ballistics/solver";
 import { checkPair, savedSpeedBlock, speedCaution, withSpeedCaution, type PairCheck } from "./ballistics/safety";
-import { stabilityCaution } from "./ballistics/stability";
+import { stabilityCaution, stabilityUnknown } from "./ballistics/stability";
 import { expansionInfo, userMinCaution, type ExpansionInfo } from "./ballistics/expansion";
 import { clampReport, clampTo } from "./limits";
 import { refreshNativeBar, setKeepAwake } from "./native";
@@ -146,6 +146,8 @@ type FieldValue = {
   applyWeather: (conditions: import("./weather").FieldConditions) => void;
   restoreAll: (settings: Settings, safe: SafeData, session: Session) => void;
   pair: PairCheck | null;
+  /** Twist check applies but the bullet diameter is unknown: a short neutral note, not a caution. */
+  twistUnchecked: boolean;
   dopeOk: boolean;
   /** Point-blank range at the user's own zero and vital zone. */
   mpbrDetail: PointBlank | null;
@@ -408,6 +410,7 @@ export function FieldProvider({ children }: { children: ReactNode }) {
   const headFps = headwindFps(windMph, windDeg);
   // Twist-rate check: a caution only (never a block, never hides DOPE), at today's speed and air.
   const stabilityCond = { tempF, altFt, pressureInHg: pressure, rh: humidity };
+  const twistUnchecked = !!(gun && load && pair && !pair.blocked && !pair.needsDisclaimer && stabilityUnknown(gun, load));
   const pairShown = pair && gun && load && !pair.blocked ? withSpeedCaution(pair, stabilityCaution(gun, load, effectiveMv(gun, load, tempF, customMv).mv, stabilityCond)) : pair;
 
   const card = useMemo(() => {
@@ -444,7 +447,7 @@ export function FieldProvider({ children }: { children: ReactNode }) {
   }, [ready, tunedGun, load, tempF, altFt, zeroYd, pressure, customMv, incline, humidity, safe.minExp, headFps]);
 
   const counts = useMemo(() => verdictCounts(suit), [suit]);
-  const mpbrDetail = useMemo(() => (ready && dopeOk && gun && load ? pointBlankAtZero(gun, load, tempF, altFt, vital, zeroYd, pressure, customMv, humidity) : null), [ready, dopeOk, gun, load, tempF, altFt, vital, zeroYd, pressure, customMv, humidity]);
+  const mpbrDetail = useMemo(() => (ready && dopeOk && gun && load ? pointBlankAtZero(gun, load, tempF, altFt, vital, zeroYd, pressure, customMv, humidity, headFps) : null), [ready, dopeOk, gun, load, tempF, altFt, vital, zeroYd, pressure, customMv, humidity, headFps]);
   const mpbr = mpbrDetail ? mpbrDetail.farYd : null;
   const series = useMemo(() => (card ? trajectorySeries(card, maxYd) : null), [card, maxYd]);
   const densityAlt = ready ? densityAltitudeFt(tempF, altFt, humidity, pressure) : null;
@@ -485,8 +488,8 @@ export function FieldProvider({ children }: { children: ReactNode }) {
   }, [ready, compareOk, tunedCompare, compareGun, compareLoad, compareRaw, safe.notes, safe.loadData, safe.minExp, tempF, altFt, pressure, incline, humidity, headFps]);
 
   const compareMpbr = useMemo(
-    () => (ready && compareOk && compareGun && compareLoad && compareRaw ? pointBlankAtZero(compareGun, compareLoad, tempF, altFt, vital, zeroFor(compareRaw, safe.notes[compareRaw.id]), pressure, pairChrono(safe, compareRaw.id, compareLoad.id, safe.notes[compareRaw.id]), humidity)?.farYd ?? null : null),
-    [ready, compareOk, compareGun, compareLoad, compareRaw, safe, tempF, altFt, vital, pressure, humidity],
+    () => (ready && compareOk && compareGun && compareLoad && compareRaw ? pointBlankAtZero(compareGun, compareLoad, tempF, altFt, vital, zeroFor(compareRaw, safe.notes[compareRaw.id]), pressure, pairChrono(safe, compareRaw.id, compareLoad.id, safe.notes[compareRaw.id]), humidity, headFps)?.farYd ?? null : null),
+    [ready, compareOk, compareGun, compareLoad, compareRaw, safe, tempF, altFt, vital, pressure, humidity, headFps],
   );
 
   const value: FieldValue = {
@@ -563,6 +566,7 @@ export function FieldProvider({ children }: { children: ReactNode }) {
       setSessionState(nextSession);
     },
     pair: pairShown,
+    twistUnchecked,
     dopeOk,
     mpbrDetail,
     clearAll: () => {
