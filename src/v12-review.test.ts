@@ -60,7 +60,7 @@ describe("disclaimer pending: DOPE withheld is explained", () => {
     expect(html).toContain("hold-num");
   });
 
-  it("both switch-load buttons go to Rig > Rifle and clear the load", () => {
+  it("both switch-load buttons go to Rig > Firearm and clear the load", () => {
     const panels = readFileSync("src/panels.tsx", "utf8");
     expect(panels).toContain('onClick={() => field.setSession({ tab: "rig", rigView: "setup", loadId: "" })}>Pick another load</button>');
     const screens = readFileSync("src/screens.tsx", "utf8");
@@ -101,7 +101,7 @@ describe("v1.2 names in user-facing copy", () => {
       const src = readFileSync(f, "utf8");
       expect(src, f).not.toMatch(/\b(on|in) Inputs\b|Inputs tab|in Settings\b(?! Choice)|\(Settings\)|DOPE tab\b|Safe tab\b|Locked in Settings/);
     }
-    expect(readFileSync("public/support.html", "utf8")).toContain("Rig &gt; Rifle");
+    expect(readFileSync("public/support.html", "utf8")).toContain("Rig &gt; Firearm");
   });
 });
 

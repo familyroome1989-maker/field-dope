@@ -31,6 +31,7 @@ export function MeasureField({
   range,
   rangeUnit = "",
   clearable = true,
+  placeholder,
 }: {
   label: string;
   internal: string;
@@ -49,6 +50,8 @@ export function MeasureField({
   rangeUnit?: string;
   /** Show a ✕ that clears the field (default on). */
   clearable?: boolean;
+  /** Gray example text shown while the field is empty. */
+  placeholder?: string;
 }) {
   const [rangeMsg, setRangeMsg] = useState<string | null>(null);
   const [draft, setDraft] = useState<string | null>(null);
@@ -69,6 +72,7 @@ export function MeasureField({
         autoComplete="off"
         spellCheck={false}
         value={shown}
+        placeholder={placeholder}
         disabled={disabled}
         onFocus={() => { setDraft(shown); setRejected(null); }}
         onChange={(e) => { setDraft(e.target.value); setRejected(null); setRangeMsg(null); }}

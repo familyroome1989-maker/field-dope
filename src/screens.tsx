@@ -121,23 +121,25 @@ function ConditionsPills() {
 
 // ---------- shared pieces ----------
 
-/** Rifle and load on one line, with a shortcut to change them. */
+/** Firearm and load on one line, with a shortcut to change them. */
 export function RigStrip() {
   const field = useField();
   const { gun, load, settings } = field;
   return (
     <div className="rig-strip">
       <div className="rig-text">
-        <strong>{gun ? gun.name : "No rifle chosen"}</strong>
+        <strong>{gun ? gun.name : "No firearm chosen"}</strong>
         <span>
-          {load ? load.name : gun ? "No load chosen" : "Pick a rifle and load to start"}
+          {load ? load.name : gun ? "No load chosen" : "Pick a firearm and load to start"}
           {gun && load ? " · zero " + fmt(displayDist(field.zeroYd, settings.distUnit), 0) + " " + distLabel(settings.distUnit) : ""}
           {field.card && field.dopeOk ? " · " + fmt(field.card.em.mv, 0) + " fps " + (field.card.em.source === "saved" ? "chrono" : "est.") : ""}
         </span>
       </div>
-      <button type="button" className="ghost small" onClick={() => field.setSession({ tab: "rig", rigView: "setup" })}>
-        Change
-      </button>
+      {gun ? (
+        <button type="button" className="ghost small" onClick={() => field.setSession({ tab: "rig", rigView: "setup" })}>
+          Change
+        </button>
+      ) : null}
     </div>
   );
 }
@@ -175,10 +177,10 @@ function PickPrompt({ state }: { state: "pick-gun" | "pick-load" }) {
   const field = useField();
   return (
     <section className="card empty-state">
-      <p className="nosol-title">{state === "pick-gun" ? "Pick your rifle" : "Pick your load"}</p>
+      <p className="nosol-title">{state === "pick-gun" ? "Pick your firearm" : "Pick your load"}</p>
       <p className="hint">{state === "pick-gun" ? "Choose a firearm and the ammo you shoot. Field DOPE only lists loads that are safe for it." : "Choose the ammo you shoot in this firearm."}</p>
       <button type="button" className="primary" onClick={() => field.setSession({ tab: "rig", rigView: "setup" })}>
-        {state === "pick-gun" ? "Choose rifle and load" : "Choose a load"}
+        {state === "pick-gun" ? "Choose firearm and load" : "Choose a load"}
       </button>
     </section>
   );
@@ -422,7 +424,7 @@ function HoldSolution() {
         </section>
       ) : null}
       <InfoTip label="How to read the holds">
-        Holds use {settings.adjUnit}. Clicks use this rifle's {gun.click} {gun.unit} turret. UP means dial up or hold over; RIGHT means dial right or hold into the wind on the right. Trajectory is a model, so confirm on paper.
+        Holds use {settings.adjUnit}. Clicks use this firearm's {gun.click} {gun.unit} turret. UP means dial up or hold over; RIGHT means dial right or hold into the wind on the right. Trajectory is a model, so confirm on paper.
       </InfoTip>
     </>
   );
@@ -460,7 +462,7 @@ export function CardPanel() {
             {view === "table" ? <TableTool /> : null}
             {view === "chart" ? <ChartTool /> : null}
             {view === "reticle" ? <ReticleTool /> : null}
-            {gun ? <p className="hint">Holds use {settings.adjUnit}. Clicks use this rifle's {gun.click} {gun.unit} turret.</p> : null}
+            {gun ? <p className="hint">Holds use {settings.adjUnit}. Clicks use this firearm's {gun.click} {gun.unit} turret.</p> : null}
           </section>
         </>
       ) : null}
@@ -481,7 +483,7 @@ export function RigPanel() {
         label="Rig views"
         value={view}
         options={[
-          ["setup", "Rifle"],
+          ["setup", "Firearm"],
           ["safe", "My Safe"],
           ["compare", "Compare"],
           ["sight", "Sight-in"],
@@ -502,7 +504,7 @@ export function RigPanel() {
       {view === "compare" ? (
         <section className="card" aria-labelledby="compare-heading">
           <h2 id="compare-heading">Compare</h2>
-          {gun && load ? <CompareTool /> : <p className="hint">Pick a rifle and load first, then compare them with another pair.</p>}
+          {gun && load ? <CompareTool /> : <p className="hint">Pick a firearm and load first, then compare them with another pair.</p>}
         </section>
       ) : null}
       {view === "sight" ? (
@@ -510,7 +512,7 @@ export function RigPanel() {
           <PairNotice />
           <section className="card" aria-labelledby="sight-heading">
             <h2 id="sight-heading">Sight-in</h2>
-            {gun ? <SightTool /> : <p className="hint">Pick a rifle first.</p>}
+            {gun ? <SightTool /> : <p className="hint">Pick a firearm first.</p>}
           </section>
           {gun && load && field.ready && field.dopeOk ? (
             <section className="card" aria-labelledby="truing-heading">

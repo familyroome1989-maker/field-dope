@@ -146,7 +146,8 @@ describe("backup restore", () => {
     expect(parsed.session.gunId).toBe("f-080");
     expect(parsed.session.loadId).not.toBe("a-182");
     expect(loadById(parsed.session.loadId)!.hp).toBe(false);
-    expect(loadById(parsed.session.compareLoadId)!.hp).toBe(false);
+    // A blocked compare load is dropped and nothing is filled in its place.
+    expect(parsed.session.compareLoadId).toBe("");
   });
 
   it("handles old, partial, and junk backups without crashing", () => {

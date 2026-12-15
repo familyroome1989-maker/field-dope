@@ -148,7 +148,8 @@ function sessionShape(gunId: string, loadId: string): Session {
     gunId,
     loadId,
     compareGunId: gunId,
-    compareLoadId: loadId,
+    // The second Compare round starts blank.
+    compareLoadId: "",
     wind: gunId ? "10" : "",
     shootingDeg: 0,
     windFromDeg: gunId ? 90 : 0,
@@ -162,9 +163,10 @@ function sessionShape(gunId: string, loadId: string): Session {
     recommendedOnly: false,
     quickRange: "185",
     vitalIn: "6",
-    sightRange: "100",
-    sightLow: "2.5",
-    sightRight: "1",
+    // Sight-in starts blank; the screen shows gray examples only.
+    sightRange: "",
+    sightLow: "",
+    sightRight: "",
     sightVert: "low",
     sightHoriz: "right",
     weatherOverride: false,
@@ -202,7 +204,7 @@ const RIG_VIEWS: RigView[] = ["setup", "safe", "compare", "sight"];
  * Used to move a saved session to the new tabs, and listed in the What's New notes.
  */
 export const NAV_MAP: { old: string; tab: TabId; view?: RigView | CardView; label: string }[] = [
-  { old: "Inputs: firearm, ammo, zero, chrono and accuracy", tab: "rig", view: "setup", label: "Rig > Rifle" },
+  { old: "Inputs: firearm, ammo, zero, chrono and accuracy", tab: "rig", view: "setup", label: "Rig > Firearm" },
   { old: "Inputs: wind, shot angle, weather, compass", tab: "hold", label: "Conditions sheet (Hold, Card, or Rig)" },
   { old: "DOPE > Hold", tab: "hold", label: "Hold" },
   { old: "DOPE > Chart", tab: "card", view: "chart", label: "Card > Chart" },
@@ -391,7 +393,9 @@ export function resolveStartupSession(settings: Settings, input: Partial<Session
   if (!load) return { ...blankSession(), gunId: gun.id, compareGunId: gun.id };
   const compareGun = guns.find((g) => g.id === stored.compareGunId) ?? gun;
   const compareLoads = compatibleLoads(compareGun, pool);
-  const compareLoad = compareLoads.find((l) => l.id === stored.compareLoadId) ?? compareLoads[0] ?? load;
+  // Older builds auto-filled Compare with the current pair; that copy is dropped so the second round starts blank.
+  const autoFilled = compareGun.id === gun.id && stored.compareLoadId === load.id;
+  const compareLoad = autoFilled ? undefined : compareLoads.find((l) => l.id === stored.compareLoadId);
   const legacyHour = (stored as { windHour?: number }).windHour;
   const legacyWind = typeof stored.windFromDeg === "number" ? stored.windFromDeg : clockHourToDeg(Number(legacyHour));
   return {
@@ -400,7 +404,7 @@ export function resolveStartupSession(settings: Settings, input: Partial<Session
     gunId: gun.id,
     loadId: load.id,
     compareGunId: compareGun.id,
-    compareLoadId: compareLoad.id,
+    compareLoadId: compareLoad?.id ?? "",
     shootingDeg: wrapDeg(stored.shootingDeg, 0),
     windFromDeg: wrapDeg(legacyWind, 90),
     humidity: typeof stored.humidity === "string" ? stored.humidity : "50",
@@ -424,13 +428,20 @@ export function resolveStartupSession(settings: Settings, input: Partial<Session
     loadSearch: typeof stored.loadSearch === "string" ? stored.loadSearch : "",
     quickRange: str(stored.quickRange) ?? "185",
     vitalIn: str(stored.vitalIn) ?? "6",
-    sightRange: str(stored.sightRange) ?? "100",
-    sightLow: str(stored.sightLow) ?? "2.5",
-    sightRight: str(stored.sightRight) ?? "1",
+    ...sightInFields(stored),
     trueRange: str(stored.trueRange) ?? "300",
     trueObserved: str(stored.trueObserved) ?? "",
     trueKind: stored.trueKind === "drop" ? "drop" : "angle",
   };
+}
+
+/** Older builds seeded 100 / 2.5 / 1 into Sight-in. That untouched seed is dropped; anything the user typed stays. */
+function sightInFields(stored: Partial<Session>): Pick<Session, "sightRange" | "sightLow" | "sightRight"> {
+  const range = str(stored.sightRange) ?? "";
+  const low = str(stored.sightLow) ?? "";
+  const right = str(stored.sightRight) ?? "";
+  if (range === "100" && low === "2.5" && right === "1") return { sightRange: "", sightLow: "", sightRight: "" };
+  return { sightRange: range, sightLow: low, sightRight: right };
 }
 
 function clockHourToDeg(hour: number): number {

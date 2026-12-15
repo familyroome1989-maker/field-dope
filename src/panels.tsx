@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { ALL_CALIBERS, CALIBERS, COVERAGE_TIERS, GAME, GUNS, calibersMatch, canonicalCaliber, compatibleLoads, chamberFromCalLabel, customLoadSpeedCheck, type LoadSpeedCheck, is223Family, type Chamber, type CustomGunData, type CustomLoadData, type LoadKind, filterGuns, filterLoads, makerCompletion, makerCounts, preferredLoad, type Gun, type Load } from "./ballistics/catalog";
+import { ALL_CALIBERS, CALIBERS, COVERAGE_TIERS, GAME, GUNS, calibersMatch, canonicalCaliber, compatibleLoads, chamberFromCalLabel, customLoadSpeedCheck, type LoadSpeedCheck, is223Family, type Chamber, type CustomGunData, type CustomLoadData, type LoadKind, filterGuns, filterLoads, makerCompletion, makerCounts, type Gun, type Load } from "./ballistics/catalog";
 import { expansionBand, expansionInfo, expansionSourceText, isTargetOnlyLoad, userMinCaution } from "./ballistics/expansion";
 import { atDist, angularFactor, effectiveMv, fmt, losDistance, muzzleEnergy, sightCorrection, trueMuzzleVelocity, turretClicks, type DopeRow } from "./ballistics/solver";
 import { Reticle } from "./components/Reticle";
@@ -44,7 +44,7 @@ export function SetupPanel() {
 
   return (
     <section className="card" aria-labelledby="setup-heading">
-      <h2 id="setup-heading">Rifle and load</h2>
+      <h2 id="setup-heading">Firearm and load</h2>
       <ClearAllButton />
       <div className="lib-row" role="group" aria-label="Firearm library">
         <button type="button" className={settings.firearmList === "library" ? "seg-on" : "ghost"} onClick={() => field.setSettings({ firearmList: "library" })} disabled={settings.lockFirearm}>
@@ -138,7 +138,7 @@ export function SetupPanel() {
       <>
       <dl className="facts">
         <div>
-          <dt>Rifle</dt>
+          <dt>Firearm</dt>
           <dd>
             {gun.cal} · {gun.barrel} in barrel · 1:{gun.twist} twist · sight {fmt(gun.sh, 2)} in
           </dd>
@@ -499,8 +499,9 @@ export function TableTool() {
 export function CompareTool() {
   const field = useField();
   const { compareGun, compareLoad, compareLoads, compareCard, compareSuit, compareMpbr, card, suit, mpbr, gun, load, settings, maxYd } = field;
-  if (!gun || !load) return <p>Select a firearm and ammo in Rig &gt; Rifle, then pick a second rifle to compare.</p>;
-  if (!compareGun) return <p>Select a firearm in Rig &gt; Rifle, then pick a second rifle to compare.</p>;
+  if (!gun || !load) return <p>Select a firearm and ammo in Rig &gt; Firearm, then pick a second firearm to compare.</p>;
+  // The current firearm and load are always the first round; the second round starts blank and is never auto-filled.
+  const clearCompare = () => field.setSession({ compareGunId: "", compareLoadId: "" });
   const row = (solved: NonNullable<typeof card> | null, at: number) => {
     if (!solved) return null;
     const p = atDist(solved.sol.traj, at * 3);
@@ -521,34 +522,40 @@ export function CompareTool() {
   };
   return (
     <div>
+      <p className="hint">First: {gun.name} · {load.name}</p>
       <label className="field">
         <span>Compare firearm</span>
-        <select value={compareGun.id} onChange={(e) => {
-          const compareGunId = e.target.value;
-          const next = field.allGuns.find((g) => g.id === compareGunId);
-          const opts = next ? compatibleLoads(next, field.allLoads) : [];
-          const keep = opts.find((l) => l.id === field.session.compareLoadId) ?? (next ? preferredLoad(next, opts) : undefined);
-          field.setSession({ compareGunId, compareLoadId: keep?.id ?? "" });
+        <InputRow label="compare firearm" show={!!compareGun} onClear={clearCompare}>
+        <select value={compareGun?.id ?? ""} onChange={(e) => {
+          // Changing the firearm clears the compare ammo; nothing is filled in for you.
+          field.setSession({ compareGunId: e.target.value, compareLoadId: "" });
         }}>
+          <option value="">Select a firearm…</option>
           {field.allGuns.map((g) => (
             <option key={g.id} value={g.id}>
               {g.name}
             </option>
           ))}
         </select>
+        </InputRow>
       </label>
       <label className="field">
         <span>Compare ammo</span>
-        <select value={compareLoad?.id ?? ""} onChange={(e) => field.setSession({ compareLoadId: e.target.value })}>
+        <InputRow label="compare ammo" show={!!compareLoad} onClear={() => field.setSession({ compareLoadId: "" })}>
+        <select value={compareLoad?.id ?? ""} disabled={!compareGun} onChange={(e) => field.setSession({ compareLoadId: e.target.value || "" })}>
           <option value="">Select ammo…</option>
-          {compareLoads.map((l) => (
+          {compareGun ? compareLoads.map((l) => (
             <option key={l.id} value={l.id}>
               {l.name}{speedTag(field.safe, compareGun, l, field.tempF)}
             </option>
-          ))}
+          )) : null}
         </select>
+        </InputRow>
       </label>
-      {!compareLoad ? <p className="hint">Pick ammo to compare.</p> : (
+      <button type="button" className="ghost clear-all" onClick={clearCompare} disabled={!compareGun && !compareLoad}>
+        ✕ Clear all
+      </button>
+      {!compareGun ? <p className="hint">Pick a firearm to compare.</p> : !compareLoad ? <p className="hint">Pick ammo to compare.</p> : (
       <>
       {cp?.blocked ? (
         <div className="alert block" role="alert">
@@ -633,6 +640,10 @@ export function SightTool() {
   // Offsets are typed in the display unit (cm when distances are in meters) and worked in inches.
   const vertical = parseDrop(Math.abs(parseFloat(session.sightLow) || 0), settings.distUnit);
   const horizontal = parseDrop(Math.abs(parseFloat(session.sightRight) || 0), settings.distUnit);
+  // No click advice until all three fields are filled in (they start blank, with gray examples only).
+  const filled = (v: string) => v.trim() !== "" && Number.isFinite(parseFloat(v));
+  const sightReady = filled(session.sightRange) && parseFloat(session.sightRange) > 0 && filled(session.sightLow) && filled(session.sightRight);
+  const cm = dropLabel(settings.distUnit) === "cm";
   const up = sightCorrection(session.sightVert, vertical, rangeYd, gun.click, gun.unit);
   const side = sightCorrection(session.sightHoriz, horizontal, rangeYd, gun.click, gun.unit);
   return (
@@ -645,11 +656,12 @@ export function SightTool() {
         toDisplay={(n) => displayDist(n, settings.distUnit)}
         toInternal={(n) => parseDist(n, settings.distUnit)}
         onCommit={(sightRange) => field.setSession({ sightRange })}
+        placeholder="e.g. 100"
       />
       <div className="split">
         <label className="field">
           <span>Vertical offset ({dropLabel(settings.distUnit)})</span>
-          <InputRow label="vertical miss" show={session.sightLow !== ""} onClear={() => field.setSession({ sightLow: "" })}><input inputMode="decimal" value={session.sightLow} onChange={(e) => field.setSession({ sightLow: e.target.value.replace("-", "") })} /></InputRow>
+          <InputRow label="vertical miss" show={session.sightLow !== ""} onClear={() => field.setSession({ sightLow: "" })}><input inputMode="decimal" value={session.sightLow} placeholder={cm ? "e.g. 6" : "e.g. 2.5"} onChange={(e) => field.setSession({ sightLow: e.target.value.replace("-", "") })} /></InputRow>
         </label>
         <div className="seg" role="group" aria-label="High or low">
           <button type="button" aria-pressed={session.sightVert === "high"} onClick={() => field.setSession({ sightVert: "high" })}>High</button>
@@ -659,13 +671,14 @@ export function SightTool() {
       <div className="split">
         <label className="field">
           <span>Horizontal offset ({dropLabel(settings.distUnit)})</span>
-          <InputRow label="horizontal miss" show={session.sightRight !== ""} onClear={() => field.setSession({ sightRight: "" })}><input inputMode="decimal" value={session.sightRight} onChange={(e) => field.setSession({ sightRight: e.target.value.replace("-", "") })} /></InputRow>
+          <InputRow label="horizontal miss" show={session.sightRight !== ""} onClear={() => field.setSession({ sightRight: "" })}><input inputMode="decimal" value={session.sightRight} placeholder={cm ? "e.g. 2.5" : "e.g. 1"} onChange={(e) => field.setSession({ sightRight: e.target.value.replace("-", "") })} /></InputRow>
         </label>
         <div className="seg" role="group" aria-label="Right or left">
           <button type="button" aria-pressed={session.sightHoriz === "right"} onClick={() => field.setSession({ sightHoriz: "right" })}>Right</button>
           <button type="button" aria-pressed={session.sightHoriz === "left"} onClick={() => field.setSession({ sightHoriz: "left" })}>Left</button>
         </div>
       </div>
+      {!sightReady ? <p className="hint">Fill in the group distance and both offsets to see your clicks.</p> : (
       <div className="hero-holds">
         <article>
           <p>{fmt(up.clicks, 1)}</p>
@@ -676,6 +689,7 @@ export function SightTool() {
           <h3>Dial {side.dial} · {gun.click} {gun.unit}</h3>
         </article>
       </div>
+      )}
     </div>
   );
 }
@@ -940,7 +954,7 @@ export function SafePanel() {
           <table className="matrix">
             <thead>
               <tr>
-                <th>Rifle</th>
+                <th>Firearm</th>
                 {COVERAGE_TIERS.map((tier) => (
                   <th key={tier}>{tier}</th>
                 ))}
@@ -1492,7 +1506,7 @@ export function PocketCard({ labelled = true }: { labelled?: boolean }) {
 export function ClearAllButton({ onClear }: { onClear?: () => void }) {
   const field = useField();
   const s = field.session;
-  const anything = Boolean(field.safe.caliber || s.gunId || s.loadId || s.makerFilter !== "All" || s.gunSearch || s.loadSearch);
+  const anything = Boolean(field.safe.caliber || s.gunId || s.loadId || s.makerFilter !== "All" || s.gunSearch || s.loadSearch || s.sightRange || s.sightLow || s.sightRight);
   return (
     <>
       <button type="button" className="ghost clear-all" onClick={() => { field.clearAll(); onClear?.(); }} disabled={field.settings.lockFirearm || !anything}>
@@ -1679,7 +1693,7 @@ export function TruingTool() {
   return (
     <div>
       <h3>Truing</h3>
-      <p className="hint">Shoot at a known distance past your zero, then enter what it really took. The app adjusts this rifle and load's muzzle speed (stored as a 59°F value) to match.</p>
+      <p className="hint">Shoot at a known distance past your zero, then enter what it really took. The app adjusts this firearm and load's muzzle speed (stored as a 59°F value) to match.</p>
       <MeasureField label={"Known distance (" + distLabel(settings.distUnit) + ")"} internal={session.trueRange} digits={0} toDisplay={(n) => displayDist(n, settings.distUnit)} toInternal={(n) => parseDist(n, settings.distUnit)} onCommit={(trueRange) => field.setSession({ trueRange })} disabled={settings.lockFirearm} />
       <div className="seg" role="group" aria-label="What you measured">
         <button type="button" aria-pressed={session.trueKind === "angle"} onClick={() => field.setSession({ trueKind: "angle" })}>Come-up ({settings.adjUnit})</button>
@@ -1689,7 +1703,7 @@ export function TruingTool() {
       {msg ? <p className={msgBlocked ? "entry-note blocked" : "summary"} role={msgBlocked ? "alert" : "status"}>{msg}</p> : null}
       <div className="split">
         <button type="button" className="primary" onClick={run} disabled={settings.lockFirearm}>True it</button>
-        <button type="button" className="ghost" disabled={settings.lockFirearm || trued == null} onClick={() => { field.setSafe((prev) => writeLoadTune(prev, gun.id, load.id, { trueMv: undefined, trueFrom: undefined })); setMsg("Truing reset."); }}>Reset truing</button>
+        <button type="button" className="ghost" disabled={settings.lockFirearm || (trued == null && session.trueObserved === "" && session.trueRange === "")} onClick={() => { field.setSafe((prev) => writeLoadTune(prev, gun.id, load.id, { trueMv: undefined, trueFrom: undefined })); field.setSession({ trueRange: "", trueObserved: "", trueKind: "angle" }); setMsg("Truing reset."); }}>Reset truing</button>
       </div>
       <p className="hint">{trued != null ? "Trued: " + fmt(trued, 0) + " fps from " + (tune.trueFrom ?? "a field check") + "." : "Not trued yet."} Without truing: {baseMv != null ? fmt(baseMv, 0) + " fps (saved)" : "catalog estimate"}.</p>
     </div>

@@ -16,8 +16,9 @@ import {
   type Gun,
   type Load,
 } from "./ballistics/catalog";
-import { pointBlankAtZero, densityAltitudeFt, effectiveMv, dopeRows, driftWay, expansionLimitYd, fmt, losDistance, muzzleEnergy, num, relativeWindFrom, sightInClicks, solveCard, trajectorySeries, turretClicks, type DopeRow, type DriftWay, type PointBlank } from "./ballistics/solver";
+import { pointBlankAtZero, densityAltitudeFt, effectiveMv, headwindFps, dopeRows, driftWay, expansionLimitYd, fmt, losDistance, muzzleEnergy, num, relativeWindFrom, sightInClicks, solveCard, trajectorySeries, turretClicks, type DopeRow, type DriftWay, type PointBlank } from "./ballistics/solver";
 import { checkPair, savedSpeedBlock, speedCaution, withSpeedCaution, type PairCheck } from "./ballistics/safety";
+import { stabilityCaution } from "./ballistics/stability";
 import { expansionInfo, userMinCaution, type ExpansionInfo } from "./ballistics/expansion";
 import { clampReport, clampTo } from "./limits";
 import { refreshNativeBar, setKeepAwake } from "./native";
@@ -376,7 +377,7 @@ export function FieldProvider({ children }: { children: ReactNode }) {
   const tunedCompare = compareGun && compareMoa ? { ...compareGun, group: compareMoa } : compareGun;
   const compareLoads = compareGun ? compatibleLoads(compareGun, allLoads) : [];
   // Same as the main Ammo field: an empty compareLoadId means no compare ammo was picked.
-  const compareLoad = compareGun && session.compareLoadId ? (compareLoads.find((l) => l.id === session.compareLoadId) ?? compareLoads[0] ?? null) : null;
+  const compareLoad = compareGun && session.compareLoadId ? (compareLoads.find((l) => l.id === session.compareLoadId) ?? null) : null;
 
   const clampedFields: string[] = [];
   const clampField = (label: string, key: Parameters<typeof clampReport>[0], v: number | null) => {
@@ -404,6 +405,10 @@ export function FieldProvider({ children }: { children: ReactNode }) {
   const vital = clampTo("vitalIn", parseOptional(session.vitalIn) ?? 6);
   const windDeg = relativeWindFrom(session.shootingDeg || 0, session.windFromDeg || 0);
   const drift = driftWay(windDeg);
+  const headFps = headwindFps(windMph, windDeg);
+  // Twist-rate check: a caution only (never a block, never hides DOPE), at today's speed and air.
+  const stabilityCond = { tempF, altFt, pressureInHg: pressure, rh: humidity };
+  const pairShown = pair && gun && load && !pair.blocked ? withSpeedCaution(pair, stabilityCaution(gun, load, effectiveMv(gun, load, tempF, customMv).mv, stabilityCond)) : pair;
 
   const card = useMemo(() => {
     if (!ready || !gun || !load) return null;
@@ -435,8 +440,8 @@ export function FieldProvider({ children }: { children: ReactNode }) {
   const suit = useMemo(() => {
     if (!ready || !tunedGun || !load) return [];
     const me = minExpFor(safe, load);
-    return evaluateSuitability(tunedGun, load, tempF, altFt, zeroYd, pressure, customMv, incline, humidity, me.user ? me.fps : null);
-  }, [ready, tunedGun, load, tempF, altFt, zeroYd, pressure, customMv, incline, humidity, safe.minExp]);
+    return evaluateSuitability(tunedGun, load, tempF, altFt, zeroYd, pressure, customMv, incline, humidity, me.user ? me.fps : null, headFps);
+  }, [ready, tunedGun, load, tempF, altFt, zeroYd, pressure, customMv, incline, humidity, safe.minExp, headFps]);
 
   const counts = useMemo(() => verdictCounts(suit), [suit]);
   const mpbrDetail = useMemo(() => (ready && dopeOk && gun && load ? pointBlankAtZero(gun, load, tempF, altFt, vital, zeroYd, pressure, customMv, humidity) : null), [ready, dopeOk, gun, load, tempF, altFt, vital, zeroYd, pressure, customMv, humidity]);
@@ -448,7 +453,10 @@ export function FieldProvider({ children }: { children: ReactNode }) {
 
   // Same gate as the main card: blocked pairs and unaccepted custom high-pressure pairs get no DOPE.
   const compareState = compareGun && compareLoad && compareRaw ? pairState(compareGun, compareLoad, safe, safe.notes[compareRaw.id]) : null;
-  const comparePair = compareState?.pair ?? null;
+  const compareChecked = compareState?.pair ?? null;
+  const comparePair = compareChecked && compareGun && compareLoad && compareRaw && !compareChecked.blocked
+    ? withSpeedCaution(compareChecked, stabilityCaution(compareGun, compareLoad, effectiveMv(compareGun, compareLoad, tempF, pairChrono(safe, compareRaw.id, compareLoad.id, safe.notes[compareRaw.id])).mv, stabilityCond))
+    : compareChecked;
   const compareOk = compareState?.ok ?? false;
 
   const compareCard = useMemo(() => {
@@ -473,8 +481,8 @@ export function FieldProvider({ children }: { children: ReactNode }) {
   const compareSuit = useMemo(() => {
     if (!ready || !compareOk || !compareGun || !compareLoad || !compareRaw) return [];
     const me = minExpFor(safe, compareLoad);
-    return evaluateSuitability(tunedCompare ?? compareGun, compareLoad, tempF, altFt, zeroFor(compareRaw, safe.notes[compareRaw.id]), pressure, pairChrono(safe, compareRaw.id, compareLoad.id, safe.notes[compareRaw.id]), incline, humidity, me.user ? me.fps : null);
-  }, [ready, compareOk, tunedCompare, compareGun, compareLoad, compareRaw, safe.notes, safe.loadData, safe.minExp, tempF, altFt, pressure, incline, humidity]);
+    return evaluateSuitability(tunedCompare ?? compareGun, compareLoad, tempF, altFt, zeroFor(compareRaw, safe.notes[compareRaw.id]), pressure, pairChrono(safe, compareRaw.id, compareLoad.id, safe.notes[compareRaw.id]), incline, humidity, me.user ? me.fps : null, headFps);
+  }, [ready, compareOk, tunedCompare, compareGun, compareLoad, compareRaw, safe.notes, safe.loadData, safe.minExp, tempF, altFt, pressure, incline, humidity, headFps]);
 
   const compareMpbr = useMemo(
     () => (ready && compareOk && compareGun && compareLoad && compareRaw ? pointBlankAtZero(compareGun, compareLoad, tempF, altFt, vital, zeroFor(compareRaw, safe.notes[compareRaw.id]), pressure, pairChrono(safe, compareRaw.id, compareLoad.id, safe.notes[compareRaw.id]), humidity)?.farYd ?? null : null),
@@ -554,11 +562,11 @@ export function FieldProvider({ children }: { children: ReactNode }) {
       setSafeState(nextSafe);
       setSessionState(nextSession);
     },
-    pair,
+    pair: pairShown,
     dopeOk,
     mpbrDetail,
     clearAll: () => {
-      setSessionState((prev) => ({ ...prev, ...clearedSelections() }));
+      setSessionState((prev) => ({ ...prev, ...clearedSelections(), sightRange: "", sightLow: "", sightRight: "" }));
       setSafeState((prev) => clearedSafe(prev));
     },
     densityAlt,
@@ -588,7 +596,7 @@ export function useField(): FieldValue {
 
 export function selectGun(field: FieldValue, id: string): void {
   if (!id) {
-    field.setSession({ gunId: "", loadId: "" });
+    field.setSession({ gunId: "", loadId: "", compareGunId: "", compareLoadId: "" });
     return;
   }
   const next = findGun(id, field.safe) ?? gunById(id);
@@ -601,8 +609,9 @@ export function selectGun(field: FieldValue, id: string): void {
   field.setSession({
     gunId: shaped.id,
     loadId: pick?.id ?? "",
-    compareGunId: field.session.compareGunId || shaped.id,
-    compareLoadId: field.session.compareLoadId || pick?.id || "",
+    // A new firearm clears the Compare ammo; the second round is never auto-filled.
+    compareGunId: shaped.id === field.session.gunId ? field.session.compareGunId || shaped.id : shaped.id,
+    compareLoadId: shaped.id === field.session.gunId ? field.session.compareLoadId : "",
   });
 }
 
