@@ -716,6 +716,7 @@ export function GamePanel() {
       </section>
     );
   }
+  const regionGame = session.region === "All" ? GAME : GAME.filter((animal) => animal.region === session.region);
   const scoped = suit.filter((r) => {
     if (session.region !== "All" && r.region !== session.region) return false;
     if (settings.gameList === "mine") {
@@ -774,11 +775,13 @@ export function GamePanel() {
       <p className="summary">{topLine(summaryPool)}</p>
       <p className="counts">{VERDICT_COUNT_KEYS.map((k) => k + ": " + (verdictCounts(summaryPool)[k] ?? 0)).join(" · ")}</p>
       <button type="button" className="ghost list-toggle" aria-expanded={pickGame} onClick={() => setPickGame((v) => !v)}>
-        {pickGame ? "Done choosing My Game" : "Choose My Game animals (" + safe.myGameIds.length + " of " + GAME.length + " checked)"}
+        {pickGame
+          ? "Done choosing My Game"
+          : "Choose My Game animals (" + regionGame.filter((animal) => mine.has(animal.id)).length + " of " + regionGame.length + " checked" + (session.region !== "All" ? " in " + session.region : "") + ")"}
       </button>
       {pickGame ? (
       <div className="check-scroll">
-        {GAME.map((animal) => (
+        {regionGame.map((animal) => (
           <label key={animal.id} className="check-row">
             <input
               type="checkbox"
