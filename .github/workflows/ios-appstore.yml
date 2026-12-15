@@ -5,7 +5,7 @@ on:
 
 jobs:
   testflight:
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     steps:
       - name: Check out the repo
         uses: actions/checkout@v4
