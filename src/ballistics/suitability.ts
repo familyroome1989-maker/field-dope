@@ -38,7 +38,7 @@ export function verdictTone(v: string): "all" | "fast" | "warn" | "bad" | "neutr
 }
 
 // 25 yd scan from 0 to 1,000 yd.
-export function evaluateSuitability(gun: Gun, load: Load, tempF: number, altFt: number, zeroYd: number, pressureInHg = STANDARD_PRESSURE_INHG, customMv?: number | null, inclineDeg = 0, rh = HUMIDITY_PERCENT, minExpOverride: number | null = null): SuitRow[] {
+export function evaluateSuitability(gun: Gun, load: Load, tempF: number, altFt: number, zeroYd: number, pressureInHg = STANDARD_PRESSURE_INHG, customMv?: number | null, inclineDeg = 0, rh = HUMIDITY_PERCENT, minExpOverride: number | null = null, headFps = 0): SuitRow[] {
   if (isBlockedPair(gun, load) || isSpeedBlockedFor(gun, load, customMv ?? null)) {
     // Safety guard: no trajectory is computed for a blocked pair.
     const pressure = isPressureBlocked(gun, load);
@@ -52,8 +52,8 @@ export function evaluateSuitability(gun: Gun, load: Load, tempF: number, altFt: 
   const mv = effectiveMv(gun, load, tempF, customMv).mv;
   const g7 = load.drag === "G7";
   const bc = g7 ? load.g7 : load.g1;
-  const sol: Solution = solveTrajectory(mv, bc, g7, rho, sos, zeroYd, gun.sh, 1000, inclineDeg);
-  const fast = integrate(mv + 50, bc, rho, sos, sol.theta, gun.sh, 1000 * 3 + 3, 500, g7, inclineDeg);
+  const sol: Solution = solveTrajectory(mv, bc, g7, rho, sos, zeroYd, gun.sh, 1000, inclineDeg, headFps);
+  const fast = integrate(mv + 50, bc, rho, sos, sol.theta, gun.sh, 1000 * 3 + 3, 500, g7, inclineDeg, headFps);
   type TRow = { yd: number; s: number; v: number; n: number; t: number; n2: number; sigV: number; sigH: number; e: number };
   const rows: TRow[] = [];
   for (let k = 0; k <= 40; k++) {
@@ -125,7 +125,7 @@ export function evaluateSuitability(gun: Gun, load: Load, tempF: number, altFt: 
     else verdict = "Overkill (Too Fast Close-In)";
 
     let note = "";
-    if (verdict === "Unsafe (High-Pressure)") note = "High-pressure load on Std-Pressure Only rifle";
+    if (verdict === "Unsafe (High-Pressure)") note = "High-pressure load on Std-Pressure Only firearm";
     else if (verdict === "Not Recommended (Wrong Bullet)") note = wrongClass ?? "FMJ, varmint, or target bullet on game that needs at least 1,000 ft-lb";
     else if (verdict === "Not Recommended (Bullet Too Light)") note = "Bullet " + load.wt + " gr < " + minWt + " gr minimum";
     else if (verdict === "Underpowered") {

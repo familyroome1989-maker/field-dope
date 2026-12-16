@@ -52,7 +52,9 @@ export function speedOfSound(tempF: number): number {
 
 // Distance-stepped Heun integration in the line-of-sight frame.
 // inclineDeg is positive uphill. Zero uses level gravity; the fired path uses g·cos(incline) perpendicular to the line of sight and g·sin(incline) along it.
-export function integrate(mv: number, bc: number, rho: number, sos: number, theta: number, shIn: number, sMax: number, steps: number, g7: boolean, inclineDeg = 0): Sample[] {
+// headFps is the along-range wind (positive = headwind, negative = tailwind). Drag uses the air-relative speed;
+// the returned speed v stays ground-relative, which is what a chronograph or the target sees.
+export function integrate(mv: number, bc: number, rho: number, sos: number, theta: number, shIn: number, sMax: number, steps: number, g7: boolean, inclineDeg = 0, headFps = 0): Sample[] {
   const h = sMax / steps;
   const k = (0.00020855 * rho) / bc;
   const g = 32.174;
@@ -64,19 +66,20 @@ export function integrate(mv: number, bc: number, rho: number, sos: number, thet
   let vn = mv * Math.sin(theta);
   let n = -shIn / 12;
   let t = 0;
+  const head = Number.isFinite(headFps) ? headFps : 0;
   const out: Sample[] = [{ s: 0, n, v: mv, t: 0 }];
   for (let i = 0; i < steps; i++) {
     // Domain guard: stop if the bullet no longer moves forward along the line of sight.
     if (!(vs > 1) || !Number.isFinite(n)) break;
-    const v0 = Math.hypot(vs, vn);
+    const v0 = Math.hypot(vs + head, vn);
     const cd0 = cdAt(v0 / sos, g7);
-    const aS = (-k * cd0 * v0 * vs - gAlong) / vs;
+    const aS = (-k * cd0 * v0 * (vs + head) - gAlong) / vs;
     const aN = (-k * cd0 * v0 * vn - gPerp) / vs;
     const vsp = vs + h * aS;
     const vnp = vn + h * aN;
-    const vp = Math.hypot(vsp, vnp);
+    const vp = Math.hypot(vsp + head, vnp);
     const cdp = cdAt(vp / sos, g7);
-    const bS = (-k * cdp * vp * vsp - gAlong) / vsp;
+    const bS = (-k * cdp * vp * (vsp + head) - gAlong) / vsp;
     const bN = (-k * cdp * vp * vnp - gPerp) / vsp;
     const vs2 = vs + (h / 2) * (aS + bS);
     const vn2 = vn + (h / 2) * (aN + bN);
@@ -113,7 +116,8 @@ export function atDist(tr: Sample[], s: number): Sample {
 
 export type Solution = { mv: number; bc: number; g7: boolean; traj: Sample[]; theta: number };
 
-export function solveTrajectory(mv: number, bc: number, g7: boolean, rho: number, sos: number, zeroYd: number, shIn: number, maxYd: number, inclineDeg = 0): Solution {
+/** The zero is found in calm air (that is how the firearm was sighted in); the fired path then gets the along-range wind. */
+export function solveTrajectory(mv: number, bc: number, g7: boolean, rho: number, sos: number, zeroYd: number, shIn: number, maxYd: number, inclineDeg = 0, headFps = 0): Solution {
   const zf = Math.max(1, zeroYd) * 3;
   const p1 = integrate(mv, bc, rho, sos, 0, shIn, zf, 100, g7, 0);
   let theta = Math.atan(-p1[p1.length - 1].n / zf);
@@ -126,7 +130,7 @@ export function solveTrajectory(mv: number, bc: number, g7: boolean, rho: number
   }
   const far = Math.max(maxYd, zeroYd, 300);
   const steps = Math.max(300, Math.ceil(far / 2));
-  const traj = integrate(mv, bc, rho, sos, theta, shIn, far * 3 + 3, steps, g7, inclineDeg);
+  const traj = integrate(mv, bc, rho, sos, theta, shIn, far * 3 + 3, steps, g7, inclineDeg, headFps);
   return { mv, bc, g7, traj, theta };
 }
 
@@ -137,6 +141,13 @@ export function effectiveMv(gun: Gun, load: Load, tempF: number, customMv?: numb
   }
   const barrelAdj = load.ref > 0 ? (gun.barrel - load.ref) * 18 : 0;
   return { mv: load.mv + barrelAdj + (tempF - 59) * load.tc, source: "catalog" };
+}
+
+/** Along-range wind in ft/s from the relative wind direction (0° = from the target = headwind, 180° = tailwind). */
+export function headwindFps(windMph: number, windDirDeg: number): number {
+  if (!Number.isFinite(windMph) || !Number.isFinite(windDirDeg)) return 0;
+  const h = windMph * 1.46667 * Math.cos((windDirDeg * Math.PI) / 180);
+  return Math.abs(h) < 1e-9 ? 0 : h;
 }
 
 export function muzzleEnergy(weightGr: number, velocityFps: number): number {
@@ -198,7 +209,7 @@ export function solveCard(input: CardInput): CardSolution | null {
   const em = effectiveMv(input.gun, input.load, input.tempF, input.customMv);
   const g7 = input.load.drag === "G7";
   const bc = g7 ? input.load.g7 : input.load.g1;
-  const sol = solveTrajectory(em.mv, bc, g7, rho, sos, input.zeroYd, input.gun.sh, Math.max(input.maxYd, 500), input.inclineDeg ?? 0);
+  const sol = solveTrajectory(em.mv, bc, g7, rho, sos, input.zeroYd, input.gun.sh, Math.max(input.maxYd, 500), input.inclineDeg ?? 0, headwindFps(input.windMph, input.windDirDeg));
   return { rho, sos, em, bc, g7, sol };
 }
 
@@ -271,7 +282,7 @@ export type MpbrResult = { farYd: number; nearYd: number; bestZeroYd: number; ne
 
 // Max point-blank range for a vital zone: find the far zero whose trajectory peak equals +vital/2,
 // then the distance past the far zero where the path falls to -vital/2.
-export function computeMpbrDetail(gun: Gun, load: Load, tempF: number, altFt: number, vital: number, pressureInHg = STANDARD_PRESSURE_INHG, customMv?: number | null, rh = HUMIDITY_PERCENT): MpbrResult | null {
+export function computeMpbrDetail(gun: Gun, load: Load, tempF: number, altFt: number, vital: number, pressureInHg = STANDARD_PRESSURE_INHG, customMv?: number | null, rh = HUMIDITY_PERCENT, headFps = 0): MpbrResult | null {
   if (isBlockedPair(gun, load) || isSpeedBlockedFor(gun, load, customMv ?? null)) return null;
   // Same input checks as solveCard: bad numbers give no result rather than a wrong one.
   const g7 = load.drag === "G7";
@@ -283,7 +294,7 @@ export function computeMpbrDetail(gun: Gun, load: Load, tempF: number, altFt: nu
   const em = effectiveMv(gun, load, tempF, customMv);
   const halfFt = vital / 2 / 12;
   const peakOf = (zeroYd: number): { peak: number; peakS: number; traj: Sample[] } => {
-    const sol = solveTrajectory(em.mv, bc, g7, rho, sos, zeroYd, gun.sh, 1000);
+    const sol = solveTrajectory(em.mv, bc, g7, rho, sos, zeroYd, gun.sh, 1000, 0, headFps);
     let peak = -Infinity;
     let peakS = 0;
     for (const p of sol.traj) if (p.n > peak) { peak = p.n; peakS = p.s; }
@@ -354,7 +365,7 @@ export type PointBlank = {
  * vital zone above or below the line of sight, starting from the muzzle side. Level shot. null for a blocked pair or bad
  * input, or when the bullet is never inside the zone.
  */
-export function pointBlankAtZero(gun: Gun, load: Load, tempF: number, altFt: number, vital: number, zeroYd: number, pressureInHg = STANDARD_PRESSURE_INHG, customMv?: number | null, rh = HUMIDITY_PERCENT): PointBlank | null {
+export function pointBlankAtZero(gun: Gun, load: Load, tempF: number, altFt: number, vital: number, zeroYd: number, pressureInHg = STANDARD_PRESSURE_INHG, customMv?: number | null, rh = HUMIDITY_PERCENT, headFps = 0): PointBlank | null {
   if (isBlockedPair(gun, load) || isSpeedBlockedFor(gun, load, customMv ?? null)) return null;
   const g7 = load.drag === "G7";
   const bc = g7 ? load.g7 : load.g1;
@@ -364,7 +375,7 @@ export function pointBlankAtZero(gun: Gun, load: Load, tempF: number, altFt: num
   const sos = speedOfSound(tempF);
   const em = effectiveMv(gun, load, tempF, customMv);
   const half = vital / 2 / 12;
-  const traj = solveTrajectory(em.mv, bc, g7, rho, sos, zeroYd, gun.sh, POINT_BLANK_MAX_YD).traj;
+  const traj = solveTrajectory(em.mv, bc, g7, rho, sos, zeroYd, gun.sh, POINT_BLANK_MAX_YD, 0, headFps).traj;
   if (traj.length < 2) return null;
   const inside = (n: number) => Math.abs(n) <= half + 1e-9;
   const cross = (a: Sample, b: Sample, level: number) => (a.s + ((level - a.n) / (b.n - a.n)) * (b.s - a.s)) / 3;
@@ -403,8 +414,8 @@ export function pointBlankAtZero(gun: Gun, load: Load, tempF: number, altFt: num
   return { zeroYd, halfIn: vital / 2, nearYd: near, farYd: far, exit, capped, peakIn: peak * 12, peakYd: peakS / 3, ...(rejoin ? { rejoin } : {}) };
 }
 
-export function computeMpbr(gun: Gun, load: Load, tempF: number, altFt: number, vital: number, pressureInHg = STANDARD_PRESSURE_INHG, customMv?: number | null, rh = HUMIDITY_PERCENT): number {
-  return computeMpbrDetail(gun, load, tempF, altFt, vital, pressureInHg, customMv, rh)?.farYd ?? 0;
+export function computeMpbr(gun: Gun, load: Load, tempF: number, altFt: number, vital: number, pressureInHg = STANDARD_PRESSURE_INHG, customMv?: number | null, rh = HUMIDITY_PERCENT, headFps = 0): number {
+  return computeMpbrDetail(gun, load, tempF, altFt, vital, pressureInHg, customMv, rh, headFps)?.farYd ?? 0;
 }
 
 /** Farthest distance (yd, line of sight) where the bullet is still at or above minExp fps. Infinity if never below within the trajectory. */
@@ -439,6 +450,8 @@ export type TruingInput = {
   distBasis?: DistBasis;
   unit: "MOA" | "MIL";
   customMv?: number | null;
+  /** Along-range wind on the day of the truing shot (ft/s, + headwind), so the wind isn't baked into the trued speed. */
+  headFps?: number;
 };
 
 /** Elevation (in unit) needed at rangeYd for a given muzzle velocity (actual, at temperature). */
@@ -448,7 +461,7 @@ function elevAt(mv: number, t: TruingInput): number {
   const g7 = t.load.drag === "G7";
   const bc = g7 ? t.load.g7 : t.load.g1;
   const los = losDistance(t.rangeYd, t.inclineDeg ?? 0, t.distBasis);
-  const sol = solveTrajectory(mv, bc, g7, rho, sos, t.zeroYd, t.gun.sh, Math.max(Math.ceil(los), 300), t.inclineDeg ?? 0);
+  const sol = solveTrajectory(mv, bc, g7, rho, sos, t.zeroYd, t.gun.sh, Math.max(Math.ceil(los), 300), t.inclineDeg ?? 0, t.headFps ?? 0);
   const p = atDist(sol.traj, los * 3);
   return Math.atan(-p.n / (los * 3)) * angularFactor(t.unit);
 }

@@ -54,6 +54,8 @@ export type Load = {
   modernOnly: boolean;
   /** App default minimum expansion speed: the bullet line's maker floor (or estimate) plus a safety margin. 0 = not an expanding bullet. */
   minExp: number;
+  /** Bullet diameter (in), for the twist-rate stability check. */
+  dia?: number;
   custom?: boolean;
 };
 
@@ -168,6 +170,7 @@ export const LOADS: Load[] = raw.ammo.map((a) => {
     lead: a.leadBullet,
     modernOnly: a.modernLeverOnly,
     minExp: expansionInfo({ name: a.name, cal: a.caliber, bullet }).appMin,
+    dia: a.diameterIn,
   };
 });
 
@@ -380,7 +383,7 @@ export function customLoad(d: CustomLoadData): Load {
   const bullet: BulletType = kind === "expanding" ? "expanding" : kind === "solid" ? "solid" : kind === "fmj" ? "fmj" : "target";
   const lead = d.lead !== false || kind === "cast" || nameImpliesLead(d.name);
   const modernOnly = canonicalCaliber(d.cal) === ".45-70" && (d.modernOnly !== false || d.mv > STANDARD_4570_MAX_FPS);
-  return { id: d.id, name: d.name, cal: d.cal, wt: d.wt, g1: d.drag === "G1" ? d.bc : d.bc * 2, g7: d.drag === "G7" ? d.bc : d.bc / 2, mv: d.mv, ref: 0, drag: d.drag, type: "Custom", bullet, hp: d.hp !== false, tc: 0.5, hunt: kind === "expanding" || kind === "solid", vital: 8, lead, modernOnly, minExp: expansionInfo({ name: d.name, cal: d.cal, bullet }).appMin, custom: true };
+  return { id: d.id, name: d.name, cal: d.cal, wt: d.wt, g1: d.drag === "G1" ? d.bc : d.bc * 2, g7: d.drag === "G7" ? d.bc : d.bc / 2, mv: d.mv, ref: 0, drag: d.drag, type: "Custom", bullet, hp: d.hp !== false, tc: 0.5, hunt: kind === "expanding" || kind === "solid", vital: 8, lead, modernOnly, minExp: expansionInfo({ name: d.name, cal: d.cal, bullet }).appMin, dia: LOADS.find((l) => canonicalCaliber(l.cal) === canonicalCaliber(d.cal))?.dia, custom: true };
 }
 
 type CustomHolder = { customGuns?: CustomGunData[]; customLoads?: CustomLoadData[] };

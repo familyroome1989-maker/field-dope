@@ -6,11 +6,17 @@ export const SETTINGS_KEY = "field-dope-settings";
 export const SAFE_KEY = "field-dope-safe";
 export const SESSION_KEY = "field-dope-session";
 
-export type ThemeChoice = "light" | "dark" | "dawn";
+/** Auto follows the iPhone light or dark setting. "light" is shown as Sun, "dawn" as Red-night. */
+export type ThemeChoice = "auto" | "light" | "dark" | "dawn";
+export const THEME_CHOICES: ThemeChoice[] = ["auto", "light", "dark", "dawn"];
 export type StartupMode = "last" | "blank";
 export type ListMode = "safe" | "library";
 export type GameMode = "mine" | "all";
-export type TabId = "setup" | "dope" | "game" | "safe" | "settings";
+export type TabId = "hold" | "card" | "rig" | "game" | "more";
+/** Sub-screens on the Rig tab. */
+export type RigView = "setup" | "safe" | "compare" | "sight";
+/** Sub-screens on the Card tab (stored in Session.tool). */
+export type CardView = "table" | "chart" | "reticle";
 export type DopeTool = "hold" | "chart" | "table" | "compare" | "sight" | "reticle";
 
 export type WeatherSource = "auto" | "manual";
@@ -93,6 +99,7 @@ export type Session = {
   compassOverride: boolean;
   tab: TabId;
   tool: DopeTool;
+  rigView: RigView;
   tableStep: string;
   distBasis: "los" | "horizontal";
   makerFilter: string;
@@ -105,7 +112,7 @@ export type Session = {
 
 export const DEFAULT_SETTINGS: Settings = {
   startup: "last",
-  theme: "light",
+  theme: "auto",
   firearmList: "library",
   gameList: "all",
   tempUnit: "F",
@@ -141,7 +148,8 @@ function sessionShape(gunId: string, loadId: string): Session {
     gunId,
     loadId,
     compareGunId: gunId,
-    compareLoadId: loadId,
+    // The second Compare round starts blank.
+    compareLoadId: "",
     wind: gunId ? "10" : "",
     shootingDeg: 0,
     windFromDeg: gunId ? 90 : 0,
@@ -155,15 +163,17 @@ function sessionShape(gunId: string, loadId: string): Session {
     recommendedOnly: false,
     quickRange: "185",
     vitalIn: "6",
-    sightRange: "100",
-    sightLow: "2.5",
-    sightRight: "1",
+    // Sight-in starts blank; the screen shows gray examples only.
+    sightRange: "",
+    sightLow: "",
+    sightRight: "",
     sightVert: "low",
     sightHoriz: "right",
     weatherOverride: false,
     compassOverride: false,
-    tab: "setup",
-    tool: "hold",
+    tab: gunId ? "hold" : "rig",
+    tool: "table",
+    rigView: "setup",
     tableStep: "25",
     distBasis: "los",
     makerFilter: "All",
@@ -185,8 +195,58 @@ export function blankSession(): Session {
   return sessionShape("", "");
 }
 
-const TABS: TabId[] = ["setup", "dope", "game", "safe", "settings"];
+const TABS: TabId[] = ["hold", "card", "rig", "game", "more"];
 const TOOLS: DopeTool[] = ["hold", "chart", "table", "compare", "sight", "reticle"];
+const RIG_VIEWS: RigView[] = ["setup", "safe", "compare", "sight"];
+
+/**
+ * Where each screen of the old five-tab layout (Inputs, DOPE and its tools, Game, Safe, Settings) lives now.
+ * Used to move a saved session to the new tabs, and listed in the What's New notes.
+ */
+export const NAV_MAP: { old: string; tab: TabId; view?: RigView | CardView; label: string }[] = [
+  { old: "Inputs: firearm, ammo, zero, chrono and accuracy", tab: "rig", view: "setup", label: "Rig > Firearm" },
+  { old: "Inputs: wind, shot angle, weather, compass", tab: "hold", label: "Conditions sheet (Hold, Card, or Rig)" },
+  { old: "DOPE > Hold", tab: "hold", label: "Hold" },
+  { old: "DOPE > Chart", tab: "card", view: "chart", label: "Card > Chart" },
+  { old: "DOPE > Table (pocket card, PDF, CSV)", tab: "card", view: "table", label: "Card > Table" },
+  { old: "DOPE > Reticle", tab: "card", view: "reticle", label: "Card > Reticle" },
+  { old: "DOPE > Compare", tab: "rig", view: "compare", label: "Rig > Compare" },
+  { old: "DOPE > Sight-in and truing", tab: "rig", view: "sight", label: "Rig > Sight-in" },
+  { old: "Game", tab: "game", label: "Game" },
+  { old: "Safe (My Safe, your own firearms and loads, coverage)", tab: "rig", view: "safe", label: "Rig > My Safe" },
+  { old: "Settings (units, theme, locks, weather, backup)", tab: "more", label: "More" },
+];
+
+/** Moves a saved tab (old or new layout) to the new tabs. */
+export function migrateNav(tab: unknown, tool: unknown, rigView?: unknown): { tab: TabId; tool: DopeTool; rigView: RigView } {
+  const t = TOOLS.includes(tool as DopeTool) ? (tool as DopeTool) : "table";
+  const rv: RigView = RIG_VIEWS.includes(rigView as RigView) ? (rigView as RigView) : "setup";
+  const card = (x: DopeTool): DopeTool => (x === "chart" || x === "table" || x === "reticle" ? x : "table");
+  if (TABS.includes(tab as TabId)) return { tab: tab as TabId, tool: card(t), rigView: rv };
+  switch (tab) {
+    case "setup":
+      return { tab: "rig", tool: card(t), rigView: "setup" };
+    case "safe":
+      return { tab: "rig", tool: card(t), rigView: "safe" };
+    case "settings":
+      return { tab: "more", tool: card(t), rigView: rv };
+    case "dope":
+      if (t === "compare" || t === "sight") return { tab: "rig", tool: "table", rigView: t };
+      if (t === "hold") return { tab: "hold", tool: "table", rigView: rv };
+      return { tab: "card", tool: t, rigView: rv };
+    default:
+      return { tab: "hold", tool: card(t), rigView: rv };
+  }
+}
+
+/** The palette to paint: Auto follows the iPhone appearance. */
+export function resolveTheme(choice: ThemeChoice, prefersDark: boolean): "light" | "dark" | "dawn" {
+  if (choice === "auto") return prefersDark ? "dark" : "light";
+  return choice;
+}
+
+/** Set once settings have been saved by v1.2 or later; before that, Light was only the default, so it becomes Auto. */
+export const THEME_MIGRATION_KEY = "field-dope-theme-v2";
 
 function readJson<T>(key: string): T | null {
   try {
@@ -205,12 +265,24 @@ function asObject<T>(value: unknown): T | null {
 const str = (v: unknown): string | undefined => (typeof v === "string" ? v : typeof v === "number" && Number.isFinite(v) ? String(v) : undefined);
 
 export function loadSettings(): Settings {
-  return sanitizeSettings(readJson<unknown>(SETTINGS_KEY));
+  const settings = sanitizeSettings(readJson<unknown>(SETTINGS_KEY));
+  let migrated = false;
+  try {
+    migrated = localStorage.getItem(THEME_MIGRATION_KEY) === "1";
+  } catch {
+    migrated = false;
+  }
+  return migrated ? settings : migrateTheme(settings);
+}
+
+/** Older versions saved Light as the default for everyone, so a saved Light from before v1.2 becomes Auto. */
+export function migrateTheme(settings: Settings): Settings {
+  return settings.theme === "light" ? { ...settings, theme: "auto" } : settings;
 }
 
 export function sanitizeSettings(input: unknown): Settings {
   const raw = asObject<Partial<Settings>>(input);
-  const theme: ThemeChoice = raw?.theme === "dark" || raw?.theme === "dawn" || raw?.theme === "light" ? raw.theme : "light";
+  const theme: ThemeChoice = THEME_CHOICES.includes(raw?.theme as ThemeChoice) ? (raw!.theme as ThemeChoice) : "auto";
   return {
     startup: raw?.startup === "blank" ? "blank" : "last",
     theme,
@@ -321,7 +393,9 @@ export function resolveStartupSession(settings: Settings, input: Partial<Session
   if (!load) return { ...blankSession(), gunId: gun.id, compareGunId: gun.id };
   const compareGun = guns.find((g) => g.id === stored.compareGunId) ?? gun;
   const compareLoads = compatibleLoads(compareGun, pool);
-  const compareLoad = compareLoads.find((l) => l.id === stored.compareLoadId) ?? compareLoads[0] ?? load;
+  // Older builds auto-filled Compare with the current pair; that copy is dropped so the second round starts blank.
+  const autoFilled = compareGun.id === gun.id && stored.compareLoadId === load.id;
+  const compareLoad = autoFilled ? undefined : compareLoads.find((l) => l.id === stored.compareLoadId);
   const legacyHour = (stored as { windHour?: number }).windHour;
   const legacyWind = typeof stored.windFromDeg === "number" ? stored.windFromDeg : clockHourToDeg(Number(legacyHour));
   return {
@@ -330,14 +404,13 @@ export function resolveStartupSession(settings: Settings, input: Partial<Session
     gunId: gun.id,
     loadId: load.id,
     compareGunId: compareGun.id,
-    compareLoadId: compareLoad.id,
+    compareLoadId: compareLoad?.id ?? "",
     shootingDeg: wrapDeg(stored.shootingDeg, 0),
     windFromDeg: wrapDeg(legacyWind, 90),
     humidity: typeof stored.humidity === "string" ? stored.humidity : "50",
     sightVert: stored.sightVert === "high" ? "high" : "low",
     sightHoriz: stored.sightHoriz === "left" ? "left" : "right",
-    tab: TABS.includes(stored.tab as TabId) ? (stored.tab as TabId) : "setup",
-    tool: TOOLS.includes(stored.tool as DopeTool) ? (stored.tool as DopeTool) : "hold",
+    ...migrateNav(stored.tab, stored.tool, stored.rigView),
     recommendedOnly: stored.recommendedOnly === true,
     weatherOverride: stored.weatherOverride === true,
     compassOverride: stored.compassOverride === true,
@@ -355,13 +428,20 @@ export function resolveStartupSession(settings: Settings, input: Partial<Session
     loadSearch: typeof stored.loadSearch === "string" ? stored.loadSearch : "",
     quickRange: str(stored.quickRange) ?? "185",
     vitalIn: str(stored.vitalIn) ?? "6",
-    sightRange: str(stored.sightRange) ?? "100",
-    sightLow: str(stored.sightLow) ?? "2.5",
-    sightRight: str(stored.sightRight) ?? "1",
+    ...sightInFields(stored),
     trueRange: str(stored.trueRange) ?? "300",
     trueObserved: str(stored.trueObserved) ?? "",
     trueKind: stored.trueKind === "drop" ? "drop" : "angle",
   };
+}
+
+/** Older builds seeded 100 / 2.5 / 1 into Sight-in. That untouched seed is dropped; anything the user typed stays. */
+function sightInFields(stored: Partial<Session>): Pick<Session, "sightRange" | "sightLow" | "sightRight"> {
+  const range = str(stored.sightRange) ?? "";
+  const low = str(stored.sightLow) ?? "";
+  const right = str(stored.sightRight) ?? "";
+  if (range === "100" && low === "2.5" && right === "1") return { sightRange: "", sightLow: "", sightRight: "" };
+  return { sightRange: range, sightLow: low, sightRight: right };
 }
 
 function clockHourToDeg(hour: number): number {
@@ -385,7 +465,15 @@ function write(key: string, value: unknown): boolean {
 }
 
 export function saveSettings(settings: Settings): boolean {
-  return write(SETTINGS_KEY, settings);
+  const ok = write(SETTINGS_KEY, settings);
+  if (ok) {
+    try {
+      localStorage.setItem(THEME_MIGRATION_KEY, "1");
+    } catch {
+      // Ignored: the settings themselves were saved.
+    }
+  }
+  return ok;
 }
 
 export function saveSafe(safe: SafeData): boolean {
