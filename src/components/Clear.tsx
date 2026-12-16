@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 /** Small clear button (✕) beside a field. Hidden (but keeps its space) when there is nothing to clear. */
-export function ClearX({ label, onClear, show = true, disabled = false }: { label: string; onClear: () => void; show?: boolean; disabled?: boolean }) {
+export function ClearX({ label, onClear, show = true, disabled = false, keepFocus = false }: { label: string; onClear: () => void; show?: boolean; disabled?: boolean; keepFocus?: boolean }) {
   return (
     <button
       type="button"
@@ -9,6 +9,7 @@ export function ClearX({ label, onClear, show = true, disabled = false }: { labe
       aria-label={"Clear " + label}
       title={"Clear " + label}
       onClick={onClear}
+      onMouseDown={keepFocus ? (e) => e.preventDefault() : undefined}
       disabled={disabled || !show}
       style={show ? undefined : { visibility: "hidden" }}
     >
@@ -18,11 +19,11 @@ export function ClearX({ label, onClear, show = true, disabled = false }: { labe
 }
 
 /** A field control with a ✕ beside it. */
-export function InputRow({ children, label, onClear, show, disabled }: { children: ReactNode; label: string; onClear: () => void; show: boolean; disabled?: boolean }) {
+export function InputRow({ children, label, onClear, show, disabled, keepFocus = false }: { children: ReactNode; label: string; onClear: () => void; show: boolean; disabled?: boolean; keepFocus?: boolean }) {
   return (
     <div className="input-row">
       <span className="input-box">{children}</span>
-      <ClearX label={label} onClear={onClear} show={show} disabled={disabled} />
+      <ClearX label={label} onClear={onClear} show={show} disabled={disabled} keepFocus={keepFocus} />
     </div>
   );
 }

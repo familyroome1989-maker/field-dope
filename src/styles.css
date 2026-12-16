@@ -2012,3 +2012,25 @@ th {
     border-color: #ccc;
   }
 }
+
+/* Game picker: search, and one Select all / Clear all row per region. */
+.game-picker .field {
+  margin-top: 10px;
+}
+.game-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px 4px;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+.game-group-actions {
+  display: flex;
+  gap: 6px;
+}
+.game-group-actions .ghost.small {
+  min-height: 36px;
+  padding: 0 10px;
+}

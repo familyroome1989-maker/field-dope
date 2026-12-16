@@ -176,7 +176,7 @@ export function ConditionsFields() {
     <div className="conditions">
       {banner ? <p className={banner.tone === "error" ? "banner error" : "banner info"} role={banner.tone === "error" ? "alert" : "status"}>{banner.text}</p> : null}
       <button type="button" className="ghost reset locate" onClick={() => void weather.run()} disabled={weather.locating || settings.lockWeather} aria-busy={weather.locating}>
-        {weather.locating ? "Reading GPS and weather…" : "Use My Location & Weather"}
+        {weather.locating ? "Reading GPS and weather…" : settings.weatherSource === "manual" ? "Update weather now" : "Use My Location & Weather"}
       </button>
       {weather.note ? <p className={weather.tone === "error" ? "banner error" : "banner info"} role={weather.tone === "error" ? "alert" : "status"}>{weather.note}</p> : null}
       <div className="split">
@@ -353,7 +353,8 @@ export function ExpansionNote({ impactFps, atYd }: { impactFps: number; atYd?: n
 /** Vital zone size with its 2–24 in range shown, and a note when a typed value is kept inside it. */
 export function VitalZoneField() {
   const field = useField();
-  return <MeasureField label="Vital zone size (in)" internal={field.session.vitalIn} digits={1} toDisplay={(n) => n} toInternal={(n) => Math.max(2, Math.min(24, n))} range={[2, 24]} rangeUnit="in" onCommit={(vitalIn) => field.setSession({ vitalIn: vitalIn || "6" })} />;
+  // The field may stay blank while editing or after its X; a blank left on blur goes back to the 6 in default.
+  return <MeasureField label="Vital zone size (in)" internal={field.session.vitalIn} digits={1} toDisplay={(n) => n} toInternal={(n) => Math.max(2, Math.min(24, n))} range={[2, 24]} rangeUnit="in" placeholder="6" clearKeepsFocus onCommit={(vitalIn) => field.setSession({ vitalIn })} onLeaveEmpty={() => field.setSession({ vitalIn: "6" })} />;
 }
 
 export function PointBlankLine() {
@@ -696,10 +697,29 @@ export function SightTool() {
   );
 }
 
+/** Case-insensitive name match for the game search box; an empty box matches everything. */
+export function gameMatchesSearch(name: string, query: string): boolean {
+  const q = query.trim().toLowerCase();
+  return q === "" || name.toLowerCase().includes(q);
+}
+
+/** Game animals grouped by region, keeping only those whose name matches the search. Empty groups are dropped. */
+export function gameGroups<T extends { name: string; region: string }>(animals: T[], query: string): { region: string; animals: T[] }[] {
+  const groups: { region: string; animals: T[] }[] = [];
+  for (const animal of animals) {
+    if (!gameMatchesSearch(animal.name, query)) continue;
+    const group = groups.find((g) => g.region === animal.region);
+    if (group) group.animals.push(animal);
+    else groups.push({ region: animal.region, animals: [animal] });
+  }
+  return groups;
+}
+
 export function GamePanel() {
   const field = useField();
   const { suit, settings, session, safe } = field;
   const [pickGame, setPickGame] = useState(false);
+  const [gameSearch, setGameSearch] = useState("");
   const mine = new Set(safe.myGameIds);
   if (field.dopeOk && field.load && isTargetOnlyLoad(field.load)) {
     return (
@@ -774,26 +794,48 @@ export function GamePanel() {
       </div>
       <p className="summary">{topLine(summaryPool)}</p>
       <p className="counts">{VERDICT_COUNT_KEYS.map((k) => k + ": " + (verdictCounts(summaryPool)[k] ?? 0)).join(" · ")}</p>
-      <button type="button" className="ghost list-toggle" aria-expanded={pickGame} onClick={() => setPickGame((v) => !v)}>
+      <button type="button" className="primary list-toggle" aria-expanded={pickGame} onClick={() => setPickGame((v) => !v)}>
         {pickGame
           ? "Done choosing My Game"
           : "Choose My Game animals (" + regionGame.filter((animal) => mine.has(animal.id)).length + " of " + regionGame.length + " checked" + (session.region !== "All" ? " in " + session.region : "") + ")"}
       </button>
       {pickGame ? (
-      <div className="check-scroll">
-        {regionGame.map((animal) => (
-          <label key={animal.id} className="check-row">
-            <input
-              type="checkbox"
-              checked={mine.has(animal.id)}
-              onChange={() => {
-                const myGameIds = mine.has(animal.id) ? safe.myGameIds.filter((id) => id !== animal.id) : [...safe.myGameIds, animal.id];
-                field.setSafe({ myGameIds });
-              }}
-            />
-            <span>{animal.name}</span>
-          </label>
-        ))}
+      <div className="game-picker">
+        <TextField type="search" label="Search game" value={gameSearch} placeholder="e.g. deer" onChange={setGameSearch} />
+        <div className="check-scroll">
+          {gameGroups(regionGame, gameSearch).map((group) => {
+            const ids = new Set(group.animals.map((animal) => animal.id));
+            return (
+              <div key={group.region} className="game-group" role="group" aria-label={group.region}>
+                <div className="game-group-head">
+                  <strong>{group.region}</strong>
+                  <span className="game-group-actions">
+                    <button type="button" className="ghost small" onClick={() => field.setSafe({ myGameIds: [...safe.myGameIds.filter((id) => !ids.has(id)), ...ids] })}>
+                      Select all
+                    </button>
+                    <button type="button" className="ghost small" onClick={() => field.setSafe({ myGameIds: safe.myGameIds.filter((id) => !ids.has(id)) })}>
+                      Clear all
+                    </button>
+                  </span>
+                </div>
+                {group.animals.map((animal) => (
+                  <label key={animal.id} className="check-row">
+                    <input
+                      type="checkbox"
+                      checked={mine.has(animal.id)}
+                      onChange={() => {
+                        const myGameIds = mine.has(animal.id) ? safe.myGameIds.filter((id) => id !== animal.id) : [...safe.myGameIds, animal.id];
+                        field.setSafe({ myGameIds });
+                      }}
+                    />
+                    <span>{animal.name}</span>
+                  </label>
+                ))}
+              </div>
+            );
+          })}
+          {gameGroups(regionGame, gameSearch).length === 0 ? <p className="hint check-row">No game matches "{gameSearch.trim()}".</p> : null}
+        </div>
       </div>
       ) : null}
       <div className="game-cards">
@@ -1101,26 +1143,6 @@ export function SettingsPanel() {
         onChange={(theme) => field.setSettings({ theme: theme as ThemeChoice })}
       />
       <p className="hint">Auto follows your iPhone's light or dark setting. Sun is high contrast for bright daylight. Red-night keeps your night vision.</p>
-      <Choice
-        label="Firearm list"
-        value={settings.firearmList}
-        options={[
-          ["library", "Full library"],
-          ["safe", "My Safe"],
-        ]}
-        onChange={(firearmList) => field.setSettings({ firearmList: firearmList as "safe" | "library" })}
-      />
-      {settings.appMode === "hunting" ? (
-      <Choice
-        label="Default game list at startup"
-        value={settings.gameList}
-        options={[
-          ["all", "Full Game Library"],
-          ["mine", "My Game"],
-        ]}
-        onChange={(gameList) => field.setSettings({ gameList: gameList as "mine" | "all" })}
-      />
-      ) : null}
       <Choice
         label="Shooting direction"
         value={settings.compassMode}

@@ -32,6 +32,8 @@ export function MeasureField({
   rangeUnit = "",
   clearable = true,
   placeholder,
+  clearKeepsFocus = false,
+  onLeaveEmpty,
 }: {
   label: string;
   internal: string;
@@ -52,6 +54,10 @@ export function MeasureField({
   clearable?: boolean;
   /** Gray example text shown while the field is empty. */
   placeholder?: string;
+  /** The X clears the text without leaving the field, so a blank stays blank until the user moves on. */
+  clearKeepsFocus?: boolean;
+  /** Called when the field is left (blur) while it is empty. */
+  onLeaveEmpty?: () => void;
 }) {
   const [rangeMsg, setRangeMsg] = useState<string | null>(null);
   const [draft, setDraft] = useState<string | null>(null);
@@ -66,7 +72,7 @@ export function MeasureField({
   return (
     <label className="field">
       <span>{label}{range ? <em className="range-hint"> ({range[0]}–{range[1]}{rangeUnit ? " " + rangeUnit : ""})</em> : null}</span>
-      <InputRow label={label} show={clearable && shown !== ""} disabled={disabled || !clearable} onClear={() => { setDraft(null); setRejected(null); setRangeMsg(null); onCommit(""); }}>
+      <InputRow label={label} show={clearable && shown !== ""} disabled={disabled || !clearable} keepFocus={clearKeepsFocus} onClear={() => { setRejected(null); setRangeMsg(null); if (clearKeepsFocus) setDraft(""); else setDraft(null); onCommit(""); }}>
       <input
         inputMode="decimal"
         autoComplete="off"
@@ -90,6 +96,7 @@ export function MeasureField({
             if (blocked) setRejected(blocked);
             else onCommit(value);
           }
+          if ((text === "" || text === "-" || text === ".") && onLeaveEmpty) onLeaveEmpty();
           setDraft(null);
         }}
         aria-invalid={isBlock || undefined}

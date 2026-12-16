@@ -389,20 +389,21 @@ export function resolveStartupSession(settings: Settings, input: Partial<Session
   if (!stored?.gunId || !guns.some((g) => g.id === stored.gunId)) return blankSession();
   const gun = guns.find((g) => g.id === stored.gunId)!;
   const loads = compatibleLoads(gun, pool);
-  const load = loads.find((l) => l.id === stored.loadId) ?? loads[0];
-  if (!load) return { ...blankSession(), gunId: gun.id, compareGunId: gun.id };
+  // An empty saved ammo stays empty: picking a firearm no longer fills in ammo.
+  const load = stored.loadId === "" ? undefined : loads.find((l) => l.id === stored.loadId) ?? loads[0];
+  if (!load && stored.loadId !== "") return { ...blankSession(), gunId: gun.id, compareGunId: gun.id };
   const compareGun = guns.find((g) => g.id === stored.compareGunId) ?? gun;
   const compareLoads = compatibleLoads(compareGun, pool);
   // Older builds auto-filled Compare with the current pair; that copy is dropped so the second round starts blank.
-  const autoFilled = compareGun.id === gun.id && stored.compareLoadId === load.id;
+  const autoFilled = load != null && compareGun.id === gun.id && stored.compareLoadId === load.id;
   const compareLoad = autoFilled ? undefined : compareLoads.find((l) => l.id === stored.compareLoadId);
   const legacyHour = (stored as { windHour?: number }).windHour;
   const legacyWind = typeof stored.windFromDeg === "number" ? stored.windFromDeg : clockHourToDeg(Number(legacyHour));
   return {
-    ...sessionShape(gun.id, load.id),
+    ...sessionShape(gun.id, load?.id ?? ""),
     ...stored,
     gunId: gun.id,
-    loadId: load.id,
+    loadId: load?.id ?? "",
     compareGunId: compareGun.id,
     compareLoadId: compareLoad?.id ?? "",
     shootingDeg: wrapDeg(stored.shootingDeg, 0),

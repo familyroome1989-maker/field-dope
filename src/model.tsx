@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   CALIBERS,
   COVERAGE_TIERS,
@@ -9,7 +9,6 @@ import {
   calibersMatch,
   compatibleLoads,
   gunById,
-  preferredLoad,
   findGun,
   libraryGuns,
   libraryLoads,
@@ -248,6 +247,7 @@ export function FieldProvider({ children }: { children: ReactNode }) {
   const [session, setSessionState] = useState<Session>(() => loadSession(loadSettings(), loadSafe()));
   const [compassTracking, setCompassTracking] = useState(false);
   const [saveError, setSaveError] = useState(false);
+  const launchWeather = useRef(true);
   const [wakeNote, setWakeNote] = useState<string | null>(null);
 
   useEffect(() => {
@@ -295,7 +295,14 @@ export function FieldProvider({ children }: { children: ReactNode }) {
   }, [settings.appMode, session.tab]);
 
   useEffect(() => {
-    if (settings.weatherSource !== "auto" || session.weatherOverride) return;
+    // A manual override lasts for the session only; at launch, auto weather always fetches fresh conditions.
+    const atLaunch = launchWeather.current;
+    if (settings.weatherSource !== "auto" || (session.weatherOverride && !atLaunch)) return;
+    launchWeather.current = false;
+    if (atLaunch && session.weatherOverride) {
+      setSessionState((prev) => ({ ...prev, weatherOverride: false }));
+      return;
+    }
     let cancel = false;
     const pull = () => {
       loadFieldConditions()
@@ -609,7 +616,9 @@ export function selectGun(field: FieldValue, id: string): void {
   const pool = libraryLoads(field.safe);
   const opts = compatibleLoads(shaped, pool).filter((l) => !field.safe.caliber || calibersMatch(l.cal, field.safe.caliber));
   const any = opts.length ? opts : compatibleLoads(shaped, pool);
-  const pick = any.find((l) => l.id === field.session.loadId) ?? (any.length ? preferredLoad(shaped, any) : null);
+  // No ammo is filled in for the user: the current ammo stays only while it still fits this firearm. A saved loadout
+  // (none exist yet) would be the only reason to pick ammo automatically.
+  const pick = shaped.id === field.session.gunId ? any.find((l) => l.id === field.session.loadId) : undefined;
   field.setSession({
     gunId: shaped.id,
     loadId: pick?.id ?? "",
