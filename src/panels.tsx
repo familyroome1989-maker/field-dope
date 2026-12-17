@@ -521,13 +521,16 @@ export function CompareTool() {
   const { compareGun, compareLoad, compareLoads, compareCard, compareSuit, compareMpbr, card, suit, mpbr, gun, load, settings, maxYd } = field;
   if (!gun || !load) return <p>Select a firearm and ammo in Rig &gt; Firearm, then pick a second firearm to compare.</p>;
   // The current firearm and load are always the first round; the second round starts blank and is never auto-filled.
+  // Same firearm: the load already in use is left out of the second list; a different firearm may use the same ammo.
+  const secondLoads = compareGun && compareGun.id === gun.id ? compareLoads.filter((l) => l.id !== load.id) : compareLoads;
+  const second = compareLoad && secondLoads.includes(compareLoad) ? compareLoad : null;
   const clearCompare = () => field.setSession({ compareGunId: "", compareLoadId: "" });
   const row = (solved: NonNullable<typeof card> | null, at: number) => {
     if (!solved) return null;
     const p = atDist(solved.sol.traj, at * 3);
     const cross = field.windMph * Math.sin((field.windDeg * Math.PI) / 180);
     const lag = p.t - (at * 3) / solved.em.mv;
-    return { drop: p.n * 12, drift: cross * 1.46667 * lag * 12, energy: muzzleEnergy(solved === card ? load.wt : compareLoad?.wt ?? 0, p.v) };
+    return { drop: p.n * 12, drift: cross * 1.46667 * lag * 12, energy: muzzleEnergy(solved === card ? load.wt : second?.wt ?? 0, p.v) };
   };
   const yard = Math.min(maxYd, 300);
   // The trajectory is along the line of sight; convert the shown distance the same way the DOPE table does.
@@ -561,10 +564,10 @@ export function CompareTool() {
       </label>
       <label className="field">
         <span>Compare ammo</span>
-        <InputRow label="compare ammo" show={!!compareLoad} onClear={() => field.setSession({ compareLoadId: "" })}>
-        <select value={compareLoad?.id ?? ""} disabled={!compareGun} onChange={(e) => field.setSession({ compareLoadId: e.target.value || "" })}>
+        <InputRow label="compare ammo" show={!!second} onClear={() => field.setSession({ compareLoadId: "" })}>
+        <select value={second?.id ?? ""} disabled={!compareGun} onChange={(e) => field.setSession({ compareLoadId: e.target.value || "" })}>
           <option value="">Select ammo…</option>
-          {compareGun ? compareLoads.map((l) => (
+          {compareGun ? secondLoads.map((l) => (
             <option key={l.id} value={l.id}>
               {l.name}{speedTag(field.safe, compareGun, l, field.tempF)}
             </option>
@@ -572,10 +575,10 @@ export function CompareTool() {
         </select>
         </InputRow>
       </label>
-      <button type="button" className="ghost clear-all" onClick={clearCompare} disabled={!compareGun && !compareLoad}>
+      <button type="button" className="ghost clear-all" onClick={clearCompare} disabled={!compareGun && !second}>
         ✕ Clear compare
       </button>
-      {!compareGun ? <p className="hint">Pick a firearm to compare.</p> : !compareLoad ? <p className="hint">Pick ammo to compare.</p> : (
+      {!compareGun ? <p className="hint">Pick a firearm to compare.</p> : !second ? <p className="hint">Pick ammo to compare.</p> : (
       <>
       {cp?.blocked ? (
         <div className="alert block" role="alert">
@@ -612,7 +615,7 @@ export function CompareTool() {
             <tr>
               <td>Load</td>
               <td>{load.name}{speedTag(field.safe, gun, load, field.tempF)}</td>
-              <td>{compareLoad.name}{speedTag(field.safe, compareGun, compareLoad, field.tempF)}</td>
+              <td>{second.name}{speedTag(field.safe, compareGun, second, field.tempF)}</td>
             </tr>
             <tr>
               <td>Drop ({dropLabel(settings.distUnit)}) at {fmt(displayDist(yard, settings.distUnit), 0)} {distLabel(settings.distUnit)}{field.incline && field.distBasis === "horizontal" ? " (horizontal)" : ""}</td>

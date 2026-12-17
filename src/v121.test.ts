@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
 import { DEFAULT_SETTINGS, SAFE_KEY, SESSION_KEY, SETTINGS_KEY, loadSafe, loadSession, resolveStartupSession, startupSafe } from "./storage";
 import { GAME } from "./ballistics/catalog";
-import { ChartTool, ConditionsFields, GamePanel, HuntingTodayPicker, SettingsPanel, SetupPanel, gameGroups, gameMatchesSearch, vitalZoneLabel } from "./panels";
+import { ChartTool, CompareTool, ConditionsFields, GamePanel, HuntingTodayPicker, SettingsPanel, SetupPanel, gameGroups, gameMatchesSearch, vitalZoneLabel } from "./panels";
 import { FieldProvider, launchSession } from "./model";
 import { CardPanel, HoldPanel, RigPanel, SheetProvider } from "./screens";
 import { App, TABS } from "./App";
@@ -335,5 +335,44 @@ describe("1.2.1 reticle on Hold, today's animal warnings, Hunting today list", (
     expect(loadSafe().myGameIds).toEqual([deer.id]);
     expect(startupSafe({ startup: "blank" }, loadSafe()).myGameIds).toEqual([deer.id]);
     expect(readFileSync("src/App.tsx", "utf8")).toContain('useState<"mine" | "all">(field.safe.myGameIds.length > 0 ? "mine" : "all")');
+  });
+});
+
+describe("1.2.1 compare load filter and Hold animal line", () => {
+  const pair = { gunId: "f-014", loadId: "a-029" };
+  const deer = GAME.find((g) => g.name === "Whitetail Deer")!;
+  const ammoList = (html: string) => {
+    const at = html.indexOf("<span>Compare ammo</span>");
+    return html.slice(at, html.indexOf("</select>", at));
+  };
+
+  it("leaves the load already in use out of Compare ammo for the same firearm, but keeps it for a different firearm", () => {
+    seed({}, { ...pair, compareGunId: "f-014", compareLoadId: "a-027" });
+    const same = ammoList(render(CompareTool));
+    expect(same).toContain('value="a-027" selected=""');
+    expect(same).not.toContain('value="a-029"');
+    seed({}, { ...pair, compareGunId: "f-009", compareLoadId: "a-029" });
+    const other = ammoList(render(CompareTool));
+    expect(other).toContain('value="a-029" selected=""');
+    expect(render(CompareTool)).toContain("<table");
+    // A saved duplicate of the current pair in the same firearm is treated as no compare ammo.
+    seed({}, { ...pair, compareGunId: "f-014", compareLoadId: "a-029" });
+    const dup = render(CompareTool);
+    expect(ammoList(dup)).not.toContain('value="a-029"');
+    expect(dup).toContain("Pick ammo to compare.");
+    expect(dup).not.toContain("<table");
+  });
+
+  it("shows today's animal once in Game at this distance, and the general game line only before one is picked", () => {
+    seed({}, { ...pair, targetGameId: deer.id, quickRange: "100" }, { appMode: "hunting" });
+    const picked = render(HoldPanel);
+    const card = picked.slice(picked.indexOf("Game at this distance"), picked.indexOf("Point-blank range"));
+    expect(card).toContain("Whitetail Deer");
+    expect(card.match(/class="summary"/g)?.length).toBe(1);
+    expect(card).toContain("in vital zone");
+    seed({}, { ...pair, targetGameId: "", quickRange: "100" }, { appMode: "hunting" });
+    const none = render(HoldPanel);
+    const card2 = none.slice(none.indexOf("Game at this distance"), none.indexOf("Point-blank range"));
+    expect(card2.match(/class="summary"/g)?.length).toBe(1);
   });
 });

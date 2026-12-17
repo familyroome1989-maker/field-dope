@@ -431,7 +431,7 @@ function HoldSolution() {
           <HuntingTodayPicker />
           {field.targetGame ? <p className="summary">{todayText}</p> : null}
           {field.targetGame ? null : <p className="hint">Pick today's animal above to use its vital zone. Until then, a 6 in vital zone is used.</p>}
-          <p className="summary">{gameText}</p>
+          {field.targetGame ? null : <p className="summary">{gameText}</p>}
           <p className="hint">{settings.gameList === "mine" ? "Showing My Game only." : "Showing the full game library."}</p>
         </section>
       ) : null}
