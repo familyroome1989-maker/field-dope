@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { InputRow } from "./Clear";
 
 /** Keeps a number inside [min, max]; clamped says whether it had to change. */
@@ -62,6 +62,7 @@ export function MeasureField({
   const [rangeMsg, setRangeMsg] = useState<string | null>(null);
   const [draft, setDraft] = useState<string | null>(null);
   const [rejected, setRejected] = useState<string | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
   const parsed = parseFloat(internal);
   const shown = draft ?? (internal.trim() === "" || !Number.isFinite(parsed) ? "" : trim(toDisplay(parsed), digits));
   const liveText = (draft ?? "").trim();
@@ -72,8 +73,21 @@ export function MeasureField({
   return (
     <label className="field">
       <span>{label}{range ? <em className="range-hint"> ({range[0]}–{range[1]}{rangeUnit ? " " + rangeUnit : ""})</em> : null}</span>
-      <InputRow label={label} show={clearable && shown !== ""} disabled={disabled || !clearable} keepFocus={clearKeepsFocus} onClear={() => { setRejected(null); setRangeMsg(null); if (clearKeepsFocus) setDraft(""); else setDraft(null); onCommit(""); }}>
+      <InputRow label={label} show={clearable && shown !== ""} disabled={disabled || !clearable} keepFocus={clearKeepsFocus} onClear={() => {
+        setRejected(null);
+        setRangeMsg(null);
+        onCommit("");
+        // Cleared with X while the field was not being edited: there is no later blur, so a blank-on-leave field resets now.
+        if (clearKeepsFocus && onLeaveEmpty && document.activeElement !== inputRef.current) {
+          setDraft(null);
+          onLeaveEmpty();
+          return;
+        }
+        if (clearKeepsFocus) setDraft("");
+        else setDraft(null);
+      }}>
       <input
+        ref={inputRef}
         inputMode="decimal"
         autoComplete="off"
         spellCheck={false}

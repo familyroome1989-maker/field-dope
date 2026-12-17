@@ -95,7 +95,7 @@ describe("metric truing and sight-in offsets", () => {
 
 describe("clearing Ammo means no load", () => {
   it("an empty loadId gives no load", () => {
-    expect(read("src/model.tsx")).toContain("const load = gun && session.loadId ? (loads.find((l) => l.id === session.loadId) ?? loads[0] ?? null) : null;");
+    expect(read("src/model.tsx")).toContain("const load = gun && session.loadId ? (loads.find((l) => l.id === session.loadId) ?? null) : null;");
   });
   it("choosing Select ammo… clears it too, and picking a firearm still picks a load", () => {
     const src = read("src/panels.tsx");

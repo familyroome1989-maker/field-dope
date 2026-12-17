@@ -212,7 +212,7 @@ export const NAV_MAP: { old: string; tab: TabId; view?: RigView | CardView; labe
   { old: "DOPE > Hold", tab: "hold", label: "Hold" },
   { old: "DOPE > Chart", tab: "card", view: "chart", label: "Card > Chart" },
   { old: "DOPE > Table (pocket card, PDF, CSV)", tab: "card", view: "table", label: "Card > Table" },
-  { old: "DOPE > Reticle", tab: "card", view: "reticle", label: "Card > Reticle" },
+  { old: "DOPE > Reticle", tab: "hold", label: "Hold > Reticle" },
   { old: "DOPE > Compare", tab: "rig", view: "compare", label: "Rig > Compare" },
   { old: "DOPE > Sight-in and truing", tab: "rig", view: "sight", label: "Rig > Sight-in" },
   { old: "Game", tab: "game", label: "Game" },
@@ -317,7 +317,7 @@ export function sanitizeSafe(input: unknown): SafeData {
   const customLoads = sanitizeCustomLoads(raw?.customLoads);
   const known = libraryGuns({ customGuns });
   const ownedIds = Array.isArray(raw?.ownedIds) ? raw.ownedIds.filter((id) => known.some((g) => g.id === id)) : [];
-  const myGameIds = Array.isArray(raw?.myGameIds) ? raw.myGameIds.filter((id): id is string => typeof id === "string") : [];
+  const myGameIds = Array.isArray(raw?.myGameIds) ? [...new Set(raw.myGameIds.filter((id): id is string => typeof id === "string" && GAME.some((g) => g.id === id)))] : [];
   const legacyCalibers = (raw as { calibers?: unknown } | null)?.calibers;
   let caliber: string | null = null;
   if (typeof raw?.caliber === "string" && raw.caliber) caliber = raw.caliber;
@@ -393,7 +393,8 @@ export function resolveStartupSession(settings: Settings, input: Partial<Session
   const gun = guns.find((g) => g.id === stored.gunId)!;
   const loads = compatibleLoads(gun, pool);
   // An empty saved ammo stays empty: picking a firearm no longer fills in ammo.
-  const load = stored.loadId === "" ? undefined : loads.find((l) => l.id === stored.loadId) ?? loads[0];
+  // A saved ammo that no longer fits stays empty: ammo is never filled in for the user.
+  const load = typeof stored.loadId === "string" ? loads.find((l) => l.id === stored.loadId) : loads[0];
   if (!load && stored.loadId !== "") return { ...blankSession(), gunId: gun.id, compareGunId: gun.id };
   const compareGun = guns.find((g) => g.id === stored.compareGunId) ?? gun;
   const compareLoads = compatibleLoads(compareGun, pool);

@@ -2,8 +2,9 @@ import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
-import { DEFAULT_SETTINGS, SAFE_KEY, SESSION_KEY, SETTINGS_KEY, loadSafe, loadSession, resolveStartupSession, startupSafe } from "./storage";
-import { GAME } from "./ballistics/catalog";
+import { DEFAULT_SETTINGS, NAV_MAP, SAFE_KEY, SESSION_KEY, SETTINGS_KEY, loadSafe, loadSession, resolveStartupSession, sanitizeSafe, startupSafe } from "./storage";
+import { GAME, customLoad } from "./ballistics/catalog";
+import { diameterFor } from "./ballistics/stability";
 import { ChartTool, CompareTool, ConditionsFields, GamePanel, HuntingTodayPicker, SettingsPanel, SetupPanel, gameGroups, gameMatchesSearch, vitalZoneLabel } from "./panels";
 import { FieldProvider, launchSession } from "./model";
 import { CardPanel, HoldPanel, RigPanel, SheetProvider } from "./screens";
@@ -96,7 +97,7 @@ describe("1.2.1 no ammo auto-fill", () => {
   });
 
   it("a saved firearm with its ammo still restarts with that ammo", () => {
-    seed({}, { gunId: "f-001", loadId: "a-001" });
+    seed({}, { gunId: "f-001", loadId: "a-014" });
     const s = loadSession({ ...DEFAULT_SETTINGS, startup: "last" });
     expect(s.gunId).toBe("f-001");
     expect(s.loadId).not.toBe("");
@@ -374,5 +375,82 @@ describe("1.2.1 compare load filter and Hold animal line", () => {
     const none = render(HoldPanel);
     const card2 = none.slice(none.indexOf("Game at this distance"), none.indexOf("Point-blank range"));
     expect(card2.match(/class="summary"/g)?.length).toBe(1);
+  });
+});
+
+describe("1.2.1 review fixes", () => {
+  const read = (p: string) => readFileSync(p, "utf8");
+
+  it("uses the 6.5 mm bullet diameter for .264 Win Mag and finds 6.8 Rem SPC and .338 Weatherby", () => {
+    const mk = (cal: string) => customLoad({ id: "u-x", name: "130 gr handload", cal, wt: 130, bc: 0.45, drag: "G1", mv: 3000, kind: "expanding" } as Parameters<typeof customLoad>[0]);
+    expect(diameterFor(mk(".264 Win Mag"))).toBe(0.264);
+    expect(diameterFor(mk(".264 Win. Mag."))).toBe(0.264);
+    expect(diameterFor(mk("6.8 Rem SPC"))).toBe(0.277);
+    expect(diameterFor(mk(".338 Weatherby"))).toBe(0.338);
+  });
+
+  it("sight-in reads the stored group distance in yards, without converting meters twice", () => {
+    const src = read("src/panels.tsx");
+    expect(src).toContain("const rangeYd = parseFloat(session.sightRange) || 100;");
+    expect(src).not.toContain("parseDist(parseFloat(session.sightRange)");
+  });
+
+  it("checks the Hold recommended range against the line-of-sight distance", () => {
+    const src = read("src/screens.tsx");
+    expect(src).toContain("bandCovers(todayRow.band, losYd)");
+    expect(src).toContain("bandCovers(r.band, losYd)");
+    expect(src).not.toContain("bandCovers(todayRow.band, quickYd)");
+    expect(src).not.toContain("bandCovers(r.band, quickYd)");
+  });
+
+  it("Hold says hold under when the bullet is high, and is not green while today's animal has a warning", () => {
+    const src = read("src/screens.tsx");
+    expect(src).toContain('dropIn > 0 ? "Outside the vital zone — hold under." : "Outside the vital zone — hold over."');
+    expect(src).toContain('inside && !todayWarn ? "status-line ok"');
+    const deer = GAME.find((g) => g.name === "Whitetail Deer")!;
+    seed({ myGameIds: [deer.id] }, { gunId: "f-014", loadId: "a-029", targetGameId: deer.id, quickRange: "100" }, { appMode: "hunting", gameList: "mine" });
+    const hold = render(HoldPanel);
+    if (hold.includes("Outside the vital zone")) expect(hold).toMatch(/Outside the vital zone — hold (over|under)\./);
+    if (hold.includes('role="alert"') && hold.includes("Inside the vital zone")) {
+      expect(hold).toContain("Inside the vital zone, but see the warning above.");
+      expect(hold).not.toContain("Inside the vital zone — point and shoot.");
+    }
+  });
+
+  it("a saved ammo that no longer fits leaves Ammo empty instead of filling in the first load", () => {
+    seed({}, { gunId: "f-001", loadId: "cl-deleted" });
+    expect(loadSession({ ...DEFAULT_SETTINGS, startup: "last" }).loadId).toBe("");
+    seed({}, { gunId: "f-001", loadId: "a-001" });
+    expect(loadSession({ ...DEFAULT_SETTINGS, startup: "last" }).loadId).toBe("");
+    seed({}, { gunId: "f-001", loadId: "a-014" });
+    expect(loadSession({ ...DEFAULT_SETTINGS, startup: "last" }).loadId).toBe("a-014");
+    const src = read("src/model.tsx");
+    expect(src).toContain("loads.find((l) => l.id === session.loadId) ?? null");
+  });
+
+  it("a failed launch weather read also fills the shared weather status, and Manual startup disarms the launch flag", () => {
+    const src = read("src/model.tsx");
+    expect(src).toContain('reportWeather("Live weather was not updated at launch. " + why, "error");');
+    expect(src).toMatch(/if \(settings\.weatherSource !== "auto"\) \{\s*\/\/ Starting in Manual[^\n]*\n\s*launchWeather\.current = false;/);
+  });
+
+  it("clearing the vital zone with X while it is not being edited puts back 6 in", () => {
+    const src = read("src/components/MeasureField.tsx");
+    expect(src).toContain("document.activeElement !== inputRef.current");
+    expect(src).toContain("ref={inputRef}");
+  });
+
+  it("drops unknown or repeated My Game ids from saved data", () => {
+    const deer = GAME.find((g) => g.name === "Whitetail Deer")!;
+    expect(sanitizeSafe({ myGameIds: [deer.id, "g-999", deer.id, 7] }).myGameIds).toEqual([deer.id]);
+    expect(sanitizeSafe({ myGameIds: ["g-999"] }).myGameIds).toEqual([]);
+  });
+
+  it("More labels the weather button Update weather now in Manual mode, and NAV_MAP points Reticle to Hold", () => {
+    seed({}, {}, { weatherSource: "manual" });
+    expect(render(SettingsPanel)).toContain("Update weather now");
+    seed({}, {}, { weatherSource: "auto" });
+    expect(render(SettingsPanel)).toContain("Use My Location &amp; Weather");
+    expect(NAV_MAP.find((m) => m.old === "DOPE > Reticle")).toMatchObject({ tab: "hold", label: "Hold > Reticle" });
   });
 });

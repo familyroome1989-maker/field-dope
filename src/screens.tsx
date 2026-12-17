@@ -341,7 +341,7 @@ function HoldSolution() {
   const inside = Math.abs(dropIn) <= field.vital / 2;
   const scoped = rowsForGameList(suit, settings.gameList, selectedGameNames(field.safe.myGameIds));
   const targetOnly = isTargetOnlyLoad(load);
-  const game = scoped.note || targetOnly ? null : scoped.rows.find((r) => r.verdict.startsWith("Recommended") && bandCovers(r.band, quickYd));
+  const game = scoped.note || targetOnly ? null : scoped.rows.find((r) => r.verdict.startsWith("Recommended") && bandCovers(r.band, losYd));
   const gameText = targetOnly
     ? "Target load (FMJ, target, or match): paper and steel only. Not for hunting."
     : scoped.note
@@ -364,7 +364,7 @@ function HoldSolution() {
   const expLimit = field.minExp && field.minExp.fps > 0 ? (Number.isFinite(field.expLimitYd) ? fmt(displayDist(field.expLimitYd, settings.distUnit), 0) : "≥ table") : "n/a";
   // Hunting with today's animal: warn at the top when this load is not right for it at this distance.
   const todayWarn = hunting && today
-    ? todayWarning({ game: today, load, row: todayRow, energyFtLb: muzzleEnergy(load.wt, p.v), atDist: fmt(displayDist(quickYd, settings.distUnit), 0) + " " + distLabel(settings.distUnit), coversBand: !!todayRow && bandCovers(todayRow.band, quickYd) })
+    ? todayWarning({ game: today, load, row: todayRow, energyFtLb: muzzleEnergy(load.wt, p.v), atDist: fmt(displayDist(losYd, settings.distUnit), 0) + " " + distLabel(settings.distUnit), coversBand: !!todayRow && bandCovers(todayRow.band, losYd) })
     : null;
 
   return (
@@ -422,8 +422,8 @@ function HoldSolution() {
       {field.distBasis === "horizontal" && field.incline ? (
         <p className="hint">Horizontal {fmt(displayDist(quickYd, settings.distUnit), 0)} {distLabel(settings.distUnit)} = line of sight {fmt(displayDist(losYd, settings.distUnit), 0)} {distLabel(settings.distUnit)} at {fmt(Math.abs(field.incline), 0)}°.</p>
       ) : null}
-      <p className={inside ? "status-line ok" : "status-line caution"}>
-        {hunting ? (inside ? "Inside the vital zone — point and shoot." : "Outside the vital zone — hold over.") : "Hold for drop and wind. Confirm on paper."}
+      <p className={inside && !todayWarn ? "status-line ok" : "status-line caution"}>
+        {hunting ? (inside ? (todayWarn ? "Inside the vital zone, but see the warning above." : "Inside the vital zone — point and shoot.") : dropIn > 0 ? "Outside the vital zone — hold under." : "Outside the vital zone — hold over.") : "Hold for drop and wind. Confirm on paper."}
       </p>
       {hunting ? (
         <section className="card one-job">

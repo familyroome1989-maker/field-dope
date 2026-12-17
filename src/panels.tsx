@@ -659,7 +659,8 @@ export function SightTool() {
   const field = useField();
   const { session, gun, settings } = field;
   if (!gun) return null;
-  const rangeYd = parseDist(parseFloat(session.sightRange) || 100, settings.distUnit);
+  // session.sightRange is stored in yards (the field above converts for display).
+  const rangeYd = parseFloat(session.sightRange) || 100;
   // Offsets are typed in the display unit (cm when distances are in meters) and worked in inches.
   const vertical = parseDrop(Math.abs(parseFloat(session.sightLow) || 0), settings.distUnit);
   const horizontal = parseDrop(Math.abs(parseFloat(session.sightRight) || 0), settings.distUnit);
@@ -1245,7 +1246,7 @@ export function SettingsPanel() {
         onChange={(value) => field.setSettings({ weatherRefreshMin: Number(value) as 0 | 5 | 10 | 15 | 30 | 60 })}
       />
       <button type="button" className="primary locate" onClick={() => void weather.run()} disabled={weather.locating || settings.lockWeather} aria-busy={weather.locating}>
-        {weather.locating ? "Reading GPS and weather…" : "Use My Location & Weather"}
+        {weather.locating ? "Reading GPS and weather…" : settings.weatherSource === "manual" ? "Update weather now" : "Use My Location & Weather"}
       </button>
       <p className="hint">Location is only used while the app is open. Location sent to the weather service is rounded to about a mile. Altitude stays from your GPS. Every field still works offline.</p>
       {weather.note ? <p className={weather.tone === "error" ? "banner error" : "banner info"} role={weather.tone === "error" ? "alert" : "status"}>{weather.note}</p> : null}

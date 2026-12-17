@@ -145,7 +145,8 @@ describe("backup restore", () => {
     const parsed = parseBackup(text)!;
     expect(parsed.session.gunId).toBe("f-080");
     expect(parsed.session.loadId).not.toBe("a-182");
-    expect(loadById(parsed.session.loadId)!.hp).toBe(false);
+    // A blocked load is dropped and no other ammo is filled in its place.
+    expect(parsed.session.loadId).toBe("");
     // A blocked compare load is dropped and nothing is filled in its place.
     expect(parsed.session.compareLoadId).toBe("");
   });

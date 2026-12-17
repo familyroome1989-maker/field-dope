@@ -342,7 +342,12 @@ export function FieldProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     // A manual override lasts for the session only. The saved override is cleared once, before the first render
     // (launchSession), so auto weather always fetches fresh conditions at launch.
-    if (settings.weatherSource !== "auto" || session.weatherOverride) return;
+    if (settings.weatherSource !== "auto") {
+      // Starting in Manual: a later switch to Automatic is not a launch.
+      launchWeather.current = false;
+      return;
+    }
+    if (session.weatherOverride) return;
     const atLaunch = launchWeather.current;
     launchWeather.current = false;
     let cancel = false;
@@ -373,6 +378,7 @@ export function FieldProvider({ children }: { children: ReactNode }) {
           if (atLaunch) {
             const why = err instanceof FieldError ? err.message : "Location could not be read.";
             setLaunchWeatherNote("Live weather was not updated at launch. " + why);
+            reportWeather("Live weather was not updated at launch. " + why, "error");
           }
         });
     };
@@ -434,8 +440,8 @@ export function FieldProvider({ children }: { children: ReactNode }) {
   }, [gun, safe.caliber, allLoads]);
   const ammoBlocked = gun != null && loads.length === 0;
   // An empty loadId means the user cleared Ammo (or picked "Select ammo…"): no load, so no DOPE. A saved id that no
-  // longer fits (for example after a caliber change) still falls back to the first compatible load.
-  const load = gun && session.loadId ? (loads.find((l) => l.id === session.loadId) ?? loads[0] ?? null) : null;
+  // longer fits (for example a deleted custom load or a caliber change) also means no load: ammo is never filled in.
+  const load = gun && session.loadId ? (loads.find((l) => l.id === session.loadId) ?? null) : null;
   const mainState = gun && load ? pairState(gun, load, safe, activeNote) : null;
   const pair = mainState?.pair ?? null;
   const dopeOk = mainState?.ok ?? false;
