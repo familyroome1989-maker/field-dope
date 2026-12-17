@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
-import { fmt, muzzleEnergy, relativeWindFrom, turretClicks } from "./ballistics/solver";
+import { fmt, muzzleEnergy, nearZeroYd, relativeWindFrom, turretClicks } from "./ballistics/solver";
 import { isTargetOnlyLoad } from "./ballistics/expansion";
 import { rowsForGameList, todayWarning } from "./ballistics/suitability";
 import { useField, type CardView, type RigView } from "./model";
@@ -124,9 +124,10 @@ function ConditionsPills() {
 // ---------- shared pieces ----------
 
 /** Firearm and load on one line, with a shortcut to change them. */
-export function RigStrip() {
+export function RigStrip({ showNearZero = false }: { showNearZero?: boolean }) {
   const field = useField();
   const { gun, load, settings } = field;
+  const near = showNearZero && gun && load && field.card && field.dopeOk ? nearZeroYd(field.card.sol.traj, field.zeroYd) : null;
   return (
     <div className="rig-strip">
       <div className="rig-text">
@@ -134,6 +135,7 @@ export function RigStrip() {
         <span>
           {load ? load.name : gun ? "No load chosen" : "Pick a firearm and load to start"}
           {gun && load ? " · zero " + fmt(displayDist(field.zeroYd, settings.distUnit), 0) + " " + distLabel(settings.distUnit) : ""}
+          {near != null ? " (near ~" + fmt(displayDist(near, settings.distUnit), 0) + " " + distLabel(settings.distUnit) + ")" : ""}
           {field.card && field.dopeOk ? " · " + fmt(field.card.em.mv, 0) + " fps " + (field.card.em.source === "saved" ? "chrono" : "est.") : ""}
         </span>
       </div>
@@ -458,7 +460,7 @@ export function CardPanel() {
   const view: CardView = session.tool === "chart" ? "chart" : "table";
   return (
     <>
-      <RigStrip />
+      <RigStrip showNearZero />
       <PairNotice />
       {state === "pick-gun" || state === "pick-load" ? <PickPrompt state={state} /> : null}
       {state === "blocked" ? <NoSolution /> : null}

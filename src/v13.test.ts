@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { ALL_CALIBERS, GUNS, LOADS, calibersMatch, canonicalCaliber, compatibleLoads, customGun, customLoad, isBlockedPair } from "./ballistics/catalog";
 import { checkPair } from "./ballistics/safety";
 import { saamiBlockCeiling } from "./ballistics/saamiLookup";
-import { solveCard } from "./ballistics/solver";
+import { atDist, nearZeroYd, solveCard } from "./ballistics/solver";
 import { CARTRIDGE_STANDARDS } from "./ballistics/standards";
 import { diameterFor, stabilityFor } from "./ballistics/stability";
 import { APP_BUILD, APP_VERSION } from "./version";
@@ -217,5 +217,26 @@ describe("1.3 libraries", () => {
     expect(pbx.match(/CompassPlugin\.swift in Sources/g)?.length).toBe(2);
     expect(pbx.match(/FieldDOPEViewController\.swift in Sources/g)?.length).toBe(2);
     expect(readFileSync("ios/App/App/Info.plist", "utf8")).not.toContain("NSMotionUsageDescription");
+  });
+});
+
+describe("1.3 near zero", () => {
+  const gun = GUNS.find((g) => !g.id.startsWith("c") && compatibleLoads(g).length > 0 && !compatibleLoads(g).every((l) => isBlockedPair(g, l)))!;
+  const load = compatibleLoads(gun).find((l) => !isBlockedPair(gun, l))!;
+  const solve = (zeroYd: number) => solveCard({ gun, load, tempF: 59, altFt: 0, pressureInHg: 29.92, zeroYd, maxYd: 500, windMph: 0, windDirDeg: 90, unit: gun.unit })!;
+
+  it("finds a realistic near zero for a 200-yard zero", () => {
+    const c = solve(200);
+    const near = nearZeroYd(c.sol.traj, 200);
+    expect(near).not.toBeNull();
+    expect(near!).toBeGreaterThan(20);
+    expect(near!).toBeLessThan(70);
+    expect(Math.abs(atDist(c.sol.traj, near! * 3).n * 12)).toBeLessThan(0.1);
+    expect(atDist(c.sol.traj, ((near! + 200) / 2) * 3).n).toBeGreaterThan(0);
+    console.log("near zero at 200 yd:", near!.toFixed(1), gun.id, load.id);
+  });
+
+  it("returns null for a short 25-yard zero", () => {
+    expect(nearZeroYd(solve(25).sol.traj, 25)).toBeNull();
   });
 });

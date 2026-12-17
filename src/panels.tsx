@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { ALL_CALIBERS, CALIBERS, COVERAGE_TIERS, GAME, GUNS, SPECIES_ROWS, calibersMatch, canonicalCaliber, compatibleLoads, chamberFromCalLabel, customLoadSpeedCheck, type LoadSpeedCheck, is223Family, type Chamber, type CustomGunData, type CustomLoadData, type LoadKind, filterGuns, filterLoads, makerCompletion, makerCounts, type Gun, type Load } from "./ballistics/catalog";
 import { expansionBand, expansionInfo, expansionSourceText, isTargetOnlyLoad, userMinCaution } from "./ballistics/expansion";
-import { atDist, angularFactor, effectiveMv, headwindFps, fmt, losDistance, muzzleEnergy, sightCorrection, trueMuzzleVelocity, turretClicks, type DopeRow } from "./ballistics/solver";
+import { atDist, angularFactor, nearZeroYd, effectiveMv, headwindFps, fmt, losDistance, muzzleEnergy, sightCorrection, trueMuzzleVelocity, turretClicks, type DopeRow } from "./ballistics/solver";
 import { Reticle } from "./components/Reticle";
 import { HP_DISCLAIMER, checkPair, savedSpeedBlock, speedEntryCheck } from "./ballistics/safety";
 import { APP_BUILD, APP_VERSION } from "./version";
@@ -1506,6 +1506,7 @@ export function PocketCard({ labelled = true }: { labelled?: boolean }) {
   const { gun, load, rows, settings, card } = field;
   if (!gun || !load) return null;
   const moa = pairMoa(field.safe, gun.id, load.id);
+  const near = card ? nearZeroYd(card.sol.traj, field.zeroYd) : null;
   return (
     <article className="pocket" id={labelled ? "pocket-card" : undefined}>
       <h1>Field DOPE</h1>
@@ -1513,7 +1514,7 @@ export function PocketCard({ labelled = true }: { labelled?: boolean }) {
         {gun.name} · {load.name}
       </p>
       <p>
-        Zero {fmt(displayDist(field.zeroYd, settings.distUnit), 0)} {distLabel(settings.distUnit)} · {fmt(displayTemp(field.tempF, settings.tempUnit), 0)} {tempLabel(settings.tempUnit)} · {fmt(displayAlt(field.altFt, settings.distUnit), 0)} {altLabel(settings.distUnit)} · {fmt(displayPressure(field.pressure, settings.pressureUnit), settings.pressureUnit === "hPa" ? 0 : 2)} {pressureLabel(settings.pressureUnit)} · RH {fmt(field.humidity, 0)}% · wind {fmt(displayWind(field.windMph, settings.windUnit), 0)} {windLabel(settings.windUnit)} · {field.drift}
+        Zero {fmt(displayDist(field.zeroYd, settings.distUnit), 0)} {distLabel(settings.distUnit)}{near != null ? " (near ~" + fmt(displayDist(near, settings.distUnit), 0) + " " + distLabel(settings.distUnit) + ")" : ""} · {fmt(displayTemp(field.tempF, settings.tempUnit), 0)} {tempLabel(settings.tempUnit)} · {fmt(displayAlt(field.altFt, settings.distUnit), 0)} {altLabel(settings.distUnit)} · {fmt(displayPressure(field.pressure, settings.pressureUnit), settings.pressureUnit === "hPa" ? 0 : 2)} {pressureLabel(settings.pressureUnit)} · RH {fmt(field.humidity, 0)}% · wind {fmt(displayWind(field.windMph, settings.windUnit), 0)} {windLabel(settings.windUnit)} · {field.drift}
         {card ? " · " + fmt(card.em.mv, 0) + " fps · " + (card.em.source === "saved" ? "Chrono" : "Est.") : ""}
         {moa ? " · " + fmt(moa, 2) + " MOA" : ""}
       </p>

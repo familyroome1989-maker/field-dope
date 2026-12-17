@@ -154,6 +154,37 @@ export function muzzleEnergy(weightGr: number, velocityFps: number): number {
   return (weightGr * velocityFps * velocityFps) / 450240;
 }
 
+/**
+ * Near zero (yards): the first distance where the bullet rises up through the line of sight on its way to the main
+ * (far) zero. Sample.s is in feet and Sample.n is in feet above the line of sight (negative below it).
+ * Returns null when the path never crosses before the far zero, when the crossing is within 5 yd of the far zero,
+ * or when the path never rises meaningfully (more than 0.05 in) above the line of sight between the two crossings
+ * (short or tangent zeros, where the bullet is still climbing or only crosses once).
+ */
+export function nearZeroYd(traj: Sample[], zeroYd: number): number | null {
+  if (traj.length < 2 || !Number.isFinite(zeroYd) || !(zeroYd > 0)) return null;
+  const farFt = zeroYd * 3;
+  let cross: number | null = null;
+  for (let i = 1; i < traj.length; i++) {
+    const a = traj[i - 1];
+    const b = traj[i];
+    if (a.s >= farFt) break;
+    if (a.n < 0 && b.n >= 0) {
+      cross = a.s + ((b.s - a.s) * -a.n) / (b.n - a.n);
+      break;
+    }
+  }
+  if (cross == null || !(cross > 0) || cross >= farFt - 15) return null;
+  let peak = -Infinity;
+  for (const p of traj) {
+    if (p.s <= cross) continue;
+    if (p.s >= farFt) break;
+    if (p.n > peak) peak = p.n;
+  }
+  if (!(peak * 12 > 0.05)) return null;
+  return cross / 3;
+}
+
 export type CardInput = {
   gun: Gun;
   load: Load;
