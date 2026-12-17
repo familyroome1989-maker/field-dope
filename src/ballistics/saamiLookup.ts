@@ -45,11 +45,10 @@ const ALIASES: Readonly<Record<string, string>> = (() => {
     "357 magnum": ".357Mag", "44 magnum": ".44Mag", "44 rem mag": ".44Mag", "22 long rifle": ".22LR", "22 lr": ".22LR", ".22 lr": ".22LR", "22 l r": ".22LR", ".22 l r": ".22LR", "22 magnum": ".22WMR", "22 wmr": ".22WMR",
     "17 hmr": ".17HMR", "9mm luger": "9mm", "9x19": "9mm", "9mm para": "9mm", "45 auto": ".45ACP", "45 acp": ".45ACP", ".45 acp": ".45ACP", "10mm auto": "10mm",
     "6.5 grendel": "6.5Grendel", "6mm creedmoor": "6mmCM", "7.62x39mm": "7.62x39", "7.62 x 39": "7.62x39", "303 british": ".303Brit", "450 bushmaster": ".450BM",
-    "6.8 spc": "6.8SPC", "6.5 prc": "6.5PRC", "300 prc": ".300PRC", "7mm prc": "7mmPRC", "338 lapua": "", "224 valkyrie": ".224Valk", "6mm arc": "6mmARC",
-    "35 whelen": ".35Whelen", "35 remington": ".35Rem", "300 savage": ".300Sav", "338 win mag": ".338WM", "375 h&h": ".375H&H", "375 h&h magnum": ".375H&H",
+    "6.8 spc": "6.8SPC", "6.5 prc": "6.5PRC", "300 prc": ".300PRC", "7mm prc": "7mmPRC", "338 lapua": ".338LM", "338 lapua mag": ".338LM", "338 lapua magnum": ".338LM", "224 valkyrie": ".224Valk", "6mm arc": "6mmARC",
+    "35 whelen": ".35Whelen", "35 remington": ".35Rem", "300 savage": ".300Sav", "338 win mag": ".338WM", "264 win mag": ".264WM", "264 winchester magnum": ".264WM", "300 rum": ".300RUM", "300 remington ultra magnum": ".300RUM", "300 rem ultra mag": ".300RUM", "300 ultra mag": ".300RUM", "375 h&h": ".375H&H", "375 h&h magnum": ".375H&H",
   });
   delete out[""];
-  delete out["338 lapua"];
   return out;
 })();
 

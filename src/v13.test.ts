@@ -1,0 +1,135 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { ALL_CALIBERS, GUNS, LOADS, calibersMatch, canonicalCaliber, compatibleLoads, customGun, customLoad, isBlockedPair } from "./ballistics/catalog";
+import { checkPair } from "./ballistics/safety";
+import { saamiBlockCeiling } from "./ballistics/saamiLookup";
+import { solveCard } from "./ballistics/solver";
+import { CARTRIDGE_STANDARDS } from "./ballistics/standards";
+import { diameterFor, stabilityFor } from "./ballistics/stability";
+import { APP_BUILD, APP_VERSION } from "./version";
+
+const NEW_CALS = [".338LM", ".300RUM", ".264WM"];
+const TOUCHED = [...NEW_CALS, ".360BH", ".400Leg", ".357Mag", "10mm"];
+const newGuns = GUNS.filter((g) => Number(g.id.slice(2)) >= 112);
+const newLoads = LOADS.filter((l) => Number(l.id.slice(2)) >= 301);
+
+const card = (gun: (typeof GUNS)[number], load: (typeof LOADS)[number]) =>
+  solveCard({ gun, load, tempF: 59, altFt: 0, pressureInHg: 29.92, zeroYd: gun.zero, maxYd: 500, windMph: 10, windDirDeg: 90, unit: gun.unit });
+
+describe("1.3 libraries", () => {
+  it("adds 11 firearms (f-112 to f-122) and 26 loads (a-301 to a-326)", () => {
+    expect(GUNS.length).toBe(122);
+    expect(LOADS.length).toBe(326);
+    expect(newGuns.map((g) => g.id)).toEqual(Array.from({ length: 11 }, (_, i) => "f-" + (112 + i)));
+    expect(newLoads.map((l) => l.id)).toEqual(Array.from({ length: 26 }, (_, i) => "a-" + (301 + i)));
+    expect(new Set([...GUNS, ...LOADS].map((x) => x.cal)).size).toBe(66);
+  });
+
+  it("has every new cartridge with its firearms and loads", () => {
+    const gunsIn = (c: string) => GUNS.filter((g) => g.cal === c).length;
+    const loadsIn = (c: string) => LOADS.filter((l) => l.cal === c).length;
+    expect([gunsIn(".338LM"), loadsIn(".338LM")]).toEqual([3, 6]);
+    expect([gunsIn(".300RUM"), loadsIn(".300RUM")]).toEqual([2, 5]);
+    expect([gunsIn(".264WM"), loadsIn(".264WM")]).toEqual([2, 3]);
+    expect([gunsIn(".360BH"), loadsIn(".360BH")]).toEqual([2, 4]);
+    expect([gunsIn(".400Leg"), loadsIn(".400Leg")]).toEqual([2, 7]);
+    expect([gunsIn(".357Mag"), loadsIn(".357Mag")]).toEqual([3, 5]);
+    expect([gunsIn("10mm"), loadsIn("10mm")]).toEqual([1, 4]);
+    for (const c of NEW_CALS) expect(ALL_CALIBERS).toContain(c);
+  });
+
+  it("has no duplicate IDs and no duplicate firearm or load names", () => {
+    const ids = [...GUNS, ...LOADS].map((x) => x.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    const gn = GUNS.map((g) => g.name.toLowerCase());
+    expect(new Set(gn).size).toBe(gn.length);
+    const ln = LOADS.map((l) => l.name.toLowerCase());
+    expect(new Set(ln).size).toBe(ln.length);
+    const sig = LOADS.map((l) => [l.cal, l.name.replace(/\(.*\)/, "").toLowerCase().replace(/[^a-z0-9]/g, "")].join("|"));
+    expect(new Set(sig).size).toBe(sig.length);
+  });
+
+  it("maps spellings of the new cartridges to the built-in caliber", () => {
+    for (const s of [".338 Lapua Mag", ".338 Lapua Magnum", "338 Lapua", ".338 Lapua"]) expect(canonicalCaliber(s), s).toBe(".338LM");
+    for (const s of [".300 Remington Ultra Magnum", ".300 Rem Ultra Mag", "300 RUM"]) expect(canonicalCaliber(s), s).toBe(".300RUM");
+    for (const s of [".264 Win Mag", ".264 Win. Mag.", ".264 Winchester Magnum"]) expect(canonicalCaliber(s), s).toBe(".264WM");
+    expect(calibersMatch(".338 Lapua Magnum", ".338LM")).toBe(true);
+    expect(calibersMatch(".338 Lapua Magnum", ".338WM")).toBe(false);
+  });
+
+  it("has SAAMI / CIP reference data and bullet diameters for the new cartridges", () => {
+    for (const c of ALL_CALIBERS) expect(CARTRIDGE_STANDARDS[c], c).toBeDefined();
+    expect(CARTRIDGE_STANDARDS[".338LM"]).toMatchObject({ mapPsi: 65000, pmaxBar: 4200, testBarrelIn: 24 });
+    expect(CARTRIDGE_STANDARDS[".300RUM"]).toMatchObject({ mapPsi: 65000, pmaxBar: 4400, testBarrelIn: 24 });
+    expect(CARTRIDGE_STANDARDS[".264WM"]).toMatchObject({ mapPsi: 64000, pmaxBar: 4300, testBarrelIn: 24 });
+    expect(saamiBlockCeiling(".338 Lapua Magnum", 300)).toBe(2745 + 90);
+    expect(saamiBlockCeiling(".300 RUM", 180)).toBe(3225 + 90);
+    expect(saamiBlockCeiling(".264 Winchester Magnum", 140)).toBe(3015 + 90);
+    const dia: Record<string, number> = { ".338LM": 0.338, ".300RUM": 0.308, ".264WM": 0.264 };
+    for (const l of newLoads.filter((l) => NEW_CALS.includes(l.cal))) expect(diameterFor(l), l.name).toBe(dia[l.cal]);
+    // Custom loads typed with a new cartridge spelling get the cartridge diameter too.
+    for (const [cal, d] of [[".338 Lapua Magnum", 0.338], [".300 RUM", 0.308], [".264 Win. Mag.", 0.264]] as const) {
+      const cl = customLoad({ id: "cl-t", name: "Custom test", cal, wt: 180, bc: 0.5, drag: "G1", mv: 2800, hp: false } as never);
+      expect(diameterFor(cl), cal).toBe(d);
+    }
+  });
+
+  it("keeps the published G7 BCs and marks match and subsonic loads as not for hunting", () => {
+    const g7 = newLoads.filter((l) => l.drag === "G7").map((l) => l.id);
+    expect(g7).toEqual(["a-313", "a-314", "a-315", "a-316", "a-321", "a-322"]);
+    for (const id of ["a-305", "a-313", "a-314", "a-316", "a-317", "a-318"]) {
+      const l = LOADS.find((x) => x.id === id)!;
+      expect(l.bullet, id).toBe("target");
+      expect(l.hunt, id).toBe(false);
+    }
+    for (const id of ["a-309", "a-311"]) {
+      const l = LOADS.find((x) => x.id === id)!;
+      expect([l.bullet, l.lead, l.hp], id).toEqual(["solid", true, true]);
+    }
+    expect(LOADS.find((x) => x.id === "a-310")!.hp).toBe(true);
+    expect(LOADS.find((x) => x.id === "a-303")!.g1).toBe(0.198);
+  });
+
+  it("solves a valid trajectory for every new firearm with every compatible load", () => {
+    let pairs = 0;
+    for (const c of TOUCHED) {
+      for (const g of GUNS.filter((x) => x.cal === c)) {
+        const loads = compatibleLoads(g);
+        expect(loads.length, g.name).toBeGreaterThan(0);
+        for (const l of loads) {
+          const s = card(g, l);
+          expect(s, g.name + " / " + l.name).not.toBeNull();
+          expect(Number.isFinite(s!.em.mv) && s!.em.mv > 0, g.name + " / " + l.name).toBe(true);
+          pairs++;
+        }
+      }
+    }
+    expect(pairs).toBeGreaterThan(60);
+  });
+
+  it("passes the safety and twist-stability checks for every new firearm and load pair", () => {
+    for (const g of newGuns) {
+      for (const l of LOADS.filter((x) => calibersMatch(x.cal, g.cal))) {
+        expect(isBlockedPair(g, l), g.name + " / " + l.name).toBe(false);
+        expect(checkPair(g, l).blocked, g.name + " / " + l.name).toBe(false);
+        const st = stabilityFor(g, l, l.mv);
+        expect(st, g.name + " / " + l.name).not.toBeNull();
+        expect(st!.sg, g.name + " / " + l.name).toBeGreaterThan(1.0);
+      }
+    }
+  });
+
+  it("matches custom firearms typed with a new cartridge spelling to the built-in loads", () => {
+    const g = customGun({ id: "cg-lm", maker: "Custom", model: "LR", cal: ".338 Lapua Magnum", barrel: 26, twist: 9.4, sh: 1.5, click: 0.25, unit: "MIL", zero: 100, std: false } as never);
+    expect(compatibleLoads(g).length).toBe(6);
+  });
+
+  it("is version 1.3 build 10 everywhere", () => {
+    expect(APP_VERSION).toBe("1.3");
+    expect(APP_BUILD).toBe(10);
+    expect(JSON.parse(readFileSync("package.json", "utf8")).version).toBe("1.3");
+    const pbx = readFileSync("ios/App/App.xcodeproj/project.pbxproj", "utf8");
+    expect(pbx.match(/MARKETING_VERSION = 1\.3;/g)?.length).toBe(2);
+    expect(pbx.match(/CURRENT_PROJECT_VERSION = 10;/g)?.length).toBe(2);
+  });
+});

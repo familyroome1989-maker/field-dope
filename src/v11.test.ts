@@ -243,9 +243,9 @@ describe("table, filters, weather, version", () => {
 
   it("filters firearms by maker and search, ammo by search", () => {
     const counts = makerCounts(GUNS);
-    expect(counts.find((c) => c.maker === "Remington")?.count).toBe(2);
+    expect(counts.find((c) => c.maker === "Remington")?.count).toBe(4);
     expect(counts.reduce((s, c) => s + c.count, 0)).toBe(GUNS.length);
-    expect(filterGuns(GUNS, "Remington", "700").map((g) => g.id)).toEqual(["f-001"]);
+    expect(filterGuns(GUNS, "Remington", "700").map((g) => g.id)).toEqual(["f-001", "f-119", "f-122"]);
     expect(filterGuns(GUNS, "All", "").length).toBe(GUNS.length);
     expect(filterLoads(LOADS, "eld-x 6.5").length).toBeGreaterThan(0);
     expect(gunById("f-083").maker).toBe("Magnum Research");
