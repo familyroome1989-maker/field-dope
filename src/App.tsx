@@ -1,4 +1,7 @@
-import { PocketCard } from "./panels";
+import { PocketCard, gameMatchesSearch } from "./panels";
+import { GAME } from "./ballistics/catalog";
+import { TextField } from "./components/Clear";
+import { useState } from "react";
 import { CardPanel, GameScreen, HoldPanel, MorePanel, RigPanel, SheetProvider } from "./screens";
 import { CardIcon, GameIcon, HoldIcon, MoreIcon, RigIcon } from "./components/Icons";
 import { FieldProvider, useField, type TabId } from "./model";
@@ -67,8 +70,66 @@ function Shell() {
           ))}
         </nav>
       </div>
+      {field.startPrompt && field.settings.startup === "blank" ? <StartPrompt /> : null}
       <PocketCard />
     </>
+  );
+}
+
+/** Start blank: ask range or hunting, then (for hunting) which one animal is hunted today. */
+export function StartPrompt() {
+  const field = useField();
+  const [step, setStep] = useState<"mode" | "game">("mode");
+  const [list, setList] = useState<"mine" | "all">(field.settings.gameList === "mine" && field.safe.myGameIds.length > 0 ? "mine" : "all");
+  const [search, setSearch] = useState("");
+  const pool = list === "mine" ? GAME.filter((g) => field.safe.myGameIds.includes(g.id)) : GAME;
+  const shown = pool.filter((g) => gameMatchesSearch(g.name, search)).sort((a, b) => a.name.localeCompare(b.name));
+  const hasMine = field.safe.myGameIds.length > 0;
+  return (
+    <div className="modal start-prompt">
+      <div className="modal-card" role="dialog" aria-modal="true" aria-labelledby="start-title">
+        {step === "mode" ? (
+          <>
+            <h2 id="start-title">Going to the range or hunting today?</h2>
+            <div className="start-choices">
+              <button type="button" className="primary" onClick={() => {
+                field.setSettings({ appMode: "range" });
+                field.setSession({ tab: "rig", rigView: "setup" });
+                field.answerStartPrompt();
+              }}>Range</button>
+              <button type="button" className="primary" onClick={() => {
+                field.setSettings({ appMode: "hunting" });
+                setStep("game");
+              }}>Hunting</button>
+            </div>
+          </>
+        ) : (
+          <>
+            <h2 id="start-title">What are you hunting today?</h2>
+            {hasMine ? (
+              <div className="lib-row" role="group" aria-label="Game list">
+                <button type="button" className={list === "all" ? "seg-on" : "ghost"} onClick={() => setList("all")}>Full Game Library</button>
+                <button type="button" className={list === "mine" ? "seg-on" : "ghost"} onClick={() => setList("mine")}>My Game</button>
+              </div>
+            ) : null}
+            <TextField type="search" label="Search game" value={search} placeholder="e.g. deer" onChange={setSearch} />
+            <div className="start-list">
+              {shown.map((g) => (
+                <button key={g.id} type="button" className="ghost start-animal" onClick={() => {
+                  field.setSession({ targetGameId: g.id, tab: field.session.gunId ? "hold" : "rig" });
+                  field.answerStartPrompt();
+                }}>
+                  <span>{g.name}</span>
+                  <span className="hint">{g.vitalZoneIn} in vital</span>
+                </button>
+              ))}
+              {shown.length === 0 ? <p className="hint">No game matches "{search.trim()}".</p> : null}
+            </div>
+            <button type="button" className="ghost" onClick={() => setStep("mode")}>Back</button>
+          </>
+        )}
+      </div>
+    </div>
   );
 }
 

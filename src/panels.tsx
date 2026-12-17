@@ -18,7 +18,7 @@ import { applyNote, minExpFor, pairBaseMv, pairChrono, pairMoa, pairState, pairT
 import { isNativeApp, shareNativeCard } from "./native";
 import { TABLE_RANGES, TABLE_STEPS, type ThemeChoice, newCustomId, sanitizeCustomGuns, sanitizeCustomLoads, emptyNote, exportBackup, parseBackup, readLoadTune, updateCustomGun, writeLoadTune, type GunNote, type SafeData } from "./storage";
 import { altLabel, displayAlt, displayDist, displayDrop, displayPressure, displayTemp, displayWind, distLabel, dropLabel, parseDrop, parseAlt, parseDist, parsePressure, parseTemp, parseWind, pressureLabel, tempLabel, windLabel } from "./units";
-import { FieldError, describeConditions, loadFieldConditions } from "./weather";
+import { FieldError, loadFieldConditions } from "./weather";
 
 export function speedTag(safe: SafeData, gun: Gun, load: Load, tempF: number): string {
   const saved = pairChrono(safe, gun.id, load.id, safe.notes[gun.id]);
@@ -310,7 +310,7 @@ export function ChartTool() {
   return (
     <div>
       <div className="split">
-        <VitalZoneField />
+        {field.targetGame ? <LockedVitalZone /> : <VitalZoneField />}
         <p className="metric-inline">
           <strong>{mpbr == null ? "—" : (field.mpbrDetail?.capped ? "> " : "") + fmt(displayDist(mpbr, settings.distUnit), 0)}</strong>
           <span>Point-blank {distLabel(settings.distUnit)} (your zero)</span>
@@ -338,6 +338,31 @@ export function ExpansionNote({ impactFps, atYd }: { impactFps: number; atYd?: n
   if (b.band === "notExpected") return <p className="rule std"><strong>Expansion{at}:</strong> not expected. {v} fps impact is below the {who} of {fmt(info.floor, 0)} fps.{limit}</p>;
   if (b.band === "marginal") return <p className="rule caution"><strong>Expansion{at}:</strong> marginal. {v} fps impact is close to the {who} of {fmt(info.floor, 0)} fps. The bullet may not open reliably.{limit}</p>;
   return <p className="hint"><strong>Expansion{at}:</strong> {b.label.toLowerCase()} at {v} fps impact.{limit} Lab-tested figure; expansion is never guaranteed in an animal.</p>;
+}
+
+/** Today's animal and its built-in vital zone, shown in place of the editable vital zone. */
+export function LockedVitalZone() {
+  const game = useField().targetGame;
+  if (!game) return null;
+  return <p className="summary locked-vital"><strong>Vital zone:</strong> {game.vitalZoneIn} in ({game.name})</p>;
+}
+
+/** "Hunting today": pick the one animal hunted today. Its vital zone is used on Hold and Chart. */
+export function HuntingTodayPicker() {
+  const field = useField();
+  const choices = [...field.todayGame].sort((a, b) => a.name.localeCompare(b.name));
+  const value = field.targetGame?.id ?? "";
+  return (
+    <label className="field hunting-today">
+      <span>Hunting today</span>
+      <select value={value} onChange={(e) => field.setSession({ targetGameId: e.target.value })}>
+        <option value="">Choose today's animal…</option>
+        {choices.map((g) => (
+          <option key={g.id} value={g.id}>{g.name}</option>
+        ))}
+      </select>
+    </label>
+  );
 }
 
 /** Vital zone size with its 2–24 in range shown, and a note when a typed value is kept inside it. */
@@ -755,6 +780,7 @@ export function GamePanel() {
   return (
     <section className="card" aria-labelledby="game-heading">
       <h2 id="game-heading">Game</h2>
+      <HuntingTodayPicker />
       <div className="lib-row" role="group" aria-label="Game library">
         <button type="button" className={settings.gameList === "all" ? "seg-on" : "ghost"} onClick={() => field.setSettings({ gameList: "all" })}>
           Full Game Library
@@ -1265,25 +1291,19 @@ export const BACKUP_FILE_NAME = "field-dope-backup.json";
 function useWeatherFetch() {
   const field = useField();
   const [locating, setLocating] = useState(false);
-  const [note, setNote] = useState<string | null>(null);
-  const [tone, setTone] = useState<"info" | "error">("info");
   async function run() {
     setLocating(true);
-    setNote(null);
+    field.reportWeather(null, "info");
     try {
-      const conditions = await loadFieldConditions();
-      field.applyWeather(conditions);
-      const partial = conditions.weatherNote != null && (conditions.tempF == null || conditions.pressureInHg == null);
-      setTone(partial || conditions.offline ? "error" : "info");
-      setNote(describeConditions(conditions));
+      // applyWeather writes the shared status line, so launch and button updates read the same.
+      field.applyWeather(await loadFieldConditions());
     } catch (err) {
-      setTone("error");
-      setNote(err instanceof FieldError ? err.message : "Location could not be read. Enter the conditions yourself.");
+      field.reportWeather(err instanceof FieldError ? err.message : "Location could not be read. Enter the conditions yourself.", "error");
     } finally {
       setLocating(false);
     }
   }
-  return { locating, note, tone, run };
+  return { locating, note: field.weatherNote, tone: field.weatherTone, run };
 }
 
 export function selectedGameNames(ids: string[]): Set<string> {

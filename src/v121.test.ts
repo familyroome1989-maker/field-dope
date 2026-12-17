@@ -6,7 +6,7 @@ import { DEFAULT_SETTINGS, SAFE_KEY, SESSION_KEY, SETTINGS_KEY, loadSession, res
 import { GAME } from "./ballistics/catalog";
 import { ChartTool, ConditionsFields, GamePanel, SettingsPanel, SetupPanel, gameGroups, gameMatchesSearch, vitalZoneLabel } from "./panels";
 import { FieldProvider, launchSession } from "./model";
-import { RigPanel, SheetProvider } from "./screens";
+import { HoldPanel, RigPanel, SheetProvider } from "./screens";
 import { App, TABS } from "./App";
 import { APP_BUILD, APP_VERSION } from "./version";
 
@@ -188,5 +188,98 @@ describe("1.2.1 simulator feedback", () => {
   it("pins each region's Select all / Clear all while the list scrolls", () => {
     const css = readFileSync("src/styles.css", "utf8");
     expect(css).toMatch(/\.game-group-head \{[^}]*position: sticky/);
+  });
+});
+
+describe("1.2.1 shared launch weather status", () => {
+  it("keeps the weather status in the shared model and shows it under the button in More and Wind and conditions", () => {
+    const model = readFileSync("src/model.tsx", "utf8");
+    const panels = readFileSync("src/panels.tsx", "utf8");
+    expect(model).toContain("reportWeather(weatherUpdatedText(conditions)");
+    expect(panels).toContain("note: field.weatherNote, tone: field.weatherTone");
+    expect(panels.match(/weather\.note \? <p/g)?.length).toBe(2);
+    expect(model).toContain("LAUNCH_WEATHER_RETRY_MS");
+  });
+
+  it("formats the status with the local time", async () => {
+    const { weatherUpdatedText } = await import("./model");
+    const text = weatherUpdatedText({ latitude: 42, longitude: -83, offline: true, altitudeFt: null } as never, new Date(2026, 11, 16, 20, 14));
+    expect(text.startsWith("Updated at 8:14 PM — ")).toBe(true);
+  });
+});
+
+describe("1.2.1 Sight-in only in Range mode", () => {
+  const todayPair = { gunId: "f-014", loadId: "a-029" };
+  it("hides Sight-in on Rig while hunting and shows it at the range", () => {
+    seed({}, todayPair, { appMode: "hunting" });
+    expect(render(RigPanel)).not.toContain("Sight-in");
+    seed({}, todayPair, { appMode: "range" });
+    expect(render(RigPanel)).toContain("Sight-in");
+  });
+
+  it("falls back to Firearm if Sight-in was open when hunting", () => {
+    seed({}, { ...todayPair, rigView: "sight" }, { appMode: "hunting" });
+    const html = render(RigPanel);
+    expect(html).not.toContain("sight-heading");
+    expect(html).toContain("Full Firearm Library");
+  });
+});
+
+describe("1.2.1 start blank prompt", () => {
+  const todayPair = { gunId: "f-014", loadId: "a-029" };
+  it("asks range or hunting only when startup is Start blank", () => {
+    seed({}, todayPair, { startup: "blank" });
+    const html = render(App);
+    expect(html).toContain("Going to the range or hunting today?");
+    expect(html).toContain(">Range</button>");
+    expect(html).toContain(">Hunting</button>");
+    seed({}, todayPair, { startup: "last" });
+    expect(render(App)).not.toContain("Going to the range or hunting today?");
+  });
+});
+
+describe("1.2.1 Hunting today and locked vital zone", () => {
+  const todayPair = { gunId: "f-014", loadId: "a-029" };
+  const deer = GAME.find((g) => g.name === "Whitetail Deer")!;
+
+  it("saves and restores today's animal, dropping unknown ids", () => {
+    expect(resolveStartupSession({ ...DEFAULT_SETTINGS, startup: "last" }, { gunId: "f-014", targetGameId: deer.id }).targetGameId).toBe(deer.id);
+    expect(resolveStartupSession({ ...DEFAULT_SETTINGS, startup: "last" }, { gunId: "f-014", targetGameId: "nope" }).targetGameId).toBe("");
+    expect(resolveStartupSession({ ...DEFAULT_SETTINGS, startup: "blank" }, { gunId: "f-014", targetGameId: deer.id }).targetGameId).toBe("");
+  });
+
+  it("locks the Hold and Chart vital zone to today's animal", () => {
+    seed({}, { ...todayPair, targetGameId: deer.id, vitalIn: "6" }, { appMode: "hunting" });
+    const hold = render(HoldPanel);
+    expect(hold).toContain("Hunting today");
+    expect(hold).toContain("Whitetail Deer");
+    expect(hold).toContain(deer.vitalZoneIn + " in vital zone");
+    expect(hold).not.toContain("Vital zone size (in)");
+    const chart = render(ChartTool);
+    expect(chart).toContain("Vital zone:</strong> " + deer.vitalZoneIn + " in (Whitetail Deer)");
+    expect(chart).not.toContain("Vital zone size (in)");
+  });
+
+  it("keeps the editable vital zone and asks for today's animal when none is picked", () => {
+    seed({}, { ...todayPair, vitalIn: "6" }, { appMode: "hunting" });
+    const hold = render(HoldPanel);
+    expect(hold).toContain("Vital zone size (in)");
+    expect(hold).toContain("Pick today&#x27;s animal above");
+    expect(render(ChartTool)).toContain("Vital zone size (in)");
+  });
+
+  it("uses the only My Game animal as today's game", () => {
+    seed({ myGameIds: [deer.id] }, todayPair, { appMode: "hunting", gameList: "mine" });
+    expect(render(ChartTool)).toContain("(Whitetail Deer)");
+  });
+
+  it("does not lock the vital zone in Range mode", () => {
+    seed({}, { ...todayPair, targetGameId: deer.id }, { appMode: "range" });
+    expect(render(HoldPanel)).not.toContain("Hunting today");
+  });
+
+  it("offers Hunting today on the Game tab", () => {
+    seed({}, todayPair, { appMode: "hunting" });
+    expect(render(GamePanel)).toContain("Hunting today");
   });
 });

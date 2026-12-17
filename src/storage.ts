@@ -1,4 +1,4 @@
-import { XPR_ID, compatibleLoads, gunById, chamberFromCalLabel, canonicalCaliber, customLoadSpeedCheck, is223Family, libraryGuns, libraryLoads, preferredLoad, type Chamber, type CustomGunData, type CustomLoadData, type LoadKind } from "./ballistics/catalog";
+import { GAME, XPR_ID, compatibleLoads, gunById, chamberFromCalLabel, canonicalCaliber, customLoadSpeedCheck, is223Family, libraryGuns, libraryLoads, preferredLoad, type Chamber, type CustomGunData, type CustomLoadData, type LoadKind } from "./ballistics/catalog";
 import { clampTo } from "./limits";
 import type { AdjUnit, DistUnit, PressureUnit, TempUnit, WindUnit } from "./units";
 
@@ -108,6 +108,8 @@ export type Session = {
   trueRange: string;
   trueObserved: string;
   trueKind: "angle" | "drop";
+  /** The one animal chosen for today in Hunting mode, or "" for none. */
+  targetGameId: string;
 };
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -182,6 +184,7 @@ function sessionShape(gunId: string, loadId: string): Session {
     trueRange: "300",
     trueObserved: "",
     trueKind: "angle",
+    targetGameId: "",
   };
 }
 
@@ -433,6 +436,7 @@ export function resolveStartupSession(settings: Settings, input: Partial<Session
     trueRange: str(stored.trueRange) ?? "300",
     trueObserved: str(stored.trueObserved) ?? "",
     trueKind: stored.trueKind === "drop" ? "drop" : "angle",
+    targetGameId: typeof stored.targetGameId === "string" && GAME.some((g) => g.id === stored.targetGameId) ? stored.targetGameId : "",
   };
 }
 

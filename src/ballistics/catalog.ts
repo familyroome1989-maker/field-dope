@@ -64,6 +64,7 @@ export type Species = {
   name: string;
   region: string;
   gameClass: string;
+  vitalZoneIn: number;
 };
 
 export type SpeciesRow = [string, string, number, number, number, number, number, number];
@@ -179,6 +180,7 @@ export const GAME: Species[] = raw.game.map((g) => ({
   name: g.name,
   region: g.region,
   gameClass: g.gameClass,
+  vitalZoneIn: g.vitalZoneIn,
 }));
 
 export const SPECIES_ROWS: SpeciesRow[] = raw.game.map((g) => [

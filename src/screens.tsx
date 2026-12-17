@@ -18,6 +18,8 @@ import {
   SightTool,
   TableTool,
   TruingTool,
+  HuntingTodayPicker,
+  LockedVitalZone,
   VitalZoneField,
   bandCovers,
   holdAt,
@@ -349,6 +351,11 @@ function HoldSolution() {
         : settings.gameList === "mine"
           ? "None of the selected My Game species cover this distance."
           : "No recommended species covers this exact distance.";
+  const today = field.targetGame;
+  const todayRow = today ? suit.find((r) => r.name === today.name) : undefined;
+  const todayText = today
+    ? today.name + (todayRow && !targetOnly ? " · " + todayRow.verdict + " · " + todayRow.band : targetOnly ? " · target load, not for hunting" : "") + " · " + today.vitalZoneIn + " in vital zone"
+    : "";
   const elevClicks = turretClicks(elevTurret, gun.click);
   const windClicks = turretClicks(windTurret, gun.click);
   const elevDir = Math.abs(elev) < 0.05 ? "ON ZERO" : elev >= 0 ? "UP" : "DOWN";
@@ -412,6 +419,9 @@ function HoldSolution() {
       {hunting ? (
         <section className="card one-job">
           <h2>Game at this distance</h2>
+          <HuntingTodayPicker />
+          {field.targetGame ? <p className="summary">{todayText}</p> : null}
+          {field.targetGame ? null : <p className="hint">Pick today's animal above to use its vital zone. Until then, a 6 in vital zone is used.</p>}
           <p className="summary">{gameText}</p>
           <p className="hint">{settings.gameList === "mine" ? "Showing My Game only." : "Showing the full game library."}</p>
         </section>
@@ -419,7 +429,7 @@ function HoldSolution() {
       {hunting ? (
         <section className="card one-job" aria-labelledby="pb-heading">
           <h2 id="pb-heading">Point-blank range</h2>
-          <VitalZoneField />
+          {field.targetGame ? <LockedVitalZone /> : <VitalZoneField />}
           <PointBlankLine />
         </section>
       ) : null}
@@ -475,7 +485,9 @@ export function CardPanel() {
 export function RigPanel() {
   const field = useField();
   const sheet = useSheet();
-  const view: RigView = field.session.rigView ?? "setup";
+  const range = field.settings.appMode === "range";
+  const savedView: RigView = field.session.rigView ?? "setup";
+  const view: RigView = !range && savedView === "sight" ? "setup" : savedView;
   const { gun, load } = field;
   return (
     <>
@@ -486,7 +498,7 @@ export function RigPanel() {
           ["setup", "Firearm"],
           ["safe", "My Safe"],
           ["compare", "Compare"],
-          ["sight", "Sight-in"],
+          ...(range ? [["sight", "Sight-in"] as [RigView, string]] : []),
         ]}
         onChange={(rigView) => field.setSession({ rigView })}
       />

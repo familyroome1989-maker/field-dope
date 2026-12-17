@@ -22,7 +22,7 @@ import { expansionInfo, userMinCaution, type ExpansionInfo } from "./ballistics/
 import { clampReport, clampTo } from "./limits";
 import { refreshNativeBar, setKeepAwake } from "./native";
 import { evaluateSuitability, verdictCounts, type SuitRow } from "./ballistics/suitability";
-import { FieldError, loadFieldConditions, sessionFromWeather, type FieldConditions } from "./weather";
+import { FieldError, describeConditions, loadFieldConditions, sessionFromWeather, type FieldConditions } from "./weather";
 import {
   emptyNote,
   clearedSafe,
@@ -165,6 +165,17 @@ type FieldValue = {
   wakeNote: string | null;
   /** Why live weather was not updated at launch (auto weather only), or null. */
   launchWeatherNote: string | null;
+  /** Shared weather status shown under the weather button in More and in Wind and conditions. */
+  weatherNote: string | null;
+  weatherTone: "info" | "error";
+  reportWeather: (note: string | null, tone: "info" | "error") => void;
+  /** The one animal chosen for today (Hunting mode), or null. */
+  targetGame: (typeof GAME)[number] | null;
+  /** Animals offered for "Hunting today": My Game when chosen and not empty, else the full library. */
+  todayGame: typeof GAME;
+  /** Start blank: true until the range-or-hunting question is answered this launch. */
+  startPrompt: boolean;
+  answerStartPrompt: () => void;
   dismissLaunchWeatherNote: () => void;
   allGuns: Gun[];
   allLoads: Load[];
@@ -251,6 +262,11 @@ const LAUNCH_WEATHER_RETRY_MS = 2500;
  * A hand-entered weather override lasts for the session only. With auto weather, a saved override is dropped at
  * launch so the launch fetch runs.
  */
+/** "Updated at 8:14 PM — ..." status line for a weather read. */
+export function weatherUpdatedText(conditions: FieldConditions, at = new Date()): string {
+  return "Updated at " + at.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) + " — " + describeConditions(conditions);
+}
+
 export function launchSession(settings: Pick<Settings, "weatherSource">, session: Session): Session {
   return settings.weatherSource === "auto" && session.weatherOverride ? { ...session, weatherOverride: false } : session;
 }
@@ -262,6 +278,13 @@ export function FieldProvider({ children }: { children: ReactNode }) {
   const [compassTracking, setCompassTracking] = useState(false);
   const [saveError, setSaveError] = useState(false);
   const [launchWeatherNote, setLaunchWeatherNote] = useState<string | null>(null);
+  const [weatherNote, setWeatherNote] = useState<string | null>(null);
+  const [weatherTone, setWeatherTone] = useState<"info" | "error">("info");
+  const [startPrompt, setStartPrompt] = useState(() => loadSettings().startup === "blank");
+  const reportWeather = (note: string | null, tone: "info" | "error") => {
+    setWeatherNote(note);
+    setWeatherTone(tone);
+  };
   const launchWeather = useRef(true);
   const [wakeNote, setWakeNote] = useState<string | null>(null);
 
@@ -303,6 +326,13 @@ export function FieldProvider({ children }: { children: ReactNode }) {
     if (!saveSession(session)) setSaveError(true);
   }, [session]);
 
+  // Sight-in lives on Rig in Range mode only.
+  useEffect(() => {
+    if (settings.appMode === "hunting" && session.rigView === "sight") {
+      setSessionState((prev) => (prev.rigView === "sight" ? { ...prev, rigView: "setup" } : prev));
+    }
+  }, [settings.appMode, session.rigView]);
+
   useEffect(() => {
     if (settings.appMode === "range" && session.tab === "game") {
       setSessionState((prev) => (prev.tab === "game" ? { ...prev, tab: "hold" } : prev));
@@ -323,6 +353,8 @@ export function FieldProvider({ children }: { children: ReactNode }) {
           if (cancel) return;
           const patch = sessionFromWeather(conditions);
           setSessionState((prev) => (prev.weatherOverride ? prev : { ...prev, ...patch }));
+          const partial = conditions.offline || (conditions.weatherNote != null && (conditions.tempF == null || conditions.pressureInHg == null));
+          reportWeather(weatherUpdatedText(conditions), partial ? "error" : "info");
           if (atLaunch) {
             const problem = conditions.offline
               ? "Live weather was not updated because this device is offline. The last entered conditions are shown."
@@ -443,7 +475,12 @@ export function FieldProvider({ children }: { children: ReactNode }) {
   const stepYd = TABLE_STEPS.includes(parseInt(session.tableStep, 10)) ? parseInt(session.tableStep, 10) : 25;
   const distBasis = session.distBasis === "horizontal" ? "horizontal" : "los";
   const quickYd = clampTo("distanceYd", parseOptional(session.quickRange) ?? 100);
-  const vital = clampTo("vitalIn", parseOptional(session.vitalIn) ?? 6);
+  const todayGame = settings.gameList === "mine" && safe.myGameIds.length > 0 ? GAME.filter((g) => safe.myGameIds.includes(g.id)) : GAME;
+  // With My Game holding exactly one animal, that animal is today's game unless another was picked.
+  const soleId = settings.gameList === "mine" && safe.myGameIds.length === 1 ? safe.myGameIds[0] : "";
+  const targetGame = settings.appMode === "hunting" ? (GAME.find((g) => g.id === session.targetGameId) ?? GAME.find((g) => g.id === soleId) ?? null) : null;
+  // Hunting with today's animal picked: the vital zone is that animal's built-in size, with no manual override.
+  const vital = targetGame ? targetGame.vitalZoneIn : clampTo("vitalIn", parseOptional(session.vitalIn) ?? 6);
   const windDeg = relativeWindFrom(session.shootingDeg || 0, session.windFromDeg || 0);
   const drift = driftWay(windDeg);
   const headFps = headwindFps(windMph, windDeg);
@@ -599,6 +636,8 @@ export function FieldProvider({ children }: { children: ReactNode }) {
     applyWeather: (conditions: FieldConditions) => {
       setSessionState((prev) => ({ ...prev, ...sessionFromWeather(conditions), weatherOverride: false }));
       setLaunchWeatherNote(null);
+      const partial = conditions.offline || (conditions.weatherNote != null && (conditions.tempF == null || conditions.pressureInHg == null));
+      reportWeather(weatherUpdatedText(conditions), partial ? "error" : "info");
     },
     restoreAll: (nextSettings, nextSafe, nextSession) => {
       setSettingsState(nextSettings);
@@ -625,6 +664,13 @@ export function FieldProvider({ children }: { children: ReactNode }) {
     wakeNote,
     launchWeatherNote,
     dismissLaunchWeatherNote: () => setLaunchWeatherNote(null),
+    weatherNote,
+    weatherTone,
+    reportWeather,
+    targetGame,
+    todayGame,
+    startPrompt,
+    answerStartPrompt: () => setStartPrompt(false),
     allGuns,
     allLoads,
     comparePair,
