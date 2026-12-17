@@ -1,4 +1,4 @@
-import { factoryReferenceSpeed, isChamberBlocked, isPressureBlocked, isSpeedBlocked, SPEED_MARGIN, type Gun, type Load } from "./catalog";
+import { factoryReferenceSpeed, isChamberBlocked, isModernLeverBlocked, isPressureBlocked, isSpeedBlocked, SPEED_MARGIN, type Gun, type Load } from "./catalog";
 
 import { CARTRIDGE_STANDARDS } from "./standards";
 import { saamiCeiling, SAAMI_WEIGHT_WINDOW, saamiBlockCeiling, standardKey } from "./saamiLookup";
@@ -32,12 +32,16 @@ export const SPEED_BLOCK_REASON =
 export const SAAMI_SPEED_BLOCK_REASON =
   "Std-Pressure Only firearm: this custom load is faster than the limit from the fastest speed SAAMI lists for this cartridge and bullet weight, so it could be a hot load. Re-check the speed, or use a standard-pressure factory load.";
 
+export const MODERN_LEVER_BLOCK_REASON =
+  "Std-Pressure Only firearm: .45-70 loads made for modern lever actions only are blocked. They are too powerful for a Trapdoor Springfield or other older or weaker .45-70 firearm. Use a standard-pressure .45-70 load.";
+
 export const CHAMBER_BLOCK_REASON =
   "5.56 NATO ammunition in a chamber marked .223 Rem: SAAMI calls this an unsafe combination (higher pressure). Use .223 Rem ammunition, or a firearm whose barrel is stamped 5.56 NATO or .223 Wylde.";
 
 /** Why a pair is hard-blocked, or null. The pressure rule is checked first. */
 export function blockReasonFor(gun: Gun, load: Load): string | null {
   if (isPressureBlocked(gun, load)) return BLOCK_REASON;
+  if (isModernLeverBlocked(gun, load)) return MODERN_LEVER_BLOCK_REASON;
   if (isSpeedBlocked(gun, load)) return speedBlockIsSaami(load) ? SAAMI_SPEED_BLOCK_REASON : SPEED_BLOCK_REASON;
   if (isChamberBlocked(gun, load)) return gun.custom ? CHAMBER_BLOCK_REASON + " Set your firearm's barrel stamp if it is 5.56 NATO or .223 Wylde." : CHAMBER_BLOCK_REASON;
   return null;

@@ -1,4 +1,4 @@
-import { GAME, SPECIES_ROWS, isBlockedPair, isPressureBlocked, isSpeedBlocked, type Gun, type Load, type SpeciesRow } from "./catalog";
+import { GAME, SPECIES_ROWS, isBlockedPair, isModernLeverBlocked, isPressureBlocked, isSpeedBlocked, type Gun, type Load, type SpeciesRow } from "./catalog";
 import { isSpeedBlockedFor, speedBlockReasonFor } from "./safety";
 import { classUnsuitable, expansionInfo, gameGroup, isTargetOnlyLoad } from "./expansion";
 import { HUMIDITY_PERCENT, STANDARD_PRESSURE_INHG, atDist, densityRatio, effectiveMv, integrate, muzzleEnergy, solveTrajectory, speedOfSound, type Solution } from "./solver";
@@ -42,9 +42,10 @@ export function evaluateSuitability(gun: Gun, load: Load, tempF: number, altFt: 
   if (isBlockedPair(gun, load) || isSpeedBlockedFor(gun, load, customMv ?? null)) {
     // Safety guard: no trajectory is computed for a blocked pair.
     const pressure = isPressureBlocked(gun, load);
-    const speed = !pressure && (isSpeedBlocked(gun, load) || isSpeedBlockedFor(gun, load, customMv ?? null));
-    const verdict = pressure ? "Unsafe (High-Pressure)" : speed ? "Unsafe (Fast Custom Load)" : "Unsafe (5.56 in .223 Chamber)";
-    const note = pressure ? "High-pressure load on Std-Pressure Only firearm" : speed ? speedBlockReasonFor(load) : "5.56 NATO ammunition in a chamber marked .223 Rem";
+    const modern = !pressure && isModernLeverBlocked(gun, load);
+    const speed = !pressure && !modern && (isSpeedBlocked(gun, load) || isSpeedBlockedFor(gun, load, customMv ?? null));
+    const verdict = pressure ? "Unsafe (High-Pressure)" : modern ? "Unsafe (Modern-Lever .45-70 Load)" : speed ? "Unsafe (Fast Custom Load)" : "Unsafe (5.56 in .223 Chamber)";
+    const note = pressure ? "High-pressure load on Std-Pressure Only firearm" : modern ? "Modern lever action only .45-70 load on Std-Pressure Only firearm" : speed ? speedBlockReasonFor(load) : "5.56 NATO ammunition in a chamber marked .223 Rem";
     return SPECIES_ROWS.map((sp, idx) => ({ idx, name: sp[0], region: sp[1], verdict, note, band: "—", maxEth: "—", limit: "—", sortKey: 600000 + (idx + 1) / 10000, rank: "—" }));
   }
   const rho = densityRatio(tempF, altFt, rh, pressureInHg);

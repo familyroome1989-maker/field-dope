@@ -108,6 +108,6 @@ describe("custom loads above the SAAMI ceiling on Std-Pressure Only firearms", (
   });
 
   it("never blocks a factory catalog load through the custom-load speed rule", () => {
-    for (const g of GUNS.filter((x) => x.std)) for (const l of LOADS) if (!l.hp) expect(isBlockedPair(g, l), g.id + " " + l.id).toBe(false);
+    for (const g of GUNS.filter((x) => x.std)) for (const l of LOADS) if (!l.hp && !l.modernOnly) expect(isBlockedPair(g, l), g.id + " " + l.id).toBe(false);
   });
 });

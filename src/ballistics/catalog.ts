@@ -215,8 +215,18 @@ export function loadById(id: string): Load | undefined {
  * Hard safety block: a Std-Pressure Only firearm (built-in, or a custom one the user marked
  * standard-pressure) never pairs with a high-pressure, +P, or hyper-velocity load.
  */
-export function isBlockedPair(gun: Pick<Gun, "std"> & Partial<Pick<Gun, "cal" | "chamber">>, load: Pick<Load, "hp"> & Partial<Pick<Load, "cal" | "wt" | "mv" | "custom">>): boolean {
-  return isPressureBlocked(gun, load) || isSpeedBlocked(gun, load) || isChamberBlocked(gun, load);
+/**
+ * Older or weaker firearm (Std-Pressure Only, or a custom firearm not answered modern) with a .45-70 load
+ * marked for modern lever actions only (built-in modern-lever loads, or custom .45-70 loads not confirmed
+ * as standard-pressure or faster than the standard-pressure factory loads).
+ */
+export function isModernLeverBlocked(gun: Pick<Gun, "std">, load: Partial<Pick<Load, "modernOnly">>): boolean {
+  // Fail safe: anything not explicitly marked modern is treated as blocked.
+  return gun.std !== false && load.modernOnly === true;
+}
+
+export function isBlockedPair(gun: Pick<Gun, "std"> & Partial<Pick<Gun, "cal" | "chamber">>, load: Pick<Load, "hp"> & Partial<Pick<Load, "cal" | "wt" | "mv" | "custom" | "modernOnly">>): boolean {
+  return isPressureBlocked(gun, load) || isModernLeverBlocked(gun, load) || isSpeedBlocked(gun, load) || isChamberBlocked(gun, load);
 }
 
 /** A custom load is blocked on a Std-Pressure Only firearm when it is more than 5% faster than the fastest comparable factory load. */

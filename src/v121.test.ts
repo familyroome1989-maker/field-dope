@@ -129,9 +129,9 @@ describe("1.2.1 toggles and weather", () => {
     expect(launchSession({ weatherSource: "manual" }, saved).weatherOverride).toBe(true);
   });
 
-  it("is version 1.2.1 build 8", () => {
-    expect(APP_VERSION).toBe("1.2.1");
-    expect(APP_BUILD).toBe(8);
+  it("is version 1.2.2 build 9", () => {
+    expect(APP_VERSION).toBe("1.2.2");
+    expect(APP_BUILD).toBe(9);
   });
 });
 
