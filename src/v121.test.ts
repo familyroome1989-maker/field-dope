@@ -2,11 +2,11 @@ import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
-import { DEFAULT_SETTINGS, SAFE_KEY, SESSION_KEY, SETTINGS_KEY, loadSession, resolveStartupSession } from "./storage";
+import { DEFAULT_SETTINGS, SAFE_KEY, SESSION_KEY, SETTINGS_KEY, loadSafe, loadSession, resolveStartupSession, startupSafe } from "./storage";
 import { GAME } from "./ballistics/catalog";
-import { ChartTool, ConditionsFields, GamePanel, SettingsPanel, SetupPanel, gameGroups, gameMatchesSearch, vitalZoneLabel } from "./panels";
+import { ChartTool, ConditionsFields, GamePanel, HuntingTodayPicker, SettingsPanel, SetupPanel, gameGroups, gameMatchesSearch, vitalZoneLabel } from "./panels";
 import { FieldProvider, launchSession } from "./model";
-import { HoldPanel, RigPanel, SheetProvider } from "./screens";
+import { CardPanel, HoldPanel, RigPanel, SheetProvider } from "./screens";
 import { App, TABS } from "./App";
 import { APP_BUILD, APP_VERSION } from "./version";
 
@@ -281,5 +281,59 @@ describe("1.2.1 Hunting today and locked vital zone", () => {
   it("offers Hunting today on the Game tab", () => {
     seed({}, todayPair, { appMode: "hunting" });
     expect(render(GamePanel)).toContain("Hunting today");
+  });
+});
+
+describe("1.2.1 reticle on Hold, today's animal warnings, Hunting today list", () => {
+  const pair = { gunId: "f-014", loadId: "a-029" };
+  const deer = GAME.find((g) => g.name === "Whitetail Deer")!;
+  const moose = GAME.find((g) => g.name === "Moose")!;
+
+  it("shows the Reticle on Hold and only Table and Chart on Card", () => {
+    seed({}, { ...pair, tool: "reticle" }, { appMode: "hunting" });
+    const hold = render(HoldPanel);
+    expect(hold).toContain('id="reticle-heading">Reticle</h2>');
+    expect(hold).toContain("Put the target on the circle");
+    const card = render(CardPanel);
+    expect(card).toContain(">Table</button>");
+    expect(card).toContain(">Chart</button>");
+    expect(card).not.toContain(">Reticle</button>");
+    expect(card).not.toContain("Put the target on the circle");
+    expect(card).toContain("<table");
+  });
+
+  it("warns at the top of Hold when impact energy is below today's animal's ethical minimum", () => {
+    seed({}, { ...pair, targetGameId: deer.id, quickRange: "400" }, { appMode: "hunting" });
+    const hold = render(HoldPanel);
+    expect(hold).toMatch(/role="alert">Below ethical energy for Whitetail Deer at 400 yd: [\d,]+ ft-lb \(needs 1,000 ft-lb\)\./);
+    expect(hold.indexOf('role="alert"')).toBeLessThan(hold.indexOf("hold-card"));
+  });
+
+  it("warns at the top of Hold when a target load is paired with today's animal", () => {
+    seed({}, { gunId: "f-014", loadId: "a-022", targetGameId: deer.id, quickRange: "100" }, { appMode: "hunting" });
+    expect(render(HoldPanel)).toContain("Not for hunting Whitetail Deer.");
+  });
+
+  it("warns when the distance is past today's animal's recommended range, and stays quiet when the load fits", () => {
+    seed({}, { ...pair, targetGameId: deer.id, quickRange: "200" }, { appMode: "hunting" });
+    expect(render(HoldPanel)).toContain("Outside the recommended range for Whitetail Deer at 200 yd.");
+    seed({}, { ...pair, targetGameId: deer.id, quickRange: "100" }, { appMode: "hunting" });
+    expect(render(HoldPanel)).not.toContain('role="alert"');
+    seed({}, { ...pair, targetGameId: deer.id, quickRange: "400" }, { appMode: "range" });
+    expect(render(HoldPanel)).not.toContain("Below ethical energy");
+  });
+
+  it("keeps today's animal in the Hunting today list when it is outside My Game", () => {
+    seed({ myGameIds: [deer.id] }, { ...pair, targetGameId: moose.id }, { appMode: "hunting", gameList: "mine" });
+    const html = render(HuntingTodayPicker);
+    expect(html).toContain('<option value="' + moose.id + '" selected="">Moose</option>');
+    expect(html).toContain("Whitetail Deer");
+  });
+
+  it("keeps saved My Game picks through a Start blank launch and offers them first", () => {
+    seed({ myGameIds: [deer.id], caliber: ".350Leg" }, pair, { startup: "blank", gameList: "all" });
+    expect(loadSafe().myGameIds).toEqual([deer.id]);
+    expect(startupSafe({ startup: "blank" }, loadSafe()).myGameIds).toEqual([deer.id]);
+    expect(readFileSync("src/App.tsx", "utf8")).toContain('useState<"mine" | "all">(field.safe.myGameIds.length > 0 ? "mine" : "all")');
   });
 });

@@ -1,6 +1,6 @@
 import { GAME, SPECIES_ROWS, isBlockedPair, isPressureBlocked, isSpeedBlocked, type Gun, type Load, type SpeciesRow } from "./catalog";
 import { isSpeedBlockedFor, speedBlockReasonFor } from "./safety";
-import { classUnsuitable, expansionInfo, gameGroup } from "./expansion";
+import { classUnsuitable, expansionInfo, gameGroup, isTargetOnlyLoad } from "./expansion";
 import { HUMIDITY_PERCENT, STANDARD_PRESSURE_INHG, atDist, densityRatio, effectiveMv, integrate, muzzleEnergy, solveTrajectory, speedOfSound, type Solution } from "./solver";
 
 export type SuitRow = {
@@ -187,4 +187,30 @@ export function topRecommendedNames(rows: SuitRow[], mode: GameListMode, selecte
   const names = scoped.rows.filter((row) => row.verdict.startsWith("Recommended")).slice(0, 3).map((row) => row.name);
   if (mode === "mine" && names.length === 0) return { names: [], note: "None of the selected My Game species are recommended." };
   return { names, note: null };
+}
+
+/** Minimum ethical impact energy (ft-lb) for a game animal, from the catalog. */
+export function minEthicalEnergy(game: { name: string }): number | null {
+  const sp = SPECIES_ROWS.find((r) => r[0] === game.name);
+  return sp ? sp[2] : null;
+}
+
+/**
+ * Hunting warning for today's animal at the current distance, or null when the load is fine there.
+ * Order: target load, impact energy below the ethical minimum, then the suitability verdict or band.
+ */
+export function todayWarning(a: { game: { name: string }; load: Load; row: SuitRow | undefined; energyFtLb: number; atDist: string; coversBand: boolean }): string | null {
+  const name = a.game.name;
+  if (isTargetOnlyLoad(a.load)) return "Target load (FMJ, target, or match): paper and steel only. Not for hunting " + name + ".";
+  const min = minEthicalEnergy(a.game);
+  if (min != null && a.energyFtLb < min) return "Below ethical energy for " + name + " at " + a.atDist + ": " + commas(a.energyFtLb) + " ft-lb (needs " + commas(min) + " ft-lb).";
+  const row = a.row;
+  if (!row) return null;
+  const why = row.note ? " " + row.note + (/[.]$/.test(row.note) ? "" : ".") : "";
+  if (!row.verdict.startsWith("Recommended")) return row.verdict + " for " + name + "." + why;
+  if (!a.coversBand) {
+    const where = row.band && row.band !== "None" && row.band !== "\u2014" ? " Recommended range " + row.band + "." : "";
+    return "Outside the recommended range for " + name + " at " + a.atDist + "." + where + (row.limit && row.limit !== "Beyond table max" ? " Limit: " + row.limit + "." : "");
+  }
+  return null;
 }

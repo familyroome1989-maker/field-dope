@@ -350,7 +350,9 @@ export function LockedVitalZone() {
 /** "Hunting today": pick the one animal hunted today. Its vital zone is used on Hold and Chart. */
 export function HuntingTodayPicker() {
   const field = useField();
-  const choices = [...field.todayGame].sort((a, b) => a.name.localeCompare(b.name));
+  // Today's animal stays listed even when it is outside My Game, so the select never falls back to another animal.
+  const pool = field.targetGame && !field.todayGame.some((g) => g.id === field.targetGame!.id) ? [...field.todayGame, field.targetGame] : field.todayGame;
+  const choices = [...pool].sort((a, b) => a.name.localeCompare(b.name));
   const value = field.targetGame?.id ?? "";
   return (
     <label className="field hunting-today">
@@ -1674,7 +1676,7 @@ export function holdAt(field: ReturnType<typeof useField>, yd: number) {
   return { p, dropIn, elev, elevTurret, driftIn, windHold, windTurret, losYd };
 }
 
-export function ReticleTool() {
+export function ReticleTool({ showDistance = true }: { showDistance?: boolean }) {
   const field = useField();
   const { settings, session, quickYd } = field;
   const h = holdAt(field, quickYd);
@@ -1682,14 +1684,14 @@ export function ReticleTool() {
   const windSide = h.windHold > 0.005 ? "hold right" : h.windHold < -0.005 ? "hold left" : "no wind hold";
   return (
     <div>
-      <MeasureField
+      {showDistance ? <MeasureField
         label={"Distance (" + distLabel(settings.distUnit) + ")"}
         internal={session.quickRange}
         digits={0}
         toDisplay={(n) => displayDist(n, settings.distUnit)}
         toInternal={(n) => parseDist(n, settings.distUnit)}
         onCommit={(quickRange) => field.setSession({ quickRange })}
-      />
+      /> : null}
       <Reticle unit={settings.adjUnit} elev={h.elev} wind={h.windHold} />
       <p className="summary">
         Put the target on the circle, so the crosshair sits above it and into the wind: {fmt(Math.abs(h.elev), 1)} {settings.adjUnit} {h.elev >= 0 ? "hold over" : "hold under"} · {fmt(Math.abs(h.windHold), 1)} {settings.adjUnit} {windSide}.

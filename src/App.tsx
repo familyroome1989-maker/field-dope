@@ -80,7 +80,7 @@ function Shell() {
 export function StartPrompt() {
   const field = useField();
   const [step, setStep] = useState<"mode" | "game">("mode");
-  const [list, setList] = useState<"mine" | "all">(field.settings.gameList === "mine" && field.safe.myGameIds.length > 0 ? "mine" : "all");
+  const [list, setList] = useState<"mine" | "all">(field.safe.myGameIds.length > 0 ? "mine" : "all");
   const [search, setSearch] = useState("");
   const pool = list === "mine" ? GAME.filter((g) => field.safe.myGameIds.includes(g.id)) : GAME;
   const shown = pool.filter((g) => gameMatchesSearch(g.name, search)).sort((a, b) => a.name.localeCompare(b.name));

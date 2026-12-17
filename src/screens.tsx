@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { fmt, muzzleEnergy, relativeWindFrom, turretClicks } from "./ballistics/solver";
 import { isTargetOnlyLoad } from "./ballistics/expansion";
-import { rowsForGameList } from "./ballistics/suitability";
+import { rowsForGameList, todayWarning } from "./ballistics/suitability";
 import { useField, type CardView, type RigView } from "./model";
 import {
   ChartTool,
@@ -362,9 +362,14 @@ function HoldSolution() {
   const windDir = Math.abs(windHold) < 0.05 ? "NONE" : windHold > 0 ? "RIGHT" : "LEFT";
   const hour = windHour(relativeWindFrom(field.session.shootingDeg, field.session.windFromDeg));
   const expLimit = field.minExp && field.minExp.fps > 0 ? (Number.isFinite(field.expLimitYd) ? fmt(displayDist(field.expLimitYd, settings.distUnit), 0) : "≥ table") : "n/a";
+  // Hunting with today's animal: warn at the top when this load is not right for it at this distance.
+  const todayWarn = hunting && today
+    ? todayWarning({ game: today, load, row: todayRow, energyFtLb: muzzleEnergy(load.wt, p.v), atDist: fmt(displayDist(quickYd, settings.distUnit), 0) + " " + distLabel(settings.distUnit), coversBand: !!todayRow && bandCovers(todayRow.band, quickYd) })
+    : null;
 
   return (
     <>
+      {todayWarn ? <p className="rule std" role="alert">{todayWarn}</p> : null}
       {hunting ? <ExpansionNote impactFps={p.v} atYd={quickYd} /> : null}
       <DistanceHero />
       <article className="hold-card elev" aria-label={"Elevation " + elevDir + " " + fmt(Math.abs(elev), 1) + " " + settings.adjUnit}>
@@ -406,6 +411,10 @@ function HoldSolution() {
           <div className="stat"><b>{fmt(displayDrop(dropIn, settings.distUnit), 1)}</b><span>drop {dropLabel(settings.distUnit)}</span></div>
         )}
       </div>
+      <section className="card" aria-labelledby="reticle-heading">
+        <h2 id="reticle-heading">Reticle</h2>
+        <ReticleTool showDistance={false} />
+      </section>
       <ConditionsPills />
       <p className="stat-sub">
         Drop {fmt(displayDrop(dropIn, settings.distUnit), 1)} {dropLabel(settings.distUnit)} · Drift {fmt(displayDrop(driftIn, settings.distUnit), 1)} {dropLabel(settings.distUnit)} · {field.drift}
@@ -446,7 +455,7 @@ export function CardPanel() {
   const field = useField();
   const state = useHoldState();
   const { settings, session, gun } = field;
-  const view: CardView = session.tool === "chart" || session.tool === "reticle" ? session.tool : "table";
+  const view: CardView = session.tool === "chart" ? "chart" : "table";
   return (
     <>
       <RigStrip />
@@ -464,14 +473,12 @@ export function CardPanel() {
             options={[
               ["table", "Table"],
               ["chart", "Chart"],
-              ["reticle", "Reticle"],
             ]}
             onChange={(tool) => field.setSession({ tool })}
           />
-          <section className="card" aria-label={view === "table" ? "DOPE table" : view === "chart" ? "Trajectory chart" : "Reticle hold"}>
+          <section className="card" aria-label={view === "table" ? "DOPE table" : "Trajectory chart"}>
             {view === "table" ? <TableTool /> : null}
             {view === "chart" ? <ChartTool /> : null}
-            {view === "reticle" ? <ReticleTool /> : null}
             {gun ? <p className="hint">Holds use {settings.adjUnit}. Clicks use this firearm's {gun.click} {gun.unit} turret.</p> : null}
           </section>
         </>
