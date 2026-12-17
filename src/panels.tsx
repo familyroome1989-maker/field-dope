@@ -1254,7 +1254,7 @@ export function SettingsPanel() {
         <button type="button" className="primary" onClick={() => void download()}>
           Export backup
         </button>
-        <label className="ghost file-button">
+        <label className="primary file-button">
           Import backup
           <input
             type="file"
