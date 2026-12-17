@@ -184,4 +184,38 @@ describe("1.3 libraries", () => {
     expect(p).toContain("field.humidity, me.user ? me.fps : null, headwindFps(field.windMph, field.windDeg)");
     expect(p).not.toContain('settings.distUnit === "m" ? 0 : 0');
   });
+
+  it("uses the native CoreLocation compass inside the iOS app and keeps the web listener as the fallback", async () => {
+    const { nativeCompassAvailable } = await import("./compass");
+    expect(nativeCompassAvailable()).toBe(false);
+    (globalThis as { Capacitor?: unknown }).Capacitor = { isNativePlatform: () => true };
+    try {
+      expect(nativeCompassAvailable()).toBe(true);
+    } finally {
+      delete (globalThis as { Capacitor?: unknown }).Capacitor;
+    }
+    const model = readFileSync("src/model.tsx", "utf8");
+    expect(model).toContain("if (nativeCompassAvailable()) {");
+    expect(model).toContain("void startNativeCompass(apply, () => {");
+    expect(model).toContain('window.addEventListener("deviceorientation", handler);');
+    expect(model).toContain('if (!nativeCompassAvailable() && typeof orientation.requestPermission === "function") {');
+    const compass = readFileSync("src/compass.ts", "utf8");
+    expect(compass).toContain('registerPlugin<CompassPlugin>("Compass")');
+    expect(compass).toContain('Compass.addListener("heading"');
+  });
+
+  it("ships the native compass plugin, registered with Capacitor and added to the Xcode project", () => {
+    const plugin = readFileSync("ios/App/App/CompassPlugin.swift", "utf8");
+    expect(plugin).toContain("public class CompassPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDelegate");
+    expect(plugin).toContain('public let jsName = "Compass"');
+    expect(plugin).toContain("newHeading.trueHeading >= 0");
+    expect(plugin).toContain("newHeading.headingAccuracy >= 0");
+    const vc = readFileSync("ios/App/App/FieldDOPEViewController.swift", "utf8");
+    expect(vc).toContain("bridge?.registerPluginInstance(CompassPlugin())");
+    expect(readFileSync("ios/App/App/CapacitorView.swift", "utf8")).toContain("FieldDOPEViewController()");
+    const pbx = readFileSync("ios/App/App.xcodeproj/project.pbxproj", "utf8");
+    expect(pbx.match(/CompassPlugin\.swift in Sources/g)?.length).toBe(2);
+    expect(pbx.match(/FieldDOPEViewController\.swift in Sources/g)?.length).toBe(2);
+    expect(readFileSync("ios/App/App/Info.plist", "utf8")).not.toContain("NSMotionUsageDescription");
+  });
 });

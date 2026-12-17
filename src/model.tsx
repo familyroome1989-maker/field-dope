@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { nativeCompassAvailable, startNativeCompass } from "./compass";
 import {
   CALIBERS,
   COVERAGE_TIERS,
@@ -412,19 +413,43 @@ export function FieldProvider({ children }: { children: ReactNode }) {
       return;
     }
     let alive = true;
-    const handler = (event: DeviceOrientationEvent) => {
+    const apply = (heading: number) => {
       if (!alive) return;
-      const webkit = (event as DeviceOrientationEvent & { webkitCompassHeading?: number }).webkitCompassHeading;
-      const heading = typeof webkit === "number" ? webkit : event.absolute && event.alpha != null ? (360 - event.alpha + 360) % 360 : null;
-      if (heading == null || !Number.isFinite(heading)) return;
       setCompassTracking(true);
       const next = Math.round(((heading % 360) + 360) % 360);
       setSessionState((prev) => (prev.compassOverride ? prev : { ...prev, shootingDeg: next }));
     };
-    window.addEventListener("deviceorientation", handler);
+    // Web / browser path (and fallback): deviceorientation events.
+    const listenWeb = () => {
+      const handler = (event: DeviceOrientationEvent) => {
+        const webkit = (event as DeviceOrientationEvent & { webkitCompassHeading?: number }).webkitCompassHeading;
+        const heading = typeof webkit === "number" ? webkit : event.absolute && event.alpha != null ? (360 - event.alpha + 360) % 360 : null;
+        if (heading == null || !Number.isFinite(heading)) return;
+        apply(heading);
+      };
+      window.addEventListener("deviceorientation", handler);
+      return () => window.removeEventListener("deviceorientation", handler);
+    };
+    // Native iOS: CoreLocation heading (True North, starts without a tap). Web listener only if the device has no compass.
+    if (nativeCompassAvailable()) {
+      let stopNative: (() => void) | null = null;
+      let stopWeb: (() => void) | null = null;
+      void startNativeCompass(apply, () => {
+        if (alive && !stopWeb) stopWeb = listenWeb();
+      }).then((cleanup) => {
+        if (alive) stopNative = cleanup;
+        else cleanup();
+      });
+      return () => {
+        alive = false;
+        stopNative?.();
+        stopWeb?.();
+      };
+    }
+    const stopWeb = listenWeb();
     return () => {
       alive = false;
-      window.removeEventListener("deviceorientation", handler);
+      stopWeb();
     };
   }, [settings.compassMode, session.compassOverride]);
 
@@ -624,8 +649,9 @@ export function FieldProvider({ children }: { children: ReactNode }) {
     compareMpbr,
     compassTracking,
     enableLiveCompass: async () => {
+      // Native iOS uses CoreLocation heading, which needs no DeviceOrientation permission tap.
       const orientation = DeviceOrientationEvent as typeof DeviceOrientationEvent & { requestPermission?: () => Promise<string> };
-      if (typeof orientation.requestPermission === "function") {
+      if (!nativeCompassAvailable() && typeof orientation.requestPermission === "function") {
         const result = await orientation.requestPermission();
         if (result !== "granted") return "Compass permission was denied. Set the shooting direction on the dial.";
       }
