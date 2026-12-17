@@ -8316,7 +8316,7 @@
       "g7Published": false,
       "highPressure": true,
       "bulletType": "solid",
-      "hunting": true,
+      "hunting": false,
       "leadBullet": true,
       "modernLeverOnly": false,
       "minExpansionFps": 0
@@ -8358,7 +8358,7 @@
       "g7Published": false,
       "highPressure": true,
       "bulletType": "solid",
-      "hunting": true,
+      "hunting": false,
       "leadBullet": true,
       "modernLeverOnly": false,
       "minExpansionFps": 0

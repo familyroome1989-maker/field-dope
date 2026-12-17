@@ -917,7 +917,7 @@ export function SafePanel() {
       for (const tier of COVERAGE_TIERS) covered[tier] = false;
       for (const load of loads) {
         const me = minExpFor(safe, load);
-        const suit = evaluateSuitability(shaped, load, tempF, altFt, zeroFor(raw, safe.notes[id]), pressure, pairChrono(safe, id, load.id, safe.notes[id]), incline, undefined, me.user ? me.fps : null);
+        const suit = evaluateSuitability(shaped, load, tempF, altFt, zeroFor(raw, safe.notes[id]), pressure, pairChrono(safe, id, load.id, safe.notes[id]), incline, field.humidity, me.user ? me.fps : null, headwindFps(field.windMph, field.windDeg));
         for (const tier of COVERAGE_TIERS) {
           const row = suit.find((r) => r.name === tier);
           if (row?.verdict.startsWith("Recommended")) covered[tier] = true;
@@ -925,7 +925,7 @@ export function SafePanel() {
       }
       return { id, name: raw.name, covered };
     }).filter((row): row is { id: string; name: string; covered: Record<string, boolean> } => row != null);
-  }, [ready, ownedGuns, safe, field.allGuns, field.allLoads, tempF, altFt, pressure, incline]);
+  }, [ready, ownedGuns, safe, field.allGuns, field.allLoads, tempF, altFt, pressure, incline, field.humidity, field.windMph, field.windDeg]);
 
   return (
     <section className="card" aria-labelledby="safe-heading">
@@ -1536,7 +1536,7 @@ export function PocketCard({ labelled = true }: { labelled?: boolean }) {
             const elevTurret = (row.elev * angularFactor(gun.unit)) / angularFactor(settings.adjUnit);
             return (
               <tr key={row.yards}>
-                <td>{fmt(displayDist(row.yards, settings.distUnit), settings.distUnit === "m" ? 0 : 0)}</td>
+                <td>{fmt(displayDist(row.yards, settings.distUnit), 0)}</td>
                 <td>{fmt(row.velocity, 0)}</td>
                 <td>{fmt(row.elev, 2)}</td>
                 <td>{fmt(turretClicks(elevTurret, gun.click), 1)}</td>
@@ -1556,7 +1556,7 @@ export function PocketCard({ labelled = true }: { labelled?: boolean }) {
 export function ClearAllButton({ onClear }: { onClear?: () => void }) {
   const field = useField();
   const s = field.session;
-  const anything = Boolean(field.safe.caliber || s.gunId || s.loadId || s.makerFilter !== "All" || s.gunSearch || s.loadSearch || s.sightRange || s.sightLow || s.sightRight);
+  const anything = Boolean(field.safe.caliber || s.gunId || s.loadId || s.makerFilter !== "All" || s.gunSearch || s.loadSearch || (field.settings.appMode !== "hunting" && (s.sightRange || s.sightLow || s.sightRight)));
   return (
     <>
       <button type="button" className="ghost clear-all" onClick={() => { field.clearAll(); onClear?.(); }} disabled={field.settings.lockFirearm || !anything}>
@@ -1883,7 +1883,7 @@ function CustomSection() {
             <span>{g.maker} {g.model} · {g.cal}{g.chamber ? " · " + CHAMBER_LABEL[g.chamber] : ""}{g.std ? " · Std-Pressure" : ""}</span>
             <span className="pill warn">Custom</span>
             <button type="button" className="ghost" disabled={locked} aria-expanded={editCustom === g.id} onClick={() => setEditCustom(editCustom === g.id ? null : g.id)}>{editCustom === g.id ? "Done" : "Edit"}</button>
-            <button type="button" className="ghost" disabled={locked} onClick={() => { setEditCustom(null); field.setSafe((prev) => ({ ...prev, customGuns: prev.customGuns.filter((x) => x.id !== g.id), hpAccepted: prev.hpAccepted.filter((x) => x !== g.id), ownedIds: prev.ownedIds.filter((x) => x !== g.id) })); }}>Delete</button>
+            <button type="button" className="ghost" disabled={locked} onClick={() => { setEditCustom(null); field.setSafe((prev) => { const notes = { ...prev.notes }; delete notes[g.id]; const loadData = { ...prev.loadData }; delete loadData[g.id]; return { ...prev, customGuns: prev.customGuns.filter((x) => x.id !== g.id), hpAccepted: prev.hpAccepted.filter((x) => x !== g.id), ownedIds: prev.ownedIds.filter((x) => x !== g.id), notes, loadData }; }); if (field.session.gunId === g.id) field.setSession({ gunId: "", loadId: "" }); if (field.session.compareGunId === g.id) field.setSession({ compareGunId: "", compareLoadId: "" }); }}>Delete</button>
           </div>
           {editCustom === g.id && !locked ? (
             <div className="card-inset">
@@ -1915,7 +1915,7 @@ function CustomSection() {
           <div key={l.id} className="gun-row"><div className="check-row">
             <span>{l.name} · {l.cal} · {l.wt} gr · {l.drag} {l.bc} · {l.mv} fps{l.hp ? " · High-pressure" : ""}</span>
             <span className="pill warn">Custom</span>
-            <button type="button" className="ghost" disabled={locked} onClick={() => field.setSafe((prev) => ({ ...prev, customLoads: prev.customLoads.filter((x) => x.id !== l.id) }))}>Delete</button>
+            <button type="button" className="ghost" disabled={locked} onClick={() => { field.setSafe((prev) => { const minExp = { ...prev.minExp }; delete minExp[l.id]; return { ...prev, customLoads: prev.customLoads.filter((x) => x.id !== l.id), minExp }; }); if (field.session.loadId === l.id) field.setSession({ loadId: "" }); if (field.session.compareLoadId === l.id) field.setSession({ compareLoadId: "" }); }}>Delete</button>
           </div></div>
         ))}
       </div>

@@ -205,7 +205,7 @@ describe("1.2.1 shared launch weather status", () => {
   it("formats the status with the local time", async () => {
     const { weatherUpdatedText } = await import("./model");
     const text = weatherUpdatedText({ latitude: 42, longitude: -83, offline: true, altitudeFt: null } as never, new Date(2026, 11, 16, 20, 14));
-    expect(text.startsWith("Updated at 8:14 PM — ")).toBe(true);
+    expect(text.startsWith("Not updated (8:14 PM) — ")).toBe(true);
   });
 });
 

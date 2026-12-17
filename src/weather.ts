@@ -109,8 +109,35 @@ async function readNativePosition(offline: boolean): Promise<GeolocationPosition
     } as GeolocationPosition;
   } catch (err) {
     if (err instanceof FieldError) throw err;
-    return null;
+    // Fall back to web geolocation only when the native plugin itself is missing.
+    if (nativePluginMissing(err)) return null;
+    throw nativePositionError(err, offline);
   }
+}
+
+/** True when the native Geolocation plugin (or the method) is not installed, so web geolocation can be tried. */
+function nativePluginMissing(err: unknown): boolean {
+  const code = err && typeof err === "object" && "code" in err ? String((err as { code?: unknown }).code ?? "") : "";
+  const msg = err instanceof Error ? err.message : "";
+  return code === "UNIMPLEMENTED" || /not implemented/i.test(msg);
+}
+
+/** A native GPS failure (timeout, permission, unavailable) becomes the same FieldError as a web GPS failure. */
+function nativePositionError(err: unknown, offline: boolean): FieldError {
+  const code = err && typeof err === "object" && "code" in err ? String((err as { code?: unknown }).code ?? "") : "";
+  const msg = err instanceof Error ? err.message : "";
+  const denied = /-(0003|0008)$/.test(code) || /denied|restricted|permission/i.test(msg);
+  const timedOut = /-0010$/.test(code) || /time(d)? ?out|in time/i.test(msg);
+  if (offline && !denied) {
+    return new FieldError("You're offline, and GPS did not return a fix. Enter temperature, altitude, pressure, and wind yourself. The card still solves.");
+  }
+  if (denied) {
+    return new FieldError("Location permission denied. Allow location for Field DOPE in Settings, or enter temperature, altitude, pressure, and wind yourself.");
+  }
+  if (timedOut) {
+    return new FieldError("GPS timed out. Step into the open and try again, or enter the conditions yourself.");
+  }
+  return new FieldError("GPS position is unavailable. Enter the conditions yourself.");
 }
 
 async function readPosition(offline: boolean): Promise<GeolocationPosition> {

@@ -7,6 +7,10 @@ import { solveCard } from "./ballistics/solver";
 import { CARTRIDGE_STANDARDS } from "./ballistics/standards";
 import { diameterFor, stabilityFor } from "./ballistics/stability";
 import { APP_BUILD, APP_VERSION } from "./version";
+import { DEFAULT_SETTINGS, resolveStartupSession } from "./storage";
+import { weatherUpdatedText } from "./model";
+import { isTargetOnlyLoad } from "./ballistics/expansion";
+import { loadById } from "./ballistics/catalog";
 
 const NEW_CALS = [".338LM", ".300RUM", ".264WM"];
 const TOUCHED = [...NEW_CALS, ".360BH", ".400Leg", ".357Mag", "10mm"];
@@ -131,5 +135,53 @@ describe("1.3 libraries", () => {
     const pbx = readFileSync("ios/App/App.xcodeproj/project.pbxproj", "utf8");
     expect(pbx.match(/MARKETING_VERSION = 1\.3;/g)?.length).toBe(2);
     expect(pbx.match(/CURRENT_PROJECT_VERSION = 10;/g)?.length).toBe(2);
+  });
+
+  it("keeps an intentionally cleared Compare blank on relaunch, and still fills a missing Compare with the firearm", () => {
+    const last = { ...DEFAULT_SETTINGS, startup: "last" as const };
+    expect(resolveStartupSession(last, { gunId: "f-001", loadId: "a-014", compareGunId: "", compareLoadId: "" }).compareGunId).toBe("");
+    expect(resolveStartupSession(last, { gunId: "f-001", loadId: "a-014" }).compareGunId).toBe("f-001");
+    expect(resolveStartupSession(last, { gunId: "f-001", loadId: "a-014", compareGunId: "gone" }).compareGunId).toBe("f-001");
+  });
+
+  it("finds the 6.5x47 Lapua diameter after removing the stray diameter keys", () => {
+    const mk = (cal: string) => ({ id: "x", name: "Custom", cal, wt: 140, dia: undefined }) as never;
+    expect(diameterFor(mk("6.5x47 Lapua"))).toBe(0.264);
+    const src = readFileSync("src/ballistics/stability.ts", "utf8");
+    for (const k of ['"68remspec"', '"338weathery"', '"2250"', '"6.5x47lapua"']) expect(src, k).not.toContain(k);
+    expect(src).toContain('"65x47lapua"');
+  });
+
+  it("says Not updated when a weather read was offline or failed, and Updated at otherwise", () => {
+    const at = new Date(2026, 11, 17, 20, 14);
+    expect(weatherUpdatedText({ latitude: 42, longitude: -83, offline: true, altitudeFt: null } as never, at).startsWith("Not updated (8:14 PM) — ")).toBe(true);
+    expect(weatherUpdatedText({ latitude: 42, longitude: -83, offline: false, altitudeFt: 900, tempF: null, pressureInHg: null, weatherNote: "The weather service could not be reached." } as never, at).startsWith("Not updated (8:14 PM) — ")).toBe(true);
+    expect(weatherUpdatedText({ latitude: 42, longitude: -83, offline: false, altitudeFt: 900, altitudeSource: "gps", tempF: 40, windMph: 5, windFromDeg: 90, pressureInHg: 29.9, weatherNote: null } as never, at).startsWith("Updated at 8:14 PM — ")).toBe(true);
+  });
+
+  it("marks the hard-cast woods loads a-309 and a-311 as not hunting, matching the cast-lead rule", () => {
+    const raw = JSON.parse(readFileSync("src/catalog.json", "utf8")) as { ammo: { id: string; hunting: boolean }[] };
+    for (const id of ["a-309", "a-311"]) {
+      expect(raw.ammo.find((a) => a.id === id)!.hunting, id).toBe(false);
+      expect(isTargetOnlyLoad(loadById(id)!), id).toBe(true);
+    }
+  });
+
+  it("falls back to web GPS only when the native plugin is missing, and retries a launch weather blip once", () => {
+    const w = readFileSync("src/weather.ts", "utf8");
+    expect(w).toContain("if (nativePluginMissing(err)) return null;");
+    expect(w).toContain("throw nativePositionError(err, offline);");
+    const m = readFileSync("src/model.tsx", "utf8");
+    expect(m).toContain("conditions.weatherNote != null && !conditions.offline && conditions.tempF == null");
+  });
+
+  it("clears orphaned session, note, and tune keys when a custom firearm or load is deleted", () => {
+    const p = readFileSync("src/panels.tsx", "utf8");
+    expect(p).toContain('if (field.session.gunId === g.id) field.setSession({ gunId: "", loadId: "" });');
+    expect(p).toContain('if (field.session.compareGunId === g.id) field.setSession({ compareGunId: "", compareLoadId: "" });');
+    expect(p).toContain("delete notes[g.id]; const loadData = { ...prev.loadData }; delete loadData[g.id];");
+    expect(p).toContain("delete minExp[l.id];");
+    expect(p).toContain("field.humidity, me.user ? me.fps : null, headwindFps(field.windMph, field.windDeg)");
+    expect(p).not.toContain('settings.distUnit === "m" ? 0 : 0');
   });
 });

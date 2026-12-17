@@ -262,9 +262,12 @@ const LAUNCH_WEATHER_RETRY_MS = 2500;
  * A hand-entered weather override lasts for the session only. With auto weather, a saved override is dropped at
  * launch so the launch fetch runs.
  */
-/** "Updated at 8:14 PM — ..." status line for a weather read. */
+/** "Updated at 8:14 PM — ..." status line for a weather read, or "Not updated (8:14 PM) — ..." when it was offline or failed. */
 export function weatherUpdatedText(conditions: FieldConditions, at = new Date()): string {
-  return "Updated at " + at.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) + " — " + describeConditions(conditions);
+  const time = at.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  const failed = conditions.offline || (conditions.weatherNote != null && (conditions.tempF == null || conditions.pressureInHg == null));
+  if (failed) return "Not updated (" + time + ") — " + describeConditions(conditions);
+  return "Updated at " + time + " — " + describeConditions(conditions);
 }
 
 export function launchSession(settings: Pick<Settings, "weatherSource">, session: Session): Session {
@@ -360,6 +363,11 @@ export function FieldProvider({ children }: { children: ReactNode }) {
           setSessionState((prev) => (prev.weatherOverride ? prev : { ...prev, ...patch }));
           const partial = conditions.offline || (conditions.weatherNote != null && (conditions.tempF == null || conditions.pressureInHg == null));
           reportWeather(weatherUpdatedText(conditions), partial ? "error" : "info");
+          // At launch, a temporary weather-service failure (network blip or timeout) gets one more try.
+          if (atLaunch && attempt === 0 && conditions.weatherNote != null && !conditions.offline && conditions.tempF == null) {
+            retry = window.setTimeout(() => pull(1), LAUNCH_WEATHER_RETRY_MS);
+            return;
+          }
           if (atLaunch) {
             const problem = conditions.offline
               ? "Live weather was not updated because this device is offline. The last entered conditions are shown."
