@@ -59,9 +59,9 @@ describe("v1.2 navigation: every older screen has a home", () => {
     }
   });
 
-  it("puts the tabs in the app in the right order with icons and labels", () => {
+  it("puts the tabs in the app in the order Rig, Game, Hold, Card, More, with icons and labels", () => {
     const src = readFileSync("src/App.tsx", "utf8");
-    const order = ["\"hold\", \"Hold\"", "\"card\", \"Card\"", "\"rig\", \"Rig\"", "\"game\", \"Game\"", "\"more\", \"More\""].map((s) => src.indexOf(s));
+    const order = ["\"rig\", \"Rig\"", "\"game\", \"Game\"", "\"hold\", \"Hold\"", "\"card\", \"Card\"", "\"more\", \"More\""].map((s) => src.indexOf(s));
     expect(order.every((i) => i > 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     expect(src).toContain("<Icon />");

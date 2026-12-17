@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { ALL_CALIBERS, CALIBERS, COVERAGE_TIERS, GAME, GUNS, calibersMatch, canonicalCaliber, compatibleLoads, chamberFromCalLabel, customLoadSpeedCheck, type LoadSpeedCheck, is223Family, type Chamber, type CustomGunData, type CustomLoadData, type LoadKind, filterGuns, filterLoads, makerCompletion, makerCounts, type Gun, type Load } from "./ballistics/catalog";
+import { ALL_CALIBERS, CALIBERS, COVERAGE_TIERS, GAME, GUNS, SPECIES_ROWS, calibersMatch, canonicalCaliber, compatibleLoads, chamberFromCalLabel, customLoadSpeedCheck, type LoadSpeedCheck, is223Family, type Chamber, type CustomGunData, type CustomLoadData, type LoadKind, filterGuns, filterLoads, makerCompletion, makerCounts, type Gun, type Load } from "./ballistics/catalog";
 import { expansionBand, expansionInfo, expansionSourceText, isTargetOnlyLoad, userMinCaution } from "./ballistics/expansion";
 import { atDist, angularFactor, effectiveMv, headwindFps, fmt, losDistance, muzzleEnergy, sightCorrection, trueMuzzleVelocity, turretClicks, type DopeRow } from "./ballistics/solver";
 import { Reticle } from "./components/Reticle";
@@ -55,16 +55,6 @@ export function SetupPanel() {
           My Safe
         </button>
       </div>
-      {settings.appMode === "hunting" ? (
-      <div className="lib-row" role="group" aria-label="Game library">
-        <button type="button" className={settings.gameList === "all" ? "seg-on" : "ghost"} onClick={() => field.setSettings({ gameList: "all" })}>
-          Full Game Library
-        </button>
-        <button type="button" className={settings.gameList === "mine" ? "seg-on" : "ghost"} onClick={() => field.setSettings({ gameList: "mine" })}>
-          My Game
-        </button>
-      </div>
-      ) : null}
       <CaliberSelect locked={settings.lockFirearm} />
       <MakerSelect guns={guns} locked={settings.lockFirearm} />
       <div className="search-row">
@@ -712,7 +702,15 @@ export function gameGroups<T extends { name: string; region: string }>(animals: 
     if (group) group.animals.push(animal);
     else groups.push({ region: animal.region, animals: [animal] });
   }
+  // Animals are listed alphabetically inside each region.
+  for (const group of groups) group.animals.sort((a, b) => a.name.localeCompare(b.name));
   return groups;
+}
+
+/** "6 in vital" for a game animal, from its catalog vital zone size. */
+export function vitalZoneLabel(name: string): string {
+  const row = SPECIES_ROWS.find((r) => r[0] === name);
+  return row ? String(row[4]) + " in vital" : "";
 }
 
 export function GamePanel() {
@@ -745,7 +743,7 @@ export function GamePanel() {
     }
     if (session.recommendedOnly && !r.verdict.startsWith("Recommended")) return false;
     return true;
-  });
+  }).sort((a, b) => a.name.localeCompare(b.name));
   const summaryPool = suit.filter((r) => {
     if (session.region !== "All" && r.region !== session.region) return false;
     if (settings.gameList === "mine") {
@@ -765,16 +763,14 @@ export function GamePanel() {
           My Game
         </button>
       </div>
-      <button
-        type="button"
-        className="ghost reset"
-        onClick={() => {
-          field.setSettings({ gameList: "all" });
-          field.setSafe({ myGameIds: GAME.map((animal) => animal.id) });
-        }}
-      >
-        Reset to All Game
-      </button>
+      <div className="lib-row" role="group" aria-label="All regions">
+        <button type="button" className="ghost" onClick={() => field.setSafe({ myGameIds: GAME.map((animal) => animal.id) })}>
+          Select all game
+        </button>
+        <button type="button" className="ghost" onClick={() => field.setSafe({ myGameIds: [] })}>
+          Clear all game
+        </button>
+      </div>
       {!field.ready ? <p className="rule std">Set wind and conditions to score game.</p> : null}
       <div className="split filters">
         <label className="field">
@@ -846,7 +842,8 @@ export function GamePanel() {
               <span className={"pill " + verdictTone(row.verdict)}>{row.verdict}</span>
             </div>
             <p>
-              {row.region} · prime {row.band} · max ethical {row.maxEth}
+              {row.region} · prime {row.band} · max ethical {row.maxEth}{" · "}
+              {vitalZoneLabel(row.name)}
             </p>
             <p>{row.verdict.startsWith("Recommended") ? row.note + " · " + row.limit : row.note}</p>
           </article>

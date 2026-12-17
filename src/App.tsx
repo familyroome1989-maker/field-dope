@@ -6,10 +6,10 @@ import type { ReactNode } from "react";
 
 /** The five tabs. Every older screen lives under one of these (see NAV_MAP in storage.ts). */
 export const TABS: [TabId, string, () => ReactNode][] = [
-  ["hold", "Hold", HoldIcon],
-  ["card", "Card", CardIcon],
   ["rig", "Rig", RigIcon],
   ["game", "Game", GameIcon],
+  ["hold", "Hold", HoldIcon],
+  ["card", "Card", CardIcon],
   ["more", "More", MoreIcon],
 ];
 
@@ -36,6 +36,12 @@ function Shell() {
             <div className="banner error save-banner" role="alert">
               Couldn't save to this phone's storage. Your changes work for now but may be lost when the app closes. Export a backup from More.{" "}
               <button type="button" className="ghost" onClick={() => field.dismissSaveError()}>Dismiss</button>
+            </div>
+          ) : null}
+          {field.launchWeatherNote ? (
+            <div className="banner info save-banner" role="status">
+              {field.launchWeatherNote}{" "}
+              <button type="button" className="ghost" onClick={() => field.dismissLaunchWeatherNote()}>Dismiss</button>
             </div>
           ) : null}
           <main className="shell">

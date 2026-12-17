@@ -22,7 +22,7 @@ import { expansionInfo, userMinCaution, type ExpansionInfo } from "./ballistics/
 import { clampReport, clampTo } from "./limits";
 import { refreshNativeBar, setKeepAwake } from "./native";
 import { evaluateSuitability, verdictCounts, type SuitRow } from "./ballistics/suitability";
-import { loadFieldConditions, sessionFromWeather, type FieldConditions } from "./weather";
+import { FieldError, loadFieldConditions, sessionFromWeather, type FieldConditions } from "./weather";
 import {
   emptyNote,
   clearedSafe,
@@ -163,6 +163,9 @@ type FieldValue = {
   saveError: boolean;
   dismissSaveError: () => void;
   wakeNote: string | null;
+  /** Why live weather was not updated at launch (auto weather only), or null. */
+  launchWeatherNote: string | null;
+  dismissLaunchWeatherNote: () => void;
   allGuns: Gun[];
   allLoads: Load[];
   comparePair: PairCheck | null;
@@ -241,12 +244,24 @@ export function minExpFor(safe: SafeData, load: Load): { fps: number; user: bool
   return { fps: load.minExp, user: false };
 }
 
+/** Wait before the one launch retry when the first location or weather read fails. */
+const LAUNCH_WEATHER_RETRY_MS = 2500;
+
+/**
+ * A hand-entered weather override lasts for the session only. With auto weather, a saved override is dropped at
+ * launch so the launch fetch runs.
+ */
+export function launchSession(settings: Pick<Settings, "weatherSource">, session: Session): Session {
+  return settings.weatherSource === "auto" && session.weatherOverride ? { ...session, weatherOverride: false } : session;
+}
+
 export function FieldProvider({ children }: { children: ReactNode }) {
   const [settings, setSettingsState] = useState<Settings>(() => loadSettings());
   const [safe, setSafeState] = useState<SafeData>(() => startupSafe(loadSettings(), loadSafe()));
-  const [session, setSessionState] = useState<Session>(() => loadSession(loadSettings(), loadSafe()));
+  const [session, setSessionState] = useState<Session>(() => launchSession(loadSettings(), loadSession(loadSettings(), loadSafe())));
   const [compassTracking, setCompassTracking] = useState(false);
   const [saveError, setSaveError] = useState(false);
+  const [launchWeatherNote, setLaunchWeatherNote] = useState<string | null>(null);
   const launchWeather = useRef(true);
   const [wakeNote, setWakeNote] = useState<string | null>(null);
 
@@ -295,38 +310,55 @@ export function FieldProvider({ children }: { children: ReactNode }) {
   }, [settings.appMode, session.tab]);
 
   useEffect(() => {
-    // A manual override lasts for the session only; at launch, auto weather always fetches fresh conditions.
+    // A manual override lasts for the session only. The saved override is cleared once, before the first render
+    // (launchSession), so auto weather always fetches fresh conditions at launch.
+    if (settings.weatherSource !== "auto" || session.weatherOverride) return;
     const atLaunch = launchWeather.current;
-    if (settings.weatherSource !== "auto" || (session.weatherOverride && !atLaunch)) return;
     launchWeather.current = false;
-    if (atLaunch && session.weatherOverride) {
-      setSessionState((prev) => ({ ...prev, weatherOverride: false }));
-      return;
-    }
     let cancel = false;
-    const pull = () => {
+    let retry: number | undefined;
+    const pull = (attempt: number) => {
       loadFieldConditions()
         .then((conditions) => {
           if (cancel) return;
           const patch = sessionFromWeather(conditions);
           setSessionState((prev) => (prev.weatherOverride ? prev : { ...prev, ...patch }));
+          if (atLaunch) {
+            const problem = conditions.offline
+              ? "Live weather was not updated because this device is offline. The last entered conditions are shown."
+              : conditions.weatherNote;
+            setLaunchWeatherNote(problem ? "At launch: " + problem : null);
+          }
         })
-        .catch(() => {
-          // Offline or a denied location leaves the manual fields as they are.
+        .catch((err: unknown) => {
+          if (cancel) return;
+          // At launch, location can be slow to answer right after the app opens, so try once more before giving up.
+          if (atLaunch && attempt === 0) {
+            retry = window.setTimeout(() => pull(1), LAUNCH_WEATHER_RETRY_MS);
+            return;
+          }
+          // Later refreshes stay quiet; a failed launch fetch says why, so old values are not mistaken for live ones.
+          if (atLaunch) {
+            const why = err instanceof FieldError ? err.message : "Location could not be read.";
+            setLaunchWeatherNote("Live weather was not updated at launch. " + why);
+          }
         });
     };
-    pull();
+    pull(0);
     if (settings.weatherRefreshMin === 0) {
       return () => {
         cancel = true;
+        window.clearTimeout(retry);
       };
     }
-    const timer = window.setInterval(pull, settings.weatherRefreshMin * 60 * 1000);
+    const timer = window.setInterval(() => pull(0), settings.weatherRefreshMin * 60 * 1000);
     return () => {
       cancel = true;
+      window.clearTimeout(retry);
       window.clearInterval(timer);
     };
   }, [settings.weatherSource, settings.weatherRefreshMin, session.weatherOverride]);
+
 
   useEffect(() => {
     if (settings.compassMode !== "live" || session.compassOverride) {
@@ -566,6 +598,7 @@ export function FieldProvider({ children }: { children: ReactNode }) {
     resumeCompass: () => setSessionState((prev) => ({ ...prev, compassOverride: false })),
     applyWeather: (conditions: FieldConditions) => {
       setSessionState((prev) => ({ ...prev, ...sessionFromWeather(conditions), weatherOverride: false }));
+      setLaunchWeatherNote(null);
     },
     restoreAll: (nextSettings, nextSafe, nextSession) => {
       setSettingsState(nextSettings);
@@ -590,6 +623,8 @@ export function FieldProvider({ children }: { children: ReactNode }) {
     saveError,
     dismissSaveError: () => setSaveError(false),
     wakeNote,
+    launchWeatherNote,
+    dismissLaunchWeatherNote: () => setLaunchWeatherNote(null),
     allGuns,
     allLoads,
     comparePair,

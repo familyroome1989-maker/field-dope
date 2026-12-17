@@ -2034,3 +2034,33 @@ th {
   min-height: 36px;
   padding: 0 10px;
 }
+
+/* Game picker: each region's Select all / Clear all stays at the top of the scrolling list. */
+.game-group-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding-bottom: 6px;
+  background: var(--card);
+  border-bottom: 1px solid var(--line);
+}
+
+/* Whole rows and boxes respond to a tap or click, not only the control inside. */
+.check-row {
+  width: 100%;
+}
+label.check-row {
+  cursor: pointer;
+}
+.input-box {
+  display: flex;
+}
+.input-box > input,
+.input-box > select {
+  flex: 1 1 auto;
+  min-width: 0;
+  align-self: stretch;
+}
+select {
+  cursor: pointer;
+}

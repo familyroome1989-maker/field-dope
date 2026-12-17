@@ -2,11 +2,12 @@ import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
-import { DEFAULT_SETTINGS, SAFE_KEY, SESSION_KEY, SETTINGS_KEY, loadSession } from "./storage";
+import { DEFAULT_SETTINGS, SAFE_KEY, SESSION_KEY, SETTINGS_KEY, loadSession, resolveStartupSession } from "./storage";
 import { GAME } from "./ballistics/catalog";
-import { ChartTool, ConditionsFields, SettingsPanel, gameGroups, gameMatchesSearch } from "./panels";
-import { FieldProvider } from "./model";
+import { ChartTool, ConditionsFields, GamePanel, SettingsPanel, SetupPanel, gameGroups, gameMatchesSearch, vitalZoneLabel } from "./panels";
+import { FieldProvider, launchSession } from "./model";
 import { RigPanel, SheetProvider } from "./screens";
+import { App, TABS } from "./App";
 import { APP_BUILD, APP_VERSION } from "./version";
 
 const data = new Map<string, string>();
@@ -119,7 +120,12 @@ describe("1.2.1 toggles and weather", () => {
 
   it("auto weather fetches at launch even after a manual override", () => {
     const src = readFileSync("src/model.tsx", "utf8");
-    expect(src).toContain("session.weatherOverride && !atLaunch");
+    expect(src).not.toContain("atLaunch && session.weatherOverride");
+    const saved = resolveStartupSession({ ...DEFAULT_SETTINGS, startup: "last" }, { gunId: "f-014", loadId: "a-029", weatherOverride: true });
+    expect(saved.weatherOverride).toBe(true);
+    expect(launchSession({ weatherSource: "auto" }, saved).weatherOverride).toBe(false);
+    // Manual weather keeps the saved flag as it was.
+    expect(launchSession({ weatherSource: "manual" }, saved).weatherOverride).toBe(true);
   });
 
   it("is version 1.2.1 build 8", () => {
@@ -128,3 +134,59 @@ describe("1.2.1 toggles and weather", () => {
   });
 });
 
+
+describe("1.2.1 simulator feedback", () => {
+  const pair = { gunId: "f-014", loadId: "a-029" };
+
+  it("orders the tabs Rig, Game, Hold, Card, More; Range mode drops Game", () => {
+    expect(TABS.map((t) => t[1])).toEqual(["Rig", "Game", "Hold", "Card", "More"]);
+    seed({}, pair, { appMode: "range" });
+    const html = render(App);
+    const bar = html.slice(html.indexOf("tabbar"));
+    const labels = [...bar.matchAll(/<span>([^<]+)<\/span>/g)].map((m) => m[1]);
+    expect(labels).toEqual(["Rig", "Hold", "Card", "More"]);
+    seed({}, pair, { appMode: "hunting" });
+    const hunt = render(App);
+    const huntBar = hunt.slice(hunt.indexOf("tabbar"));
+    expect([...huntBar.matchAll(/<span>([^<]+)<\/span>/g)].map((m) => m[1])).toEqual(["Rig", "Game", "Hold", "Card", "More"]);
+  });
+
+  it("keeps the Full/My game toggle on the Game tab only", () => {
+    seed({}, pair);
+    expect(render(SetupPanel)).not.toContain("Full Game Library");
+    expect(render(SetupPanel)).toContain("Full Firearm Library");
+    expect(render(GamePanel)).toContain("Full Game Library");
+  });
+
+  it("offers global Select all game and Clear all game instead of Reset to All Game", () => {
+    seed({}, pair);
+    const html = render(GamePanel);
+    expect(html).toContain("Select all game");
+    expect(html).toContain("Clear all game");
+    expect(html).not.toContain("Reset to All Game");
+  });
+
+  it("sorts animals alphabetically inside each region group", () => {
+    for (const group of gameGroups(GAME, "")) {
+      const names = group.animals.map((a) => a.name);
+      expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)));
+    }
+  });
+
+  it("sorts the Game tab cards alphabetically and shows each vital zone size", () => {
+    seed({}, pair);
+    const html = render(GamePanel);
+    const cards = html.slice(html.indexOf("game-cards"));
+    const names = [...cards.matchAll(/<strong>([^<]+)<\/strong>/g)].map((m) => m[1]);
+    expect(names.length).toBe(53);
+    expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)));
+    expect(cards).toContain("in vital");
+    expect(vitalZoneLabel("Squirrel")).toBe("1.5 in vital");
+    expect(GAME.every((g) => /^[0-9.]+ in vital$/.test(vitalZoneLabel(g.name)))).toBe(true);
+  });
+
+  it("pins each region's Select all / Clear all while the list scrolls", () => {
+    const css = readFileSync("src/styles.css", "utf8");
+    expect(css).toMatch(/\.game-group-head \{[^}]*position: sticky/);
+  });
+});
