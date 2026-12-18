@@ -526,7 +526,7 @@ export function RigPanel() {
       {view === "compare" ? (
         <section className="card" aria-labelledby="compare-heading">
           <h2 id="compare-heading">Compare</h2>
-          {gun && load ? <CompareTool /> : <p className="hint">Pick a firearm and load first, then compare them with another pair.</p>}
+          {gun && load ? <CompareTool onOpenConditions={sheet.openConditions} /> : <p className="hint">Pick a firearm and load first, then compare them with another pair.</p>}
         </section>
       ) : null}
       {view === "sight" ? (

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { ALL_CALIBERS, CALIBERS, COVERAGE_TIERS, GAME, GUNS, SPECIES_ROWS, calibersMatch, canonicalCaliber, compatibleLoads, chamberFromCalLabel, customGun, customLoad, effectiveLoadKind, libraryLoads, customLoadSpeedCheck, type LoadSpeedCheck, is223Family, type Chamber, type CustomGunData, type CustomLoadData, type LoadKind, filterGuns, filterLoads, makerCompletion, makerCounts, type Gun, type Load } from "./ballistics/catalog";
 import { expansionBand, expansionInfo, expansionSourceText, isTargetOnlyLoad, userMinCaution } from "./ballistics/expansion";
-import { atDist, angularFactor, nearZeroYd, effectiveMv, headwindFps, fmt, losDistance, muzzleEnergy, sightCorrection, trueMuzzleVelocity, turretClicks, type DopeRow } from "./ballistics/solver";
+import { atDist, angularFactor, nearZeroYd, effectiveMv, headwindFps, fmt, losDistance, muzzleEnergy, pointBlankAtZero, sightCorrection, solveCard, trueMuzzleVelocity, turretClicks, type DopeRow } from "./ballistics/solver";
 import { Reticle } from "./components/Reticle";
 import { HP_DISCLAIMER, checkPair, savedSpeedBlock, speedEntryCheck } from "./ballistics/safety";
 import { APP_BUILD, APP_VERSION } from "./version";
@@ -517,7 +517,7 @@ export function TableTool() {
 }
 
 
-export function CompareTool() {
+export function CompareTool({ onOpenConditions }: { onOpenConditions?: () => void } = {}) {
   const field = useField();
   const { compareGun, compareLoad, compareLoads, compareCard, compareSuit, compareMpbr, card, suit, mpbr, gun, load, settings, maxYd } = field;
   if (!gun || !load) return <p>Select a firearm and ammo in Rig &gt; Firearm, then pick a second firearm to compare.</p>;
@@ -526,23 +526,121 @@ export function CompareTool() {
   const secondLoads = compareGun && compareGun.id === gun.id ? compareLoads.filter((l) => l.id !== load.id) : compareLoads;
   const second = compareLoad && secondLoads.includes(compareLoad) ? compareLoad : null;
   const clearCompare = () => field.setSession({ compareGunId: "", compareLoadId: "" });
-  const row = (solved: NonNullable<typeof card> | null, at: number) => {
+
+  // When weather hasn't been entered yet (e.g. Start blank in Manual mode), solve Compare at ICAO standard air
+  // (59 °F, sea level, 29.92 inHg) so the table still shows useful numbers instead of dashes.
+  const usingStdAir = !field.ready && field.dopeOk;
+  const stdTemp = 59;
+  const stdAlt = 0;
+  const stdPressure = 29.92;
+  const stdHumidity = 50;
+  const effTemp = usingStdAir ? stdTemp : field.tempF;
+  const effWind = usingStdAir ? 0 : field.windMph;
+  const effHead = usingStdAir ? 0 : headwindFps(field.windMph, field.windDeg);
+
+  const tunedMain = (() => {
+    const moa = pairMoa(field.safe, gun.id, load.id);
+    return moa ? { ...gun, group: moa } : gun;
+  })();
+  const tunedSecond = (() => {
+    if (!compareGun || !second) return compareGun;
+    const moa = pairMoa(field.safe, compareGun.id, second.id);
+    return moa ? { ...compareGun, group: moa } : compareGun;
+  })();
+  const mainMv = pairChrono(field.safe, gun.id, load.id, field.safe.notes[gun.id]);
+  const secondMv = compareGun && second ? pairChrono(field.safe, compareGun.id, second.id, field.safe.notes[compareGun.id]) : null;
+  const mainZero = zeroFor(gun, field.safe.notes[gun.id]);
+  const secondZero = compareGun ? zeroFor(compareGun, field.safe.notes[compareGun.id]) : 100;
+
+  const effCard = usingStdAir
+    ? solveCard({
+        gun: tunedMain,
+        load,
+        tempF: stdTemp,
+        altFt: stdAlt,
+        pressureInHg: stdPressure,
+        zeroYd: mainZero,
+        maxYd: Math.ceil(losDistance(maxYd, field.incline, field.distBasis)),
+        windMph: 0,
+        windDirDeg: field.windDeg,
+        unit: settings.adjUnit,
+        customMv: mainMv,
+        inclineDeg: field.incline,
+        humidity: stdHumidity,
+      })
+    : card;
+
+  const effCompareCard = usingStdAir
+    ? (field.compareOk && compareGun && second
+        ? solveCard({
+            gun: tunedSecond ?? compareGun,
+            load: second,
+            tempF: stdTemp,
+            altFt: stdAlt,
+            pressureInHg: stdPressure,
+            zeroYd: secondZero,
+            maxYd: Math.ceil(losDistance(maxYd, field.incline, field.distBasis)),
+            windMph: 0,
+            windDirDeg: field.windDeg,
+            unit: settings.adjUnit,
+            customMv: secondMv,
+            inclineDeg: field.incline,
+            humidity: stdHumidity,
+          })
+        : null)
+    : compareCard;
+
+  const effSuit = usingStdAir
+    ? (() => {
+        const me = minExpFor(field.safe, load);
+        return evaluateSuitability(tunedMain, load, stdTemp, stdAlt, mainZero, stdPressure, mainMv, field.incline, stdHumidity, me.user ? me.fps : null, effHead);
+      })()
+    : suit;
+
+  const effCompareSuit = usingStdAir
+    ? (field.compareOk && compareGun && second
+        ? (() => {
+            const me = minExpFor(field.safe, second);
+            return evaluateSuitability(tunedSecond ?? compareGun, second, stdTemp, stdAlt, secondZero, stdPressure, secondMv, field.incline, stdHumidity, me.user ? me.fps : null, effHead);
+          })()
+        : [])
+    : compareSuit;
+
+  const effMpbr = usingStdAir
+    ? pointBlankAtZero(gun, load, stdTemp, stdAlt, field.vital, mainZero, stdPressure, mainMv, stdHumidity, effHead)?.farYd ?? null
+    : mpbr;
+
+  const effCompareMpbr = usingStdAir
+    ? (field.compareOk && compareGun && second
+        ? pointBlankAtZero(compareGun, second, stdTemp, stdAlt, field.vital, secondZero, stdPressure, secondMv, stdHumidity, effHead)?.farYd ?? null
+        : null)
+    : compareMpbr;
+
+  const row = (solved: NonNullable<typeof card> | null, wt: number, at: number) => {
     if (!solved) return null;
     const p = atDist(solved.sol.traj, at * 3);
-    const cross = field.windMph * Math.sin((field.windDeg * Math.PI) / 180);
+    const cross = effWind * Math.sin((field.windDeg * Math.PI) / 180);
     const lag = p.t - (at * 3) / solved.em.mv;
-    return { drop: p.n * 12, drift: cross * 1.46667 * lag * 12, energy: muzzleEnergy(solved === card ? load.wt : second?.wt ?? 0, p.v) };
+    return { drop: p.n * 12, drift: cross * 1.46667 * lag * 12, energy: muzzleEnergy(wt, p.v) };
   };
   const yard = Math.min(maxYd, 300);
   // The trajectory is along the line of sight; convert the shown distance the same way the DOPE table does.
   const yardLos = losDistance(yard, field.incline, field.distBasis);
-  const a = card ? row(card, yardLos) : null;
-  const b = compareCard ? row(compareCard, yardLos) : null;
+  const a = effCard ? row(effCard, load.wt, yardLos) : null;
+  const b = effCompareCard ? row(effCompareCard, second?.wt ?? 0, yardLos) : null;
   const cp = field.comparePair;
   const names = selectedGameNames(field.safe.myGameIds);
   const top = (rows: SuitRow[]) => {
     const result = topRecommendedNames(rows, settings.gameList, names);
-    return result.note ?? (result.names.join(", ") || "None");
+    if (result.note) return result.note;
+    if (!result.names.length) return "None";
+    return (
+      <>
+        {result.names.map((n, i) => (
+          <div key={n}>{i + 1}. {n}</div>
+        ))}
+      </>
+    );
   };
   return (
     <div>
@@ -603,6 +701,12 @@ export function CompareTool() {
           ))}
         </div>
       ) : null}
+      {usingStdAir ? (
+        <p className="hint">
+          Using standard air (59 °F, sea level, 29.92 inHg).{" "}
+          {onOpenConditions ? <button type="button" className="link" onClick={onOpenConditions}>Set conditions</button> : null}
+        </p>
+      ) : null}
       <div className="table-scroll" style={{ display: "block" }}>
         <table className="compare">
           <thead>
@@ -615,8 +719,8 @@ export function CompareTool() {
           <tbody>
             <tr>
               <td>Load</td>
-              <td>{load.name}{speedTag(field.safe, gun, load, field.tempF)}</td>
-              <td>{second.name}{speedTag(field.safe, compareGun, second, field.tempF)}</td>
+              <td>{load.name}{speedTag(field.safe, gun, load, effTemp)}</td>
+              <td>{second.name}{speedTag(field.safe, compareGun, second, effTemp)}</td>
             </tr>
             <tr>
               <td>Drop ({dropLabel(settings.distUnit)}) at {fmt(displayDist(yard, settings.distUnit), 0)} {distLabel(settings.distUnit)}{field.incline && field.distBasis === "horizontal" ? " (horizontal)" : ""}</td>
@@ -636,15 +740,15 @@ export function CompareTool() {
             {settings.appMode === "hunting" ? (
             <tr>
               <td>Point-blank ({distLabel(settings.distUnit)})</td>
-              <td>{mpbr == null ? "—" : fmt(displayDist(mpbr, settings.distUnit), 0)}</td>
-              <td>{compareMpbr == null ? "—" : fmt(displayDist(compareMpbr, settings.distUnit), 0)}</td>
+              <td>{effMpbr == null ? "—" : fmt(displayDist(effMpbr, settings.distUnit), 0)}</td>
+              <td>{effCompareMpbr == null ? "—" : fmt(displayDist(effCompareMpbr, settings.distUnit), 0)}</td>
             </tr>
             ) : null}
             {settings.appMode === "hunting" ? (
             <tr>
               <td>Top 3</td>
-              <td>{top(suit)}</td>
-              <td>{top(compareSuit)}</td>
+              <td>{top(effSuit)}</td>
+              <td>{top(effCompareSuit)}</td>
             </tr>
             ) : null}
           </tbody>
