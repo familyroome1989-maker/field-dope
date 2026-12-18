@@ -60,7 +60,7 @@ export const BULLET_LINES = {
   ballisticTip: L("ballisticTip", "Nosler Ballistic Tip", "standard", 1800, null, true, "Nosler 2026 product guide"),
   berger: L("berger", "Berger hunting bullet", "standard", 2000, null, false, "No maker figure found (estimate)"),
   bonded: L("bonded", "Bonded soft point (Power Max, Federal Bonded)", "premium", 1900, null, false, "No maker figure found (estimate)"),
-  softPoint: L("softPoint", "Cup-and-core soft point", "standard", 2000, null, false, "No maker figure found (estimate)"),
+  softPoint: L("softPoint", "Cup-and-core soft point", "standard", 1800, null, false, "No maker figure found (estimate)"),
   rimfireSolid: L("rimfireSolid", "Rimfire solid (round nose, LRN, solid)", "rimfireSolid", 0, null, true, "Non-expanding; suitable for small game only"),
   straightWallSoftPoint: L("straightWallSoftPoint", "Traditional jacketed soft point (straight-wall cartridge)", "standard", 1500, null, false, "Estimate: straight-wall soft points typically begin opening near 1,500 fps; ~1,700 fps for full mushrooming."),
 } as const satisfies Record<string, BulletLine>;

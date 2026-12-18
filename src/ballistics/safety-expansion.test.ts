@@ -203,12 +203,12 @@ describe("expansion by bullet line", () => {
     for (const name of ["Federal 180 Power-Shok", "Remington 150 Core-Lokt", "Winchester 150 Power-Point", "Barnes 168 TSX", "Federal 165 Trophy Copper"]) {
       const info = expansionInfo({ name, cal: ".30-06", bullet: "expanding" });
       expect(info.estimate, name).toBe(true);
-      expect(info.floor).toBeGreaterThanOrEqual(1900);
+      expect(info.floor).toBeGreaterThanOrEqual(1800);
     }
     expect(expansionInfo({ name: "CCI 36 Mini-Mag CPHP", cal: ".22LR", bullet: "expanding" })).toMatchObject({ floor: 1000, estimate: true });
     expect(expansionInfo({ name: "Federal 230 HST", cal: ".45ACP", bullet: "expanding" })).toMatchObject({ floor: 900, estimate: true });
     // Unknown custom loads get the conservative soft-point estimate.
-    expect(expansionInfo(customLoad({ id: "cl-x", name: "my load", cal: ".308", wt: 150, bc: 0.4, drag: "G1", mv: 2800, hp: false }))).toMatchObject({ floor: 2000, estimate: true });
+    expect(expansionInfo(customLoad({ id: "cl-x", name: "my load", cal: ".308", wt: 150, bc: 0.4, drag: "G1", mv: 2800, hp: false }))).toMatchObject({ floor: 1800, appMin: 2000, estimate: true });
   });
 
   it("gives three honest bands and never says a bullet will expand", () => {
@@ -352,9 +352,10 @@ describe("rimfire solids and straight-wall soft points", () => {
       expect(l.minExp).toBe(1650);
     }
     expect(expansionSourceText(expansionInfo(loadById("a-029")!))).toMatch(/straight-wall soft points typically begin opening near 1,500 fps/);
-    // Bottleneck soft points keep the 2,000 fps estimate.
+    // Bottleneck soft points use the 1,800 fps cup-and-core estimate (2,000 fps app default).
     const bottle = LOADS.find((l) => l.cal === ".30-06" && expansionInfo(l).line.id === "softPoint")!;
-    expect(expansionInfo(bottle).floor).toBe(2000);
+    expect(expansionInfo(bottle).floor).toBe(1800);
+    expect(expansionInfo(bottle).appMin).toBe(2000);
     // Maker-published figures and other lines keep priority in straight-wall cartridges.
     expect(expansionInfo(loadById("a-024")!).line.id).toBe("fusion");
     expect(expansionInfo(loadById("a-201")!).line.id).toBe("fusion");
