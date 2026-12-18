@@ -8,7 +8,7 @@ import { atDist, expansionLimitYd, solveCard } from "./ballistics/solver";
 import { expansionBand, expansionInfo } from "./ballistics/expansion";
 import { evaluateSuitability, todayWarning } from "./ballistics/suitability";
 import { firearmClass, huntingDefaultYd, rangeDefaultYd } from "./holdDefault";
-import { inMySafe, savedSafeLoad } from "./model";
+import { selectGun } from "./model";
 import { boreDistanceYd, boreSightOffset } from "./boreSight";
 import { FieldProvider } from "./model";
 import { HoldPanel, RigPanel, SheetProvider } from "./screens";
@@ -182,33 +182,33 @@ describe("1.4 edit custom firearms and loads", () => {
 
 describe("1.4 ammo on firearm switch", () => {
   const g1 = gun("f-001");
-  const loads = compatibleLoads(g1);
-  const safe = { ...DEFAULT_SAFE, ownedIds: [g1.id], loadData: { [g1.id]: { [loads[1].id]: { chronoMv: "2780" } } } };
+  const g2 = gun("f-002");
+  const loads1 = compatibleLoads(g1);
+  const safe = { ...DEFAULT_SAFE, ownedIds: [g1.id, g2.id], loadData: { [g1.id]: { [loads1[1].id]: { chronoMv: "2780" } } } };
 
-  it("pre-selects the one saved load of a My Safe firearm", () => {
-    expect(inMySafe(safe, g1)).toBe(true);
-    expect(savedSafeLoad(safe, g1, loads)?.id).toBe(loads[1].id);
+  it("always clears ammo when switching to a different firearm, even in My Safe with one saved load", () => {
+    let next: Record<string, unknown> = {};
+    const field = {
+      safe,
+      session: { gunId: g2.id, loadId: compatibleLoads(g2)[0].id, compareGunId: g2.id, compareLoadId: compatibleLoads(g2)[0].id },
+      setSession: (patch: Record<string, unknown>) => { next = patch; },
+    } as unknown as Parameters<typeof selectGun>[0];
+    selectGun(field, g1.id);
+    expect(next.gunId).toBe(g1.id);
+    expect(next.loadId).toBe("");
+    expect(next.compareLoadId).toBe("");
   });
 
-  it("leaves ammo blank for a firearm outside My Safe, a My Safe firearm with no saved load, or several saved loads", () => {
-    expect(savedSafeLoad({ ...safe, ownedIds: [] }, g1, loads)).toBeUndefined();
-    expect(savedSafeLoad({ ...safe, loadData: {} }, g1, loads)).toBeUndefined();
-    const two = { ...safe, loadData: { [g1.id]: { [loads[0].id]: { moa: "1.2" }, [loads[1].id]: { trueMv: "2750" } } } };
-    expect(savedSafeLoad(two, g1, loads)).toBeUndefined();
-    // A saved load that no longer fits the firearm is not picked.
-    expect(savedSafeLoad(safe, g1, loads.filter((l) => l.id !== loads[1].id))).toBeUndefined();
-  });
-
-  it("custom firearms count as My Safe, and empty saved values do not count", () => {
-    const cg = customGun(sanitizeCustomGuns([{ id: "cg-x-1", maker: "Mine", model: "Rifle", cal: ".308", std: false }])[0]);
-    const s = { ...DEFAULT_SAFE, loadData: { [cg.id]: { [loads[0].id]: { moa: "1" } } } };
-    expect(savedSafeLoad(s, cg, loads)?.id).toBe(loads[0].id);
-    expect(savedSafeLoad({ ...safe, loadData: { [g1.id]: { [loads[1].id]: { chronoMv: "" } } } }, g1, loads)).toBeUndefined();
-  });
-
-  it("selectGun keeps the current ammo when the firearm did not change", () => {
-    const src = readFileSync("src/model.tsx", "utf8");
-    expect(src).toContain("const pick = sameGun ? any.find((l) => l.id === field.session.loadId) : savedSafeLoad(field.safe, shaped, any);");
+  it("keeps the current ammo when re-selecting the same firearm", () => {
+    let next: Record<string, unknown> = {};
+    const field = {
+      safe,
+      session: { gunId: g1.id, loadId: loads1[0].id, compareGunId: g1.id, compareLoadId: loads1[1].id },
+      setSession: (patch: Record<string, unknown>) => { next = patch; },
+    } as unknown as Parameters<typeof selectGun>[0];
+    selectGun(field, g1.id);
+    expect(next.gunId).toBe(g1.id);
+    expect(next.loadId).toBe(loads1[0].id);
   });
 });
 

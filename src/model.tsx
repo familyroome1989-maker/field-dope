@@ -764,24 +764,6 @@ export function useField(): FieldValue {
   return value;
 }
 
-/** True when the firearm is in My Safe (checked off, or a custom firearm, which is always listed there). */
-export function inMySafe(safe: SafeData, gun: Pick<Gun, "id" | "custom">): boolean {
-  return gun.custom === true || safe.ownedIds.includes(gun.id);
-}
-
-/**
- * The saved load for a My Safe firearm: the only compatible load that has a saved chrono speed, trued speed, or
- * accuracy (MOA) for this firearm. None, or more than one, means no automatic pick.
- */
-export function savedSafeLoad(safe: SafeData, gun: Gun, compatible: Load[]): Load | undefined {
-  if (!inMySafe(safe, gun)) return undefined;
-  const saved = compatible.filter((l) => {
-    const t = readLoadTune(safe, gun.id, l.id);
-    return [t.chronoMv, t.trueMv, t.moa].some((v) => (parseOptional(v ?? "") ?? 0) > 0);
-  });
-  return saved.length === 1 ? saved[0] : undefined;
-}
-
 export function selectGun(field: FieldValue, id: string): void {
   if (!id) {
     field.setSession({ gunId: "", loadId: "", compareGunId: "", compareLoadId: "" });
@@ -793,12 +775,10 @@ export function selectGun(field: FieldValue, id: string): void {
   const pool = libraryLoads(field.safe);
   const opts = compatibleLoads(shaped, pool).filter((l) => !field.safe.caliber || calibersMatch(l.cal, field.safe.caliber));
   const any = opts.length ? opts : compatibleLoads(shaped, pool);
-  // No ammo is filled in for the user: the current ammo stays only while it still fits this firearm. A saved loadout
-  // (none exist yet) would be the only reason to pick ammo automatically.
+  // Same firearm: keep the current ammo while it still fits. Switching to any other firearm always clears Ammo
+  // to "Select ammo…" — ammo is never auto-picked.
   const sameGun = shaped.id === field.session.gunId;
-  // Same firearm: the current ammo stays while it still fits. A different firearm from My Safe with exactly one
-  // saved load (a chrono speed, trued speed, or accuracy saved for that firearm and load) opens with that load.
-  const pick = sameGun ? any.find((l) => l.id === field.session.loadId) : savedSafeLoad(field.safe, shaped, any);
+  const pick = sameGun ? any.find((l) => l.id === field.session.loadId) : undefined;
   field.setSession({
     gunId: shaped.id,
     loadId: pick?.id ?? "",
