@@ -263,3 +263,47 @@ describe("1.4 bore-sighting assistant", () => {
     expect(readFileSync("src/panels.tsx", "utf8")).toContain("Print at 100% / Actual Size (no Fit to Page)");
   });
 });
+
+describe("1.4 Gemini audit cleanups", () => {
+  const panels = readFileSync("src/panels.tsx", "utf8");
+  const model = readFileSync("src/model.tsx", "utf8");
+
+  it("editing a custom load to a caliber that no longer fits clears the active and Compare ammo", () => {
+    // The saveLoad edit path checks the edited load against the active and Compare firearms and clears a stale pick.
+    const save = panels.slice(panels.indexOf("function saveLoad()"), panels.indexOf("function saveLoad()") + 4000);
+    expect(save).toContain("const shaped = customLoad(data);");
+    expect(save).toContain("compatibleLoads(g, [shaped])");
+    expect(save).toContain('if (field.session.loadId === editingId && !fits(field.session.gunId)) field.setSession({ loadId: "" });');
+    expect(save).toContain('if (field.session.compareLoadId === editingId && !fits(field.session.compareGunId)) field.setSession({ compareLoadId: "" });');
+    // Compatibility itself: a .308 custom load fits a .308 rifle; changed to .243 it no longer does.
+    const g308 = gun("f-001");
+    const l308 = customLoad(sanitizeCustomLoads([{ id: "cl-edit-1", name: "Handload", cal: ".308", wt: 168, bc: 0.45, drag: "G1", mv: 2650, hp: false, kind: "expanding", lead: false }])[0]);
+    expect(compatibleLoads(g308, [l308]).some((l) => l.id === "cl-edit-1")).toBe(true);
+    const l243 = customLoad(sanitizeCustomLoads([{ id: "cl-edit-1", name: "Handload", cal: ".243", wt: 95, bc: 0.4, drag: "G1", mv: 3000, hp: false, kind: "expanding", lead: false }])[0]);
+    expect(compatibleLoads(g308, [l243]).some((l) => l.id === "cl-edit-1")).toBe(false);
+    // Editing without changing caliber keeps the ammo: the id is unchanged and it still fits.
+    const same = customLoad(sanitizeCustomLoads([{ id: "cl-edit-1", name: "Handload 2", cal: ".308", wt: 168, bc: 0.45, drag: "G1", mv: 2600, hp: false, kind: "expanding", lead: false }])[0]);
+    expect(compatibleLoads(g308, [same]).some((l) => l.id === "cl-edit-1")).toBe(true);
+  });
+
+  it("switching between Range and Hunting resets quickRange so the new mode's smart default applies", () => {
+    expect(model).toContain("cls: string | null; appMode: string");
+    expect(model).toContain("appMode: settings.appMode };");
+    const eff = model.slice(model.indexOf("const currentCls = gunClassOf(session.gunId);"), model.indexOf("const allLoads = useMemo"));
+    expect(eff).toContain("if (prev.appMode !== settings.appMode) {");
+    expect(eff).toContain('setSessionState((s) => (s.quickRange === "" ? s : { ...s, quickRange: "" }));');
+    // With quickRange blank, each mode shows its own default for the same firearm and load.
+    seed({}, { gunId: "f-001", loadId: "a-014", tab: "hold" }, { appMode: "range" });
+    expect(holdDistance(render(HoldPanel))).toBe(100);
+    seed({}, { gunId: "f-001", loadId: "a-014", tab: "hold" }, { appMode: "hunting" });
+    expect(holdDistance(render(HoldPanel))).toBe(hunt(gun("f-001"), load("a-014")));
+    // A stored distance is what the mode switch clears.
+    seed({}, { gunId: "f-001", loadId: "a-014", tab: "hold", quickRange: "250" }, { appMode: "hunting" });
+    expect(holdDistance(render(HoldPanel))).toBe(250);
+  });
+
+  it("memoizes the smart Hold default on its inputs", () => {
+    expect(model).toContain("const quickYd = useMemo(() =>");
+    expect(model).toContain("[storedQuickYd, settings.appMode, tunedGun, gun, load, dopeOk, zeroYd, tempF, altFt, pressure, humidity, customMv, incline, headFps, distBasis, safe.minExp, targetGame],");
+  });
+});

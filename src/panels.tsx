@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { ALL_CALIBERS, CALIBERS, COVERAGE_TIERS, GAME, GUNS, SPECIES_ROWS, calibersMatch, canonicalCaliber, compatibleLoads, chamberFromCalLabel, customGun, effectiveLoadKind, libraryLoads, customLoadSpeedCheck, type LoadSpeedCheck, is223Family, type Chamber, type CustomGunData, type CustomLoadData, type LoadKind, filterGuns, filterLoads, makerCompletion, makerCounts, type Gun, type Load } from "./ballistics/catalog";
+import { ALL_CALIBERS, CALIBERS, COVERAGE_TIERS, GAME, GUNS, SPECIES_ROWS, calibersMatch, canonicalCaliber, compatibleLoads, chamberFromCalLabel, customGun, customLoad, effectiveLoadKind, libraryLoads, customLoadSpeedCheck, type LoadSpeedCheck, is223Family, type Chamber, type CustomGunData, type CustomLoadData, type LoadKind, filterGuns, filterLoads, makerCompletion, makerCounts, type Gun, type Load } from "./ballistics/catalog";
 import { expansionBand, expansionInfo, expansionSourceText, isTargetOnlyLoad, userMinCaution } from "./ballistics/expansion";
 import { atDist, angularFactor, nearZeroYd, effectiveMv, headwindFps, fmt, losDistance, muzzleEnergy, sightCorrection, trueMuzzleVelocity, turretClicks, type DopeRow } from "./ballistics/solver";
 import { Reticle } from "./components/Reticle";
@@ -2020,6 +2020,14 @@ function CustomSection() {
     if (editingId) {
       // Same id, so a saved minimum expansion speed and saved chrono / trued speeds stay attached.
       field.setSafe((prev) => ({ ...prev, customLoads: prev.customLoads.map((l) => (l.id === editingId ? data : l)) }));
+      // If the edited load is selected and no longer fits its firearm (for example a caliber change), clear the ammo.
+      const shaped = customLoad(data);
+      const fits = (gunId: string) => {
+        const g = gunId ? field.allGuns.find((x) => x.id === gunId) : undefined;
+        return !g || compatibleLoads(g, [shaped]).some((l) => l.id === editingId);
+      };
+      if (field.session.loadId === editingId && !fits(field.session.gunId)) field.setSession({ loadId: "" });
+      if (field.session.compareLoadId === editingId && !fits(field.session.compareGunId)) field.setSession({ compareLoadId: "" });
     } else {
       field.setSafe((prev) => ({ ...prev, customLoads: [...prev.customLoads, data] }));
     }

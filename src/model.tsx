@@ -463,7 +463,7 @@ export function FieldProvider({ children }: { children: ReactNode }) {
   // Smart Hold default: forget the stored Hold distance when the mode's rule says the default should show again.
   // Hunting: whenever the firearm or ammo changes. Range: when the firearm changes to a different class
   // (centerfire rifle / rimfire / handgun); swapping ammo on the same firearm keeps the berm distance.
-  const lastPair = useRef<{ gunId: string; loadId: string; cls: string | null } | null>(null);
+  const lastPair = useRef<{ gunId: string; loadId: string; cls: string | null; appMode: string } | null>(null);
   const gunClassOf = (id: string) => {
     const g = id ? allGuns.find((x) => x.id === id) : undefined;
     return g ? firearmClass(g) : null;
@@ -471,8 +471,13 @@ export function FieldProvider({ children }: { children: ReactNode }) {
   const currentCls = gunClassOf(session.gunId);
   useEffect(() => {
     const prev = lastPair.current;
-    lastPair.current = { gunId: session.gunId, loadId: session.loadId, cls: currentCls };
+    lastPair.current = { gunId: session.gunId, loadId: session.loadId, cls: currentCls, appMode: settings.appMode };
     if (!prev) return;
+    // Switching Range <-> Hunting shows the new mode's smart default right away.
+    if (prev.appMode !== settings.appMode) {
+      setSessionState((s) => (s.quickRange === "" ? s : { ...s, quickRange: "" }));
+      return;
+    }
     const gunChanged = prev.gunId !== session.gunId;
     const loadChanged = prev.loadId !== session.loadId;
     if (!gunChanged && !loadChanged) return;
@@ -548,12 +553,14 @@ export function FieldProvider({ children }: { children: ReactNode }) {
   const headFps = headwindFps(windMph, windDeg);
   // Hold distance: the user's own distance once they set one; otherwise the smart default. Hunting: the load's
   // highest warning-free distance (capped at 300 yd). Range: 100 yd centerfire rifle, 50 yd rimfire, 25 yd handgun.
-  const quickYd =
+  const quickYd = useMemo(() =>
     storedQuickYd != null
       ? clampTo("distanceYd", storedQuickYd)
       : settings.appMode === "hunting" && gun
         ? huntingDefaultYd({ gun: tunedGun ?? gun, load, dopeOk, zeroYd, tempF, altFt, pressureInHg: pressure, humidity, customMv, inclineDeg: incline, headFps, distBasis, minExp: load ? minExpFor(safe, load) : null, todayGame: targetGame })
-        : rangeDefaultYd(gun);
+        : rangeDefaultYd(gun),
+    [storedQuickYd, settings.appMode, tunedGun, gun, load, dopeOk, zeroYd, tempF, altFt, pressure, humidity, customMv, incline, headFps, distBasis, safe.minExp, targetGame],
+  );
   // Twist-rate check: a caution only (never a block, never hides DOPE), at today's speed and air.
   const stabilityCond = { tempF, altFt, pressureInHg: pressure, rh: humidity };
   const twistUnchecked = !!(gun && load && pair && !pair.blocked && !pair.needsDisclaimer && stabilityUnknown(gun, load));
