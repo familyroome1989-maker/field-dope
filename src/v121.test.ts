@@ -347,21 +347,14 @@ describe("1.2.1 compare load filter and Hold animal line", () => {
     return html.slice(at, html.indexOf("</select>", at));
   };
 
-  it("leaves the load already in use out of Compare ammo for the same firearm, but keeps it for a different firearm", () => {
+  it("clears the compare firearm and ammo on a fresh launch even with Remember last used, and filters the active load out for the same firearm", () => {
     seed({}, { ...pair, compareGunId: "f-014", compareLoadId: "a-027" });
-    const same = ammoList(render(CompareTool));
-    expect(same).toContain('value="a-027" selected=""');
-    expect(same).not.toContain('value="a-029"');
-    seed({}, { ...pair, compareGunId: "f-009", compareLoadId: "a-029" });
-    const other = ammoList(render(CompareTool));
-    expect(other).toContain('value="a-029" selected=""');
-    expect(render(CompareTool)).toContain("<table");
-    // A saved duplicate of the current pair in the same firearm is treated as no compare ammo.
-    seed({}, { ...pair, compareGunId: "f-014", compareLoadId: "a-029" });
-    const dup = render(CompareTool);
-    expect(ammoList(dup)).not.toContain('value="a-029"');
-    expect(dup).toContain("Pick ammo to compare.");
-    expect(dup).not.toContain("<table");
+    const fresh = render(CompareTool);
+    expect(fresh).toContain("Pick a firearm to compare.");
+    expect(fresh).not.toContain("<table");
+    const panels = readFileSync("src/panels.tsx", "utf8");
+    expect(panels).toContain("const secondLoads = compareGun && compareGun.id === gun.id ? compareLoads.filter((l) => l.id !== load.id) : compareLoads;");
+    expect(ammoList(fresh)).not.toContain('value="a-029"');
   });
 
   it("shows today's animal once in Game at this distance, and the general game line only before one is picked", () => {

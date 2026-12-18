@@ -273,7 +273,13 @@ export function weatherUpdatedText(conditions: FieldConditions, at = new Date())
 }
 
 export function launchSession(settings: Pick<Settings, "weatherSource">, session: Session): Session {
-  return settings.weatherSource === "auto" && session.weatherOverride ? { ...session, weatherOverride: false } : session;
+  return {
+    ...session,
+    ...(settings.weatherSource === "auto" && session.weatherOverride ? { weatherOverride: false } : {}),
+    // Compare is a temporary scratchpad: even with "Remember last used", clear the second firearm and ammo on launch.
+    compareGunId: "",
+    compareLoadId: "",
+  };
 }
 
 export function FieldProvider({ children }: { children: ReactNode }) {
