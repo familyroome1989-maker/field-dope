@@ -28,7 +28,7 @@ function Shell() {
         <div className="scroller">
           <header className="top">
             <div className="brand">
-              <img className="mark" src="/icons/icon-192.png" alt="" width={30} height={30} aria-hidden="true" />
+              <img className="mark" src="/icons/icon-192.png" alt="" width={44} height={44} aria-hidden="true" />
               <h1>
                 Field <span>DOPE</span>
               </h1>
