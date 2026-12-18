@@ -230,30 +230,12 @@ button {
   color: var(--muted);
 }
 .mark {
-  width: 26px;
-  height: 26px;
-  border: 2px solid var(--accent);
-  border-radius: 50%;
-  position: relative;
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
+  display: block;
   flex: none;
-}
-.mark::before,
-.mark::after {
-  content: "";
-  position: absolute;
-  background: var(--accent);
-}
-.mark::before {
-  width: 2px;
-  height: 14px;
-  left: 10px;
-  top: 4px;
-}
-.mark::after {
-  height: 2px;
-  width: 14px;
-  top: 10px;
-  left: 4px;
+  object-fit: cover;
 }
 .shell {
   width: 100%;
