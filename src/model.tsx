@@ -21,6 +21,7 @@ import { checkPair, savedSpeedBlock, speedCaution, withSpeedCaution, type PairCh
 import { stabilityCaution, stabilityUnknown } from "./ballistics/stability";
 import { expansionInfo, userMinCaution, type ExpansionInfo } from "./ballistics/expansion";
 import { clampReport, clampTo } from "./limits";
+import { firearmClass, huntingDefaultYd, rangeDefaultYd } from "./holdDefault";
 import { refreshNativeBar, setKeepAwake } from "./native";
 import { evaluateSuitability, verdictCounts, type SuitRow } from "./ballistics/suitability";
 import { FieldError, describeConditions, loadFieldConditions, sessionFromWeather, type FieldConditions } from "./weather";
@@ -330,6 +331,7 @@ export function FieldProvider({ children }: { children: ReactNode }) {
     if (!saveSession(session)) setSaveError(true);
   }, [session]);
 
+
   // Sight-in lives on Rig in Range mode only.
   useEffect(() => {
     if (settings.appMode === "hunting" && session.rigView === "sight") {
@@ -453,9 +455,30 @@ export function FieldProvider({ children }: { children: ReactNode }) {
     };
   }, [settings.compassMode, session.compassOverride]);
 
+
   const noteFor = (id: string) => safe.notes[id] ?? emptyNote();
 
   const allGuns = useMemo(() => libraryGuns(safe), [safe.customGuns]);
+
+  // Smart Hold default: forget the stored Hold distance when the mode's rule says the default should show again.
+  // Hunting: whenever the firearm or ammo changes. Range: when the firearm changes to a different class
+  // (centerfire rifle / rimfire / handgun); swapping ammo on the same firearm keeps the berm distance.
+  const lastPair = useRef<{ gunId: string; loadId: string; cls: string | null } | null>(null);
+  const gunClassOf = (id: string) => {
+    const g = id ? allGuns.find((x) => x.id === id) : undefined;
+    return g ? firearmClass(g) : null;
+  };
+  const currentCls = gunClassOf(session.gunId);
+  useEffect(() => {
+    const prev = lastPair.current;
+    lastPair.current = { gunId: session.gunId, loadId: session.loadId, cls: currentCls };
+    if (!prev) return;
+    const gunChanged = prev.gunId !== session.gunId;
+    const loadChanged = prev.loadId !== session.loadId;
+    if (!gunChanged && !loadChanged) return;
+    const reset = settings.appMode === "hunting" ? true : gunChanged && prev.cls != null && currentCls != null && prev.cls !== currentCls;
+    if (reset) setSessionState((s) => (s.quickRange === "" ? s : { ...s, quickRange: "" }));
+  }, [session.gunId, session.loadId, currentCls, settings.appMode]);
   const allLoads = useMemo(() => libraryLoads(safe), [safe.customLoads]);
   const rawGun = allGuns.find((g) => g.id === session.gunId) ?? null;
   const activeNote = rawGun ? safe.notes[rawGun.id] : undefined;
@@ -513,7 +536,7 @@ export function FieldProvider({ children }: { children: ReactNode }) {
   const maxYd = TABLE_RANGES.includes(parseInt(session.maxRange, 10)) ? parseInt(session.maxRange, 10) : 300;
   const stepYd = TABLE_STEPS.includes(parseInt(session.tableStep, 10)) ? parseInt(session.tableStep, 10) : 25;
   const distBasis = session.distBasis === "horizontal" ? "horizontal" : "los";
-  const quickYd = clampTo("distanceYd", parseOptional(session.quickRange) ?? 100);
+  const storedQuickYd = parseOptional(session.quickRange);
   const todayGame = settings.gameList === "mine" && safe.myGameIds.length > 0 ? GAME.filter((g) => safe.myGameIds.includes(g.id)) : GAME;
   // With My Game holding exactly one animal, that animal is today's game unless another was picked.
   const soleId = settings.gameList === "mine" && safe.myGameIds.length === 1 ? safe.myGameIds[0] : "";
@@ -523,6 +546,14 @@ export function FieldProvider({ children }: { children: ReactNode }) {
   const windDeg = relativeWindFrom(session.shootingDeg || 0, session.windFromDeg || 0);
   const drift = driftWay(windDeg);
   const headFps = headwindFps(windMph, windDeg);
+  // Hold distance: the user's own distance once they set one; otherwise the smart default. Hunting: the load's
+  // highest warning-free distance (capped at 300 yd). Range: 100 yd centerfire rifle, 50 yd rimfire, 25 yd handgun.
+  const quickYd =
+    storedQuickYd != null
+      ? clampTo("distanceYd", storedQuickYd)
+      : settings.appMode === "hunting" && gun
+        ? huntingDefaultYd({ gun: tunedGun ?? gun, load, dopeOk, zeroYd, tempF, altFt, pressureInHg: pressure, humidity, customMv, inclineDeg: incline, headFps, distBasis, minExp: load ? minExpFor(safe, load) : null, todayGame: targetGame })
+        : rangeDefaultYd(gun);
   // Twist-rate check: a caution only (never a block, never hides DOPE), at today's speed and air.
   const stabilityCond = { tempF, altFt, pressureInHg: pressure, rh: humidity };
   const twistUnchecked = !!(gun && load && pair && !pair.blocked && !pair.needsDisclaimer && stabilityUnknown(gun, load));
@@ -726,6 +757,24 @@ export function useField(): FieldValue {
   return value;
 }
 
+/** True when the firearm is in My Safe (checked off, or a custom firearm, which is always listed there). */
+export function inMySafe(safe: SafeData, gun: Pick<Gun, "id" | "custom">): boolean {
+  return gun.custom === true || safe.ownedIds.includes(gun.id);
+}
+
+/**
+ * The saved load for a My Safe firearm: the only compatible load that has a saved chrono speed, trued speed, or
+ * accuracy (MOA) for this firearm. None, or more than one, means no automatic pick.
+ */
+export function savedSafeLoad(safe: SafeData, gun: Gun, compatible: Load[]): Load | undefined {
+  if (!inMySafe(safe, gun)) return undefined;
+  const saved = compatible.filter((l) => {
+    const t = readLoadTune(safe, gun.id, l.id);
+    return [t.chronoMv, t.trueMv, t.moa].some((v) => (parseOptional(v ?? "") ?? 0) > 0);
+  });
+  return saved.length === 1 ? saved[0] : undefined;
+}
+
 export function selectGun(field: FieldValue, id: string): void {
   if (!id) {
     field.setSession({ gunId: "", loadId: "", compareGunId: "", compareLoadId: "" });
@@ -739,7 +788,10 @@ export function selectGun(field: FieldValue, id: string): void {
   const any = opts.length ? opts : compatibleLoads(shaped, pool);
   // No ammo is filled in for the user: the current ammo stays only while it still fits this firearm. A saved loadout
   // (none exist yet) would be the only reason to pick ammo automatically.
-  const pick = shaped.id === field.session.gunId ? any.find((l) => l.id === field.session.loadId) : undefined;
+  const sameGun = shaped.id === field.session.gunId;
+  // Same firearm: the current ammo stays while it still fits. A different firearm from My Safe with exactly one
+  // saved load (a chrono speed, trued speed, or accuracy saved for that firearm and load) opens with that load.
+  const pick = sameGun ? any.find((l) => l.id === field.session.loadId) : savedSafeLoad(field.safe, shaped, any);
   field.setSession({
     gunId: shaped.id,
     loadId: pick?.id ?? "",

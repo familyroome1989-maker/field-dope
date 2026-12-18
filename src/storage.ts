@@ -163,7 +163,8 @@ function sessionShape(gunId: string, loadId: string): Session {
     maxRange: "300",
     region: "All",
     recommendedOnly: false,
-    quickRange: "185",
+    // Empty: no distance chosen yet, so Hold shows the smart default for the mode and firearm.
+    quickRange: "",
     vitalIn: "6",
     // Sight-in starts blank; the screen shows gray examples only.
     sightRange: "",
@@ -432,7 +433,7 @@ export function resolveStartupSession(settings: Settings, input: Partial<Session
     makerFilter: typeof stored.makerFilter === "string" ? stored.makerFilter : "All",
     gunSearch: typeof stored.gunSearch === "string" ? stored.gunSearch : "",
     loadSearch: typeof stored.loadSearch === "string" ? stored.loadSearch : "",
-    quickRange: str(stored.quickRange) ?? "185",
+    quickRange: str(stored.quickRange) ?? "",
     vitalIn: str(stored.vitalIn) ?? "6",
     ...sightInFields(stored),
     trueRange: str(stored.trueRange) ?? "300",

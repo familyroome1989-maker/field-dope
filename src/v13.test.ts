@@ -128,13 +128,13 @@ describe("1.3 libraries", () => {
     expect(compatibleLoads(g).length).toBe(6);
   });
 
-  it("is version 1.3 build 10 everywhere", () => {
-    expect(APP_VERSION).toBe("1.3");
-    expect(APP_BUILD).toBe(10);
-    expect(JSON.parse(readFileSync("package.json", "utf8")).version).toBe("1.3");
+  it("is version 1.4 build 11 everywhere", () => {
+    expect(APP_VERSION).toBe("1.4");
+    expect(APP_BUILD).toBe(11);
+    expect(JSON.parse(readFileSync("package.json", "utf8")).version).toBe("1.4");
     const pbx = readFileSync("ios/App/App.xcodeproj/project.pbxproj", "utf8");
-    expect(pbx.match(/MARKETING_VERSION = 1\.3;/g)?.length).toBe(2);
-    expect(pbx.match(/CURRENT_PROJECT_VERSION = 10;/g)?.length).toBe(2);
+    expect(pbx.match(/MARKETING_VERSION = 1\.4;/g)?.length).toBe(2);
+    expect(pbx.match(/CURRENT_PROJECT_VERSION = 11;/g)?.length).toBe(2);
   });
 
   it("keeps an intentionally cleared Compare blank on relaunch, and still fills a missing Compare with the firearm", () => {

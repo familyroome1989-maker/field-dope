@@ -2091,3 +2091,31 @@ select {
   width: 100%;
   text-align: left;
 }
+
+/* Short-range bore-sighting assistant and its 1:1 printable target (physical inch / cm units). */
+.bore-assist { margin-top: 4px; }
+.bore-print { display: none; }
+@media print {
+  body.print-bore .pocket,
+  body.print-bore #root { display: none !important; }
+  body.print-bore .bore-print {
+    display: block !important;
+    color: #000;
+    background: #fff;
+    padding: 0.4in;
+    font-family: -apple-system, system-ui, sans-serif;
+  }
+  .bore-print h2 { font-size: 16pt; margin: 0 0 4pt; }
+  .bore-summary { font-size: 10pt; margin: 0 0 12pt; }
+  .bore-marks { position: relative; width: 6.5in; }
+  .bore-mark { position: absolute; left: 0; right: 0; height: 0; }
+  .bore-line { position: absolute; left: 1.5in; width: 3in; top: 0; border-top: 1.5pt solid #000; }
+  .bore-line::before,
+  .bore-line::after { content: ""; position: absolute; top: -0.25in; height: 0.5in; border-left: 1.5pt solid #000; }
+  .bore-line::before { left: 0; }
+  .bore-line::after { right: 0; }
+  .bore-mark .bore-label { position: absolute; left: 4.7in; top: -7pt; font-size: 10pt; font-weight: 700; white-space: nowrap; }
+  .bore-top .bore-line { border-top-style: dashed; }
+  .bore-scale { margin-top: 0.3in; font-size: 10pt; }
+  .bore-bar { display: inline-block; height: 0.15in; border: 1.5pt solid #000; background: #000; margin-right: 8pt; vertical-align: middle; box-sizing: border-box; }
+}

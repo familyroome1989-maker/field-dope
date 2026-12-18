@@ -16,6 +16,7 @@ import {
   SettingsPanel,
   SetupPanel,
   SightTool,
+  BoreSightAssistant,
   TableTool,
   TruingTool,
   HuntingTodayPicker,
@@ -535,6 +536,12 @@ export function RigPanel() {
             <h2 id="sight-heading">Sight-in</h2>
             {gun ? <SightTool /> : <p className="hint">Pick a firearm first.</p>}
           </section>
+          {gun ? (
+            <section className="card" aria-labelledby="bore-heading">
+              <h2 id="bore-heading">Bore-sighting</h2>
+              <BoreSightAssistant />
+            </section>
+          ) : null}
           {gun && load && field.ready && field.dopeOk ? (
             <section className="card" aria-labelledby="truing-heading">
               <h2 id="truing-heading">True your speed</h2>

@@ -1,6 +1,6 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { ALL_CALIBERS, CALIBERS, COVERAGE_TIERS, GAME, GUNS, SPECIES_ROWS, calibersMatch, canonicalCaliber, compatibleLoads, chamberFromCalLabel, customLoadSpeedCheck, type LoadSpeedCheck, is223Family, type Chamber, type CustomGunData, type CustomLoadData, type LoadKind, filterGuns, filterLoads, makerCompletion, makerCounts, type Gun, type Load } from "./ballistics/catalog";
+import { ALL_CALIBERS, CALIBERS, COVERAGE_TIERS, GAME, GUNS, SPECIES_ROWS, calibersMatch, canonicalCaliber, compatibleLoads, chamberFromCalLabel, customGun, effectiveLoadKind, libraryLoads, customLoadSpeedCheck, type LoadSpeedCheck, is223Family, type Chamber, type CustomGunData, type CustomLoadData, type LoadKind, filterGuns, filterLoads, makerCompletion, makerCounts, type Gun, type Load } from "./ballistics/catalog";
 import { expansionBand, expansionInfo, expansionSourceText, isTargetOnlyLoad, userMinCaution } from "./ballistics/expansion";
 import { atDist, angularFactor, nearZeroYd, effectiveMv, headwindFps, fmt, losDistance, muzzleEnergy, sightCorrection, trueMuzzleVelocity, turretClicks, type DopeRow } from "./ballistics/solver";
 import { Reticle } from "./components/Reticle";
@@ -14,9 +14,10 @@ import { InfoTip } from "./components/InfoTip";
 import { InputRow, TextField } from "./components/Clear";
 import { WindCompass } from "./components/WindCompass";
 import { STABILITY_UNKNOWN_NOTE } from "./ballistics/stability";
+import { BORE_MAX_YD, BORE_MIN_YD, boreDistanceYd, boreSightOffset, type BoreUnit } from "./boreSight";
 import { applyNote, minExpFor, pairBaseMv, pairChrono, pairMoa, pairState, pairTrueMv, selectGun, useField, zeroFor, type SuitRow } from "./model";
 import { isNativeApp, shareNativeCard } from "./native";
-import { TABLE_RANGES, TABLE_STEPS, type ThemeChoice, newCustomId, sanitizeCustomGuns, sanitizeCustomLoads, emptyNote, exportBackup, parseBackup, readLoadTune, updateCustomGun, writeLoadTune, type GunNote, type SafeData } from "./storage";
+import { TABLE_RANGES, TABLE_STEPS, type ThemeChoice, newCustomId, sanitizeCustomGuns, sanitizeCustomLoads, emptyNote, exportBackup, parseBackup, readLoadTune, writeLoadTune, type GunNote, type SafeData } from "./storage";
 import { altLabel, displayAlt, displayDist, displayDrop, displayPressure, displayTemp, displayWind, distLabel, dropLabel, parseDrop, parseAlt, parseDist, parsePressure, parseTemp, parseWind, pressureLabel, tempLabel, windLabel } from "./units";
 import { FieldError, loadFieldConditions } from "./weather";
 
@@ -713,6 +714,102 @@ export function SightTool() {
           <h3>Dial {side.dial} · {gun.click} {gun.unit}</h3>
         </article>
       </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Short-range bore-sighting assistant (Range mode, Sight-in). Shows how far above the bore / laser mark the
+ * crosshair goes at a short indoor distance so the rifle is on paper for the planned zero.
+ */
+export function BoreSightAssistant() {
+  const field = useField();
+  const { gun, load, settings } = field;
+  const metric = settings.distUnit === "m";
+  const [dist, setDist] = useState(metric ? "5" : "15");
+  const [unit, setUnit] = useState<BoreUnit>(metric ? "m" : "ft");
+  const [printing, setPrinting] = useState(false);
+  useEffect(() => {
+    if (!printing) return;
+    document.body.classList.add("print-bore");
+    const done = () => setPrinting(false);
+    window.addEventListener("afterprint", done);
+    window.print();
+    const t = window.setTimeout(done, 60000);
+    return () => {
+      window.removeEventListener("afterprint", done);
+      window.clearTimeout(t);
+      document.body.classList.remove("print-bore");
+    };
+  }, [printing]);
+  if (!gun) return null;
+  const units: BoreUnit[] = metric ? ["m", "cm"] : ["ft", "yd"];
+  const useUnit: BoreUnit = units.includes(unit) ? unit : units[0];
+  const typed = parseFloat(dist);
+  const distYd = Number.isFinite(typed) && typed > 0 ? boreDistanceYd(typed, useUnit) : NaN;
+  const inRange = Number.isFinite(distYd) && distYd >= BORE_MIN_YD - 1e-9 && distYd <= BORE_MAX_YD + 1e-9;
+  const activeLoad = load && field.dopeOk ? load : null;
+  const res = inRange ? boreSightOffset({ gun, zeroYd: field.zeroYd, distYd, load: activeLoad, tempF: field.tempF, altFt: field.altFt, pressureInHg: field.pressure, humidity: field.humidity, customMv: activeLoad ? pairChrono(field.safe, gun.id, activeLoad.id, field.safe.notes[gun.id]) : null }) : null;
+  const cm = dropLabel(settings.distUnit) === "cm";
+  const offText = res ? (cm ? fmt(res.offsetIn * 2.54, 1) + " cm" : fmt(res.offsetIn, 2) + " in") : "";
+  const dUnit = (yd: number) => fmt(displayDist(yd, settings.distUnit), settings.distUnit === "m" ? 1 : 0) + " " + distLabel(settings.distUnit);
+  const distText = fmt(typed, useUnit === "yd" || useUnit === "m" ? 1 : 0).replace(/\.0$/, "") + " " + useUnit;
+  const zeroText = dUnit(field.zeroYd);
+  const shText = cm ? fmt(gun.sh * 2.54, 1) + " cm" : fmt(gun.sh, 2) + " in";
+  const below = res != null && res.offsetIn < 0;
+  const summary = gun.name + " · sight height " + shText + " · bore-sight distance " + distText + " · planned zero " + zeroText + (activeLoad ? " · " + activeLoad.name : "");
+  return (
+    <div className="bore-assist">
+      <h3>Bore-sighting assistant</h3>
+      <p className="hint">For bore-sighting at a short distance indoors or in the shop. Uses this firearm's sight height ({shText}) and planned zero ({zeroText}){activeLoad ? ", with the " + activeLoad.name + " trajectory" : ""}. Pick ammo to include its trajectory; without ammo the offset uses sight height and zero only.</p>
+      <div className="split">
+        <label className="field">
+          <span>Bore-sight distance ({useUnit})</span>
+          <InputRow label="bore-sight distance" show={dist !== ""} onClear={() => setDist("")}><input inputMode="decimal" value={dist} placeholder={metric ? "e.g. 5" : "e.g. 15"} onChange={(e) => setDist(e.target.value.replace(/[^0-9.]/g, ""))} /></InputRow>
+        </label>
+        <div className="seg" role="group" aria-label="Bore-sight distance unit">
+          {units.map((u) => (
+            <button key={u} type="button" aria-pressed={useUnit === u} onClick={() => setUnit(u)}>{u}</button>
+          ))}
+        </div>
+      </div>
+      {!res ? <p className="hint">Enter a bore-sight distance from 5 ft to 100 yd.</p> : (
+        <>
+          <div className="hero-holds">
+            <article>
+              <p>{offText}</p>
+              <h3>Crosshair {below ? "below" : "above"} bore mark</h3>
+            </article>
+          </div>
+          <p className="summary">
+            {below
+              ? "At " + distText + " the bullet is already above the line of sight for your " + zeroText + " zero. Put your bore laser/dot on the top mark, then set your scope crosshair " + offText.replace("-", "") + " directly below it (bottom mark)."
+              : "Put your bore laser/dot on the bottom mark, then dial your scope crosshair " + offText + " directly above it (top mark). That gets you on paper for your " + zeroText + " zero."}
+          </p>
+          <button type="button" className="ghost reset" onClick={() => setPrinting(true)}>Print / Save PDF 1:1 Bore-Sight Target</button>
+          {printing ? createPortal(
+            <div className="bore-print" aria-hidden="true">
+              <h2>Bore-sight target (1:1)</h2>
+              <p className="bore-summary">{summary}</p>
+              <div className="bore-marks" style={{ height: Math.abs(res.offsetIn) + 1.2 + "in" }}>
+                <div className="bore-mark" style={{ top: (below ? 0.6 : Math.abs(res.offsetIn) + 0.6) + "in" }}>
+                  <span className="bore-line" />
+                  <span className="bore-label">{below ? "CROSSHAIR" : "BORE / LASER"}</span>
+                </div>
+                <div className="bore-mark bore-top" style={{ top: (below ? Math.abs(res.offsetIn) + 0.6 : 0.6) + "in" }}>
+                  <span className="bore-line" />
+                  <span className="bore-label">{below ? "BORE / LASER" : "CROSSHAIR"} · {offText} {below ? "below" : "above"}</span>
+                </div>
+              </div>
+              <div className="bore-scale">
+                <span className="bore-bar" style={{ width: cm ? "2.5cm" : "1in" }} />
+                <span>{cm ? "2.5 cm" : "1.00 inch"} reference bar. Measure this bar with a ruler before use. Print at 100% / Actual Size (no Fit to Page).</span>
+              </div>
+            </div>,
+            document.body,
+          ) : null}
+        </>
       )}
     </div>
   );
@@ -1691,7 +1788,7 @@ export function ReticleTool({ showDistance = true }: { showDistance?: boolean })
     <div>
       {showDistance ? <MeasureField
         label={"Distance (" + distLabel(settings.distUnit) + ")"}
-        internal={session.quickRange}
+        internal={session.quickRange.trim() === "" ? String(Math.round(quickYd)) : session.quickRange}
         digits={0}
         toDisplay={(n) => displayDist(n, settings.distUnit)}
         toInternal={(n) => parseDist(n, settings.distUnit)}
@@ -1846,18 +1943,67 @@ function CustomSection() {
   const tl = (k: keyof LoadDraft) => (e: { target: { value: string } }) => setLoad((d) => (d ? { ...d, [k]: e.target.value } : d));
   const gv = (k: keyof GunDraft) => (v: string) => setGun((d) => (d ? { ...d, [k]: v } : d));
   const lv = (k: keyof LoadDraft) => (v: string) => setLoad((d) => (d ? { ...d, [k]: v } : d));
-  const [editCustom, setEditCustom] = useState<string | null>(null);
+  // Ids of the saved custom firearm / load being edited (null while adding a new one). Edits keep the same id.
+  const [editGunId, setEditGunId] = useState<string | null>(null);
+  const [editLoadId, setEditLoadId] = useState<string | null>(null);
   const liveSpeed = load ? customLoadSpeedCheck(load.cal.trim(), parseFloat(load.wt), parseFloat(load.mv), load.hp === "yes") : { status: "ok" as const, limit: null, basis: null };
+  function startEditGun(g: CustomGunData) {
+    setMsg(null);
+    setLoad(null);
+    setEditLoadId(null);
+    setEditGunId(g.id);
+    setGun({ maker: g.maker, model: g.model, cal: g.cal, barrel: String(g.barrel), twist: String(g.twist), sh: String(g.sh), click: String(g.click), unit: g.unit, zero: String(g.zero), std: g.std ? "yes" : "no", chamber: g.chamber ?? "" });
+  }
+  function startEditLoad(l: CustomLoadData) {
+    setMsg(null);
+    setGun(null);
+    setEditGunId(null);
+    setEditLoadId(l.id);
+    setLoad({
+      name: l.name,
+      cal: l.cal,
+      wt: String(l.wt),
+      bc: String(l.bc),
+      drag: l.drag,
+      mv: String(l.mv),
+      hp: l.hp ? "yes" : "no",
+      kind: l.kind ?? effectiveLoadKind(l),
+      jacket: l.lead === false ? "yes" : l.lead === true ? "no" : "unsure",
+      modern: l.modernOnly === false ? "no" : "yes",
+    });
+  }
+  function closeForms() {
+    setGun(null);
+    setLoad(null);
+    setEditGunId(null);
+    setEditLoadId(null);
+  }
   function saveGun() {
     if (!gun) return;
     if (!gun.model.trim() || !gun.cal.trim()) return setMsg("Enter at least a model and a caliber.");
     if (!gun.std) return setMsg("Answer the standard-pressure question.");
     if (is223Family(gun.cal.trim()) && chamberFromCalLabel(gun.cal.trim()) == null && !gun.chamber) return setMsg("Answer the barrel stamp question.");
-    const data = sanitizeCustomGuns([{ id: newCustomId("cg"), maker: gun.maker, model: gun.model, cal: gun.cal, barrel: gun.barrel, twist: gun.twist, sh: gun.sh, click: gun.click, unit: gun.unit, zero: gun.zero, std: gun.std === "yes", chamber: gun.chamber || chamberFromCalLabel(gun.cal.trim()) || "unknown" }])[0] as CustomGunData | undefined;
+    const editingId = editGunId && safe.customGuns.some((g) => g.id === editGunId) ? editGunId : null;
+    const data = sanitizeCustomGuns([{ id: editingId ?? newCustomId("cg"), maker: gun.maker, model: gun.model, cal: gun.cal, barrel: gun.barrel, twist: gun.twist, sh: gun.sh, click: gun.click, unit: gun.unit, zero: gun.zero, std: gun.std === "yes", chamber: gun.chamber || chamberFromCalLabel(gun.cal.trim()) || "unknown" }])[0] as CustomGunData | undefined;
     if (!data) return setMsg("Check the entries.");
-    field.setSafe((prev) => ({ ...prev, customGuns: [...prev.customGuns, data] }));
-    setGun(null);
-    setMsg("Added " + data.maker + " " + data.model + ".");
+    if (editingId) {
+      // Same id, so saved notes, chrono speeds, My Safe membership, and the current selection stay attached.
+      field.setSafe((prev) => {
+        const before = prev.customGuns.find((g) => g.id === editingId);
+        // Changing the standard-pressure answer to "No" (modern) needs the one-time high-pressure disclaimer again.
+        const becameModern = before != null && before.std !== false && data.std === false;
+        return { ...prev, customGuns: prev.customGuns.map((g) => (g.id === editingId ? data : g)), hpAccepted: becameModern ? prev.hpAccepted.filter((x) => x !== editingId) : prev.hpAccepted };
+      });
+      // If the edited firearm is selected and its ammo no longer fits it, clear the ammo.
+      const shaped = customGun(data);
+      const fits = (id: string) => !id || compatibleLoads(shaped, libraryLoads(safe)).some((l) => l.id === id);
+      if (field.session.gunId === editingId && !fits(field.session.loadId)) field.setSession({ loadId: "" });
+      if (field.session.compareGunId === editingId && !fits(field.session.compareLoadId)) field.setSession({ compareLoadId: "" });
+    } else {
+      field.setSafe((prev) => ({ ...prev, customGuns: [...prev.customGuns, data] }));
+    }
+    closeForms();
+    setMsg((editingId ? "Saved " : "Added ") + data.maker + " " + data.model + ".");
   }
   function saveLoad() {
     if (!load) return;
@@ -1868,11 +2014,17 @@ function CustomSection() {
     if (!load.kind) return setMsg("Choose the bullet type.");
     if (!load.jacket) return setMsg("Answer the jacket question.");
     if (canonicalCaliber(load.cal) === ".45-70" && !load.modern) return setMsg("Answer the modern lever action question.");
-    const data = sanitizeCustomLoads([{ id: newCustomId("cl"), name: load.name, cal: load.cal, wt: load.wt, bc: load.bc, drag: load.drag, mv: load.mv, hp: load.hp === "yes" || speed.status !== "ok", kind: load.kind, lead: load.jacket !== "yes", ...(canonicalCaliber(load.cal) === ".45-70" ? { modernOnly: load.modern !== "no" } : {}) }])[0] as CustomLoadData | undefined;
+    const editingId = editLoadId && safe.customLoads.some((l) => l.id === editLoadId) ? editLoadId : null;
+    const data = sanitizeCustomLoads([{ id: editingId ?? newCustomId("cl"), name: load.name, cal: load.cal, wt: load.wt, bc: load.bc, drag: load.drag, mv: load.mv, hp: load.hp === "yes" || speed.status !== "ok", kind: load.kind, lead: load.jacket !== "yes", ...(canonicalCaliber(load.cal) === ".45-70" ? { modernOnly: load.modern !== "no" } : {}) }])[0] as CustomLoadData | undefined;
     if (!data) return setMsg("Check the entries.");
-    field.setSafe((prev) => ({ ...prev, customLoads: [...prev.customLoads, data] }));
-    setLoad(null);
-    setMsg("Added " + data.name + ".");
+    if (editingId) {
+      // Same id, so a saved minimum expansion speed and saved chrono / trued speeds stay attached.
+      field.setSafe((prev) => ({ ...prev, customLoads: prev.customLoads.map((l) => (l.id === editingId ? data : l)) }));
+    } else {
+      field.setSafe((prev) => ({ ...prev, customLoads: [...prev.customLoads, data] }));
+    }
+    closeForms();
+    setMsg((editingId ? "Saved " : "Added ") + data.name + ".");
   }
   return (
     <div>
@@ -1883,46 +2035,22 @@ function CustomSection() {
           <div key={g.id} className="gun-row"><div className="check-row">
             <span>{g.maker} {g.model} · {g.cal}{g.chamber ? " · " + CHAMBER_LABEL[g.chamber] : ""}{g.std ? " · Std-Pressure" : ""}</span>
             <span className="pill warn">Custom</span>
-            <button type="button" className="ghost" disabled={locked} aria-expanded={editCustom === g.id} onClick={() => setEditCustom(editCustom === g.id ? null : g.id)}>{editCustom === g.id ? "Done" : "Edit"}</button>
-            <button type="button" className="ghost" disabled={locked} onClick={() => { setEditCustom(null); field.setSafe((prev) => { const notes = { ...prev.notes }; delete notes[g.id]; const loadData = { ...prev.loadData }; delete loadData[g.id]; return { ...prev, customGuns: prev.customGuns.filter((x) => x.id !== g.id), hpAccepted: prev.hpAccepted.filter((x) => x !== g.id), ownedIds: prev.ownedIds.filter((x) => x !== g.id), notes, loadData }; }); if (field.session.gunId === g.id) field.setSession({ gunId: "", loadId: "" }); if (field.session.compareGunId === g.id) field.setSession({ compareGunId: "", compareLoadId: "" }); }}>Delete</button>
-          </div>
-          {editCustom === g.id && !locked ? (
-            <div className="card-inset">
-              <p className="hint">Changes save right away. To change anything else, delete the firearm and add it again.</p>
-              {is223Family(g.cal) ? (
-                <fieldset className="choice">
-                  <legend>What is stamped on the barrel?</legend>
-                  <div className="seg wrap" role="group">
-                    {(["223rem", "556", "wylde", "unknown"] as const).map((c) => (
-                      <button key={c} type="button" aria-pressed={g.chamber === c} onClick={() => field.setSafe((prev) => updateCustomGun(prev, g.id, { chamber: c }))}>{CHAMBER_LABEL[c]}</button>
-                    ))}
-                  </div>
-                  <p className="hint">5.56 NATO loads stay blocked unless the barrel is stamped 5.56 NATO or .223 Wylde.</p>
-                </fieldset>
-              ) : null}
-              <fieldset className="choice">
-                <legend>Standard-pressure ammunition only?</legend>
-                <div className="seg two" role="group">
-                  <button type="button" aria-pressed={g.std} onClick={() => field.setSafe((prev) => updateCustomGun(prev, g.id, { std: true }))}>Yes</button>
-                  <button type="button" aria-pressed={!g.std} onClick={() => field.setSafe((prev) => updateCustomGun(prev, g.id, { std: false }))}>No</button>
-                </div>
-                <p className="hint">Yes blocks high-pressure, +P, and hyper-velocity loads right away. No allows them only after you accept the one-time disclaimer for this firearm.</p>
-              </fieldset>
-            </div>
-          ) : null}
-          </div>
+            <button type="button" className="ghost" disabled={locked} onClick={() => startEditGun(g)}>Edit</button>
+            <button type="button" className="ghost" disabled={locked} onClick={() => { if (editGunId === g.id) closeForms(); field.setSafe((prev) => { const notes = { ...prev.notes }; delete notes[g.id]; const loadData = { ...prev.loadData }; delete loadData[g.id]; return { ...prev, customGuns: prev.customGuns.filter((x) => x.id !== g.id), hpAccepted: prev.hpAccepted.filter((x) => x !== g.id), ownedIds: prev.ownedIds.filter((x) => x !== g.id), notes, loadData }; }); if (field.session.gunId === g.id) field.setSession({ gunId: "", loadId: "" }); if (field.session.compareGunId === g.id) field.setSession({ compareGunId: "", compareLoadId: "" }); }}>Delete</button>
+          </div></div>
         ))}
         {safe.customLoads.map((l) => (
           <div key={l.id} className="gun-row"><div className="check-row">
             <span>{l.name} · {l.cal} · {l.wt} gr · {l.drag} {l.bc} · {l.mv} fps{l.hp ? " · High-pressure" : ""}</span>
             <span className="pill warn">Custom</span>
-            <button type="button" className="ghost" disabled={locked} onClick={() => { field.setSafe((prev) => { const minExp = { ...prev.minExp }; delete minExp[l.id]; return { ...prev, customLoads: prev.customLoads.filter((x) => x.id !== l.id), minExp }; }); if (field.session.loadId === l.id) field.setSession({ loadId: "" }); if (field.session.compareLoadId === l.id) field.setSession({ compareLoadId: "" }); }}>Delete</button>
+            <button type="button" className="ghost" disabled={locked} onClick={() => startEditLoad(l)}>Edit</button>
+            <button type="button" className="ghost" disabled={locked} onClick={() => { if (editLoadId === l.id) closeForms(); field.setSafe((prev) => { const minExp = { ...prev.minExp }; delete minExp[l.id]; return { ...prev, customLoads: prev.customLoads.filter((x) => x.id !== l.id), minExp }; }); if (field.session.loadId === l.id) field.setSession({ loadId: "" }); if (field.session.compareLoadId === l.id) field.setSession({ compareLoadId: "" }); }}>Delete</button>
           </div></div>
         ))}
       </div>
       {gun ? (
         <div className="card-inset">
-          <h3>Add a firearm</h3>
+          <h3>{editGunId ? "Edit firearm" : "Add a firearm"}</h3>
           <div className="split">
             <TextField label="Maker" value={gun.maker} onChange={gv("maker")} complete={(t) => makerCompletion(t)} />
             <TextField label="Model" value={gun.model} onChange={gv("model")} />
@@ -1960,14 +2088,14 @@ function CustomSection() {
             <p className="hint">Yes blocks high-pressure, +P, and hyper-velocity loads, the same as the built-in older firearms. No allows them only after you accept a one-time disclaimer.</p>
           </fieldset>
           <div className="split">
-            <button type="button" className="primary" onClick={saveGun}>Save firearm</button>
-            <button type="button" className="ghost" onClick={() => setGun(null)}>Cancel</button>
+            <button type="button" className="primary" onClick={saveGun}>{editGunId ? "Save changes" : "Save firearm"}</button>
+            <button type="button" className="ghost" onClick={closeForms}>Cancel</button>
           </div>
         </div>
       ) : null}
       {load ? (
         <div className="card-inset">
-          <h3>Add a load or handload</h3>
+          <h3>{editLoadId ? "Edit load or handload" : "Add a load or handload"}</h3>
           <TextField label="Name" value={load.name} onChange={lv("name")} placeholder="e.g. 165 gr handload" />
           <CaliberPicker value={load.cal} onChange={lv("cal")} />
           <div className="split">
@@ -2023,15 +2151,15 @@ function CustomSection() {
             </fieldset>
           ) : null}
           <div className="split">
-            <button type="button" className="primary" onClick={saveLoad}>Save load</button>
-            <button type="button" className="ghost" onClick={() => setLoad(null)}>Cancel</button>
+            <button type="button" className="primary" onClick={saveLoad}>{editLoadId ? "Save changes" : "Save load"}</button>
+            <button type="button" className="ghost" onClick={closeForms}>Cancel</button>
           </div>
         </div>
       ) : null}
       {!gun && !load ? (
         <div className="split">
-          <button type="button" className="ghost" disabled={locked} onClick={() => { setMsg(null); setGun({ ...EMPTY_GUN }); }}>Add firearm</button>
-          <button type="button" className="ghost" disabled={locked} onClick={() => { setMsg(null); setLoad({ ...EMPTY_LOAD }); }}>Add load</button>
+          <button type="button" className="ghost" disabled={locked} onClick={() => { closeForms(); setMsg(null); setGun({ ...EMPTY_GUN }); }}>Add firearm</button>
+          <button type="button" className="ghost" disabled={locked} onClick={() => { closeForms(); setMsg(null); setLoad({ ...EMPTY_LOAD }); }}>Add load</button>
         </div>
       ) : null}
       {msg ? <p className="hint">{msg}</p> : null}

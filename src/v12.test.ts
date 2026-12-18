@@ -166,12 +166,12 @@ describe("v1.2 Hold: a blocked pair shows No solution and no numbers", () => {
 });
 
 describe("v1.2 release hygiene", () => {
-  it("is version 1.3 build 10 everywhere", () => {
-    expect(APP_VERSION).toBe("1.3");
-    expect(APP_BUILD).toBe(10);
+  it("is version 1.4 build 11 everywhere", () => {
+    expect(APP_VERSION).toBe("1.4");
+    expect(APP_BUILD).toBe(11);
     const pbx = readFileSync("ios/App/App.xcodeproj/project.pbxproj", "utf8");
-    expect(pbx.match(/MARKETING_VERSION = 1\.3;/g)?.length).toBe(2);
-    expect(pbx.match(/CURRENT_PROJECT_VERSION = 10;/g)?.length).toBe(2);
+    expect(pbx.match(/MARKETING_VERSION = 1\.4;/g)?.length).toBe(2);
+    expect(pbx.match(/CURRENT_PROJECT_VERSION = 11;/g)?.length).toBe(2);
   });
 
   it("bundles Barlow Condensed with its license and credits it", () => {
