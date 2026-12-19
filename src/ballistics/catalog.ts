@@ -1,6 +1,8 @@
 import raw from "../catalog.json";
 import { expansionInfo, inferLoadKind, nameImpliesLead, type LoadKind } from "./expansion";
 import { calKeyText, saamiBlockCeiling, standardKey } from "./saamiLookup";
+import { CARTRIDGE_STANDARDS } from "./standards";
+import { smartFilter } from "../search";
 
 export type { LoadKind };
 
@@ -352,12 +354,27 @@ export function matchesSearch(text: string, query: string): boolean {
   return q.split(" ").every((word) => hay.includes(word));
 }
 
+/** Caliber text plus its full cartridge name, so ".350Leg" is also found by "350 legend" and ".30-06" by "3006". */
+export function caliberSearchText(cal: string): string {
+  const key = standardKey(cal);
+  const std = CARTRIDGE_STANDARDS[key];
+  return [cal, key, std?.saami ?? ""].join(" ");
+}
+
+export function gunSearchFields(g: Gun): string[] {
+  return [g.name, g.maker, caliberSearchText(g.cal)];
+}
+
+export function loadSearchFields(l: Load): string[] {
+  return [l.name, caliberSearchText(l.cal), l.type];
+}
+
 export function filterGuns(guns: Gun[], maker: string, query: string): Gun[] {
-  return guns.filter((g) => (!maker || maker === "All" || g.maker === maker) && matchesSearch(g.name + " " + g.maker + " " + g.cal, query));
+  return smartFilter(guns.filter((g) => !maker || maker === "All" || g.maker === maker), query, gunSearchFields);
 }
 
 export function filterLoads(loads: Load[], query: string): Load[] {
-  return loads.filter((l) => matchesSearch(l.name + " " + l.cal + " " + l.type, query));
+  return smartFilter(loads, query, loadSearchFields);
 }
 
 /** A firearm the user added. Stored locally and in backups. */

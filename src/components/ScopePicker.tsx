@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { InputRow } from "./Clear";
-import { SCOPE_MAKERS, filterScopes, resolveScopeDefaults, scopeById } from "../scopes";
+import { SCOPE_MAKERS, resolveScopeDefaults, scopeById, scopeSearchResults } from "../scopes";
+import { SearchSuggestions, suggestionsActive } from "./SearchSuggestions";
 import type { OpticKind } from "../storage";
 
 export type ScopeSelection = {
@@ -17,6 +18,7 @@ export function ScopePicker({
   scopeName,
   preferredAdjUnit,
   locked = false,
+  initialQuery = "",
   onChange,
 }: {
   opticKind: OpticKind;
@@ -24,14 +26,18 @@ export function ScopePicker({
   scopeName: string;
   preferredAdjUnit: "MOA" | "MIL";
   locked?: boolean;
+  /** Starting text in Search scopes. */
+  initialQuery?: string;
   onChange: (patch: ScopeSelection) => void;
 }) {
   const [maker, setMaker] = useState("All");
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initialQuery);
   const [customMode, setCustomMode] = useState(() => opticKind === "scoped" && !scopeId && Boolean(scopeName.trim()));
 
   const selectedScope = useMemo(() => scopeById(scopeId), [scopeId]);
-  const matches = useMemo(() => filterScopes(maker, query), [maker, query]);
+  const search = useMemo(() => scopeSearchResults(maker, query), [maker, query]);
+  const matches = search.matches;
+  const showSuggestions = opticKind === "scoped" && suggestionsActive(query, locked);
 
   const setKind = (nextKind: OpticKind) => {
     if (nextKind === "open") {
@@ -116,6 +122,20 @@ export function ScopePicker({
               </InputRow>
             </label>
           </div>
+
+          {showSuggestions ? (
+            <SearchSuggestions
+              items={matches}
+              ariaLabel="Scope suggestions"
+              noun="scopes"
+              note={search.fellBack ? "No match in " + maker + "; showing all brands." : undefined}
+              labelOf={(sc) => sc.label + " (" + sc.clickLabel + ")"}
+              onPick={(sc) => {
+                pickPreloaded(sc.id);
+                setQuery("");
+              }}
+            />
+          ) : null}
 
           <label className="field">
             <span>Pre-loaded scope ({matches.length} shown)</span>

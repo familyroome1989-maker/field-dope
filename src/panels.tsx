@@ -22,6 +22,7 @@ import { altLabel, displayAlt, displayDist, displayDrop, displayPressure, displa
 import { FieldError, loadFieldConditions } from "./weather";
 import { deleteCustomItemWithRigs, guidedCompare, guidedSetup, guidedSight, savedRigsUsing } from "./loadouts";
 import { ScopePicker } from "./components/ScopePicker";
+import { SearchSuggestions, suggestionsActive } from "./components/SearchSuggestions";
 import { ActiveSavedRigCard, SafeRigPicker, SaveToSafeCard, SavedRigsSection } from "./loadoutsPanel";
 import { AlternateRigCard, OutOfRegionNotice } from "./components/HuntingNotices";
 import { effectiveOpticKind, opticMissingFields } from "./scopes";
@@ -85,6 +86,27 @@ export function SetupPanel() {
         <TextField type="search" label="Search firearms" value={session.gunSearch} placeholder="e.g. Ruger or 700" disabled={settings.lockFirearm} onChange={(gunSearch) => field.setSession({ gunSearch })} complete={(t) => makerCompletion(t, makerCounts(guns).map((m) => m.maker))} />
         <TextField type="search" label="Search ammo" value={session.loadSearch} placeholder="e.g. ELD-X" disabled={settings.lockFirearm} onChange={(loadSearch) => field.setSession({ loadSearch })} complete={(t) => makerCompletion(t, loadMakers(loads))} />
       </div>
+      {settings.firearmList !== "safe" && suggestionsActive(session.gunSearch, settings.lockFirearm) ? (
+        <SearchSuggestions
+          items={filterGuns(guns, session.makerFilter, session.gunSearch)}
+          ariaLabel="Firearm suggestions"
+          noun="firearms"
+          labelOf={(g) => (g.custom ? "Custom · " : "") + g.name}
+          onPick={(g) => {
+            selectGun(field, g.id);
+            field.setSession({ gunSearch: "" });
+          }}
+        />
+      ) : null}
+      {gun && !ammoBlocked && suggestionsActive(session.loadSearch, settings.lockFirearm) ? (
+        <SearchSuggestions
+          items={filterLoads(loads, session.loadSearch)}
+          ariaLabel="Ammo suggestions"
+          noun="loads"
+          labelOf={(l) => l.name + speedTag(field.safe, gun, l, field.tempF)}
+          onPick={(l) => field.setSession({ loadId: l.id, loadSearch: "" })}
+        />
+      ) : null}
       {guns.length === 0 ? <p className="rule std">No firearms in this view. Choose All Calibers, or switch to the full library.</p> : null}
 
       {settings.firearmList === "safe" ? (

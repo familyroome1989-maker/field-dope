@@ -1,6 +1,7 @@
 import rawScopes from "./scopes.json";
 import type { Gun } from "./ballistics/catalog";
 import type { GunNote, OpticKind, SavedLoadout } from "./storage";
+import { smartFilter } from "./search";
 
 export type ScopeSpec = {
   id: string;
@@ -46,19 +47,25 @@ export function resolveScopeDefaults(
   return { scopeId: scope.id, scopeName: scope.label, turretUnit: scope.turretUnit, clickSize: scope.clickSize };
 }
 
+export function scopeSearchFields(s: ScopeSpec): string[] {
+  return [s.label, s.maker, s.series, s.model, s.opticType];
+}
+
 export function filterScopes(maker: string, query: string): ScopeSpec[] {
-  const q = query.trim().toLowerCase();
-  return SCOPES.filter((s) => {
-    if (maker && maker !== "All" && s.maker !== maker) return false;
-    if (!q) return true;
-    return (
-      s.label.toLowerCase().includes(q) ||
-      s.maker.toLowerCase().includes(q) ||
-      s.series.toLowerCase().includes(q) ||
-      s.model.toLowerCase().includes(q) ||
-      s.opticType.toLowerCase().includes(q)
-    );
-  });
+  return smartFilter(SCOPES.filter((s) => !maker || maker === "All" || s.maker === maker), query, scopeSearchFields);
+}
+
+/**
+ * Scope matches for the search box. When a brand filter hides every match, the search falls back to all brands
+ * so typing a model name still finds it.
+ */
+export function scopeSearchResults(maker: string, query: string): { matches: ScopeSpec[]; fellBack: boolean } {
+  const inBrand = filterScopes(maker, query);
+  if (inBrand.length === 0 && maker && maker !== "All" && query.trim()) {
+    const all = filterScopes("All", query);
+    if (all.length > 0) return { matches: all, fellBack: true };
+  }
+  return { matches: inBrand, fellBack: false };
 }
 
 function hasPositiveNumber(v: string | undefined): boolean {
