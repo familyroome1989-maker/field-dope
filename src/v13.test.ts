@@ -22,7 +22,7 @@ const card = (gun: (typeof GUNS)[number], load: (typeof LOADS)[number]) =>
 
 describe("1.3 libraries", () => {
   it("adds 11 firearms (f-112 to f-122) and 26 loads (a-301 to a-326)", () => {
-    expect(GUNS.length).toBe(122);
+    expect(GUNS.length).toBe(119);
     expect(LOADS.length).toBe(326);
     expect(newGuns.map((g) => g.id)).toEqual(Array.from({ length: 11 }, (_, i) => "f-" + (112 + i)));
     expect(newLoads.map((l) => l.id)).toEqual(Array.from({ length: 26 }, (_, i) => "a-" + (301 + i)));

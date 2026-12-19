@@ -198,7 +198,7 @@ describe("field controls", () => {
 
 describe("catalog safety and caliber families", () => {
   it("has the full catalog and the drag table", () => {
-    expect(GUNS).toHaveLength(122);
+    expect(GUNS).toHaveLength(119);
     expect(LOADS).toHaveLength(326);
     expect(DRAG).toHaveLength(57);
     expect(SPECIES_ROWS).toHaveLength(53);

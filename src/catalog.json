@@ -556,21 +556,6 @@
       "gasOperatedPistol": false
     },
     {
-      "id": "f-038",
-      "name": "Ruger American Rifle Gen II Ranch 6.5 Grendel",
-      "caliber": "6.5Grendel",
-      "barrelIn": 16.1,
-      "sightHeightIn": 1.5,
-      "zeroYd": 100.0,
-      "twistIn": 8.0,
-      "turretUnit": "MOA",
-      "clickValue": 0.25,
-      "groupMoa": 1.5,
-      "stdPressureOnly": false,
-      "maker": "Ruger",
-      "gasOperatedPistol": false
-    },
-    {
       "id": "f-039",
       "name": "Ruger American Predator 6.5 CM",
       "caliber": "6.5CM",
@@ -806,21 +791,6 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.0,
-      "stdPressureOnly": false,
-      "maker": "Ruger",
-      "gasOperatedPistol": false
-    },
-    {
-      "id": "f-055",
-      "name": "Ruger American Rifle Ranch .300 BLK",
-      "caliber": ".300BLK",
-      "barrelIn": 16.12,
-      "sightHeightIn": 1.5,
-      "zeroYd": 100.0,
-      "twistIn": 7.0,
-      "turretUnit": "MOA",
-      "clickValue": 0.25,
-      "groupMoa": 1.5,
       "stdPressureOnly": false,
       "maker": "Ruger",
       "gasOperatedPistol": false
@@ -1166,21 +1136,6 @@
       "turretUnit": "MOA",
       "clickValue": 0.25,
       "groupMoa": 1.0,
-      "stdPressureOnly": false,
-      "maker": "Ruger",
-      "gasOperatedPistol": false
-    },
-    {
-      "id": "f-079",
-      "name": "Ruger American Rifle Ranch .450 Bushmaster",
-      "caliber": ".450BM",
-      "barrelIn": 16.12,
-      "sightHeightIn": 1.5,
-      "zeroYd": 100.0,
-      "twistIn": 16.0,
-      "turretUnit": "MOA",
-      "clickValue": 0.25,
-      "groupMoa": 1.5,
       "stdPressureOnly": false,
       "maker": "Ruger",
       "gasOperatedPistol": false

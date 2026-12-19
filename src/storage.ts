@@ -341,6 +341,18 @@ export function sanitizeSettings(input: unknown): Settings {
   };
 }
 
+/**
+ * Built-in firearms that were listed twice and later merged into one entry.
+ * Saved data that still points at a removed id is moved to the kept id when it is loaded.
+ */
+export const MERGED_GUN_IDS: ReadonlyMap<string, string> = new Map([["f-079", "f-078"], ["f-055", "f-054"], ["f-038", "f-037"]]);
+
+export function currentGunId(id: string): string {
+  return MERGED_GUN_IDS.get(id) ?? id;
+}
+
+const isMergedGunId = (id: string): boolean => MERGED_GUN_IDS.has(id);
+
 export function loadSafe(): SafeData {
   return sanitizeSafe(readJson<unknown>(SAFE_KEY));
 }
@@ -350,7 +362,9 @@ export function sanitizeSafe(input: unknown): SafeData {
   const customGuns = sanitizeCustomGuns(raw?.customGuns);
   const customLoads = sanitizeCustomLoads(raw?.customLoads);
   const known = libraryGuns({ customGuns });
-  const ownedIds = Array.isArray(raw?.ownedIds) ? raw.ownedIds.filter((id) => known.some((g) => g.id === id)) : [];
+  const ownedIds = Array.isArray(raw?.ownedIds)
+    ? [...new Set(raw.ownedIds.map((id) => (typeof id === "string" ? currentGunId(id) : id)).filter((id) => known.some((g) => g.id === id)))]
+    : [];
   const myGameIds = Array.isArray(raw?.myGameIds) ? [...new Set(raw.myGameIds.filter((id): id is string => typeof id === "string" && GAME.some((g) => g.id === id)))] : [];
   const legacyCalibers = (raw as { calibers?: unknown } | null)?.calibers;
   let caliber: string | null = null;
@@ -358,9 +372,12 @@ export function sanitizeSafe(input: unknown): SafeData {
   else if (Array.isArray(legacyCalibers) && legacyCalibers.length === 1 && typeof legacyCalibers[0] === "string") caliber = legacyCalibers[0];
   const notes: Record<string, GunNote> = {};
   if (raw?.notes && typeof raw.notes === "object") {
-    for (const [id, value] of Object.entries(raw.notes)) {
+    // Entries saved under a kept id are read first, so they win over a merged copy of the same firearm.
+    const noteEntries = Object.entries(raw.notes).sort(([a], [b]) => Number(isMergedGunId(a)) - Number(isMergedGunId(b)));
+    for (const [rawId, value] of noteEntries) {
+      const id = currentGunId(rawId);
       const note = asObject<Record<string, unknown>>(value);
-      if (!known.some((g) => g.id === id) || !note) continue;
+      if (!known.some((g) => g.id === id) || !note || notes[id]) continue;
       notes[id] = {
         zeroYd: str(note.zeroYd) ?? "",
         sightHeightIn: str(note.sightHeightIn) ?? "",
@@ -376,8 +393,11 @@ export function sanitizeSafe(input: unknown): SafeData {
   }
   const loadData: SafeData["loadData"] = {};
   if (raw?.loadData && typeof raw.loadData === "object") {
-    for (const [gunId, tunes] of Object.entries(raw.loadData)) {
+    const tuneEntries = Object.entries(raw.loadData).sort(([a], [b]) => Number(isMergedGunId(a)) - Number(isMergedGunId(b)));
+    for (const [rawGunId, tunes] of tuneEntries) {
       if (!tunes || typeof tunes !== "object") continue;
+      const gunId = currentGunId(rawGunId);
+      if (loadData[gunId]) continue;
       loadData[gunId] = {};
       for (const [loadId, value] of Object.entries(tunes as Record<string, unknown>)) {
         const tune = asObject<Record<string, unknown>>(value);
@@ -396,9 +416,18 @@ export function sanitizeSafe(input: unknown): SafeData {
   if (rawMin) for (const [id, v] of Object.entries(rawMin)) if (libraryLoads({ customLoads }).some((l) => l.id === id) && str(v) != null) minExp[id] = str(v)!;
   // Only custom firearms can carry a disclaimer acceptance; built-in firearms never do.
   // Only modern custom firearms can carry a disclaimer acceptance; built-in or standard-pressure ones never do.
-  const hpAccepted = Array.isArray(raw?.hpAccepted) ? raw.hpAccepted.filter((id): id is string => typeof id === "string" && customGuns.some((g) => g.id === id && g.std === false)) : [];
+  const hpAccepted = Array.isArray(raw?.hpAccepted)
+    ? [...new Set(raw.hpAccepted.map((id) => (typeof id === "string" ? currentGunId(id) : id)).filter((id): id is string => typeof id === "string" && customGuns.some((g) => g.id === id && g.std === false)))]
+    : [];
   const base: SafeData = { ownedIds, caliber, notes, myGameIds, loadData, minExp, hpAccepted, customGuns, customLoads, loadouts: [] };
-  return { ...base, loadouts: sanitizeLoadouts((raw as { loadouts?: unknown } | null)?.loadouts, base) };
+  const rawLoadouts = (raw as { loadouts?: unknown } | null)?.loadouts;
+  const loadouts = Array.isArray(rawLoadouts)
+    ? rawLoadouts.map((item) => {
+        const r = asObject<Record<string, unknown>>(item);
+        return r && typeof r.gunId === "string" && isMergedGunId(r.gunId) ? { ...r, gunId: currentGunId(r.gunId) } : item;
+      })
+    : rawLoadouts;
+  return { ...base, loadouts: sanitizeLoadouts(loadouts, base) };
 }
 
 export function readLoadTune(safe: SafeData, gunId: string, loadId: string): LoadTune {
@@ -424,7 +453,14 @@ function wrapDeg(value: unknown, fallback: number): number {
 
 export function resolveStartupSession(settings: Settings, input: Partial<Session> | null, safe?: Pick<SafeData, "customGuns" | "customLoads"> | null): Session {
   if (settings.startup === "blank") return blankSession();
-  const stored = asObject<Partial<Session>>(input);
+  const storedInput = asObject<Partial<Session>>(input);
+  const stored: Partial<Session> | null = storedInput
+    ? {
+        ...storedInput,
+        ...(typeof storedInput.gunId === "string" ? { gunId: currentGunId(storedInput.gunId) } : {}),
+        ...(typeof storedInput.compareGunId === "string" ? { compareGunId: currentGunId(storedInput.compareGunId) } : {}),
+      }
+    : storedInput;
   const guns = libraryGuns(safe);
   const pool = libraryLoads(safe);
   if (!stored?.gunId || !guns.some((g) => g.id === stored.gunId)) return blankSession();
