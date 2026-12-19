@@ -2,7 +2,8 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
-import { DEFAULT_SAFE, DEFAULT_SETTINGS, SAFE_KEY, SESSION_KEY, SETTINGS_KEY, blankSession, type SafeData, type Session } from "./storage";
+import { DEFAULT_SAFE, DEFAULT_SETTINGS, SAFE_KEY, SESSION_KEY, SETTINGS_KEY, blankSession, clearedSafe, clearedSelections, writeGunNote, type SafeData, type Session } from "./storage";
+import { applyLoadout, clearGunOpticNote } from "./loadouts";
 import { GUNS, compatibleLoads } from "./ballistics/catalog";
 import { saveCurrentAsLoadout, type LoadoutDraft } from "./loadouts";
 import { FieldProvider } from "./model";
@@ -90,5 +91,62 @@ describe("Launch prompt with Remember last used", () => {
     expect(html).not.toContain("Continue Range");
     expect(html).not.toContain("Continue Hunting");
     expect(html).not.toContain(loadA.name);
+  });
+});
+
+/** The onClick body of the launch-prompt button whose label is the given text. */
+function choiceHandler(label: string): string {
+  const at = app.search(new RegExp("\\n\\s*" + label + "\\s*\\n\\s*</button>"));
+  if (at < 0) throw new Error("no " + label + " button");
+  const start = app.lastIndexOf("onClick={() => {", at);
+  return app.slice(start, at);
+}
+
+describe("Starting a new session from the launch prompt", () => {
+  it("Range clears the restored firearm, ammo, active saved rig, and working optic before the fresh Range flow", () => {
+    const range = choiceHandler("Range");
+    expect(range).toMatch(/if \(showContinue\) field\.clearAll\(\);[\s\S]*?field\.setSettings\(\{ appMode: "range" \}\);[\s\S]*?setStep\("range-rig"\)/);
+  });
+
+  it("Hunting clears the restored firearm, ammo, active saved rig, and working optic before Region", () => {
+    const hunting = choiceHandler("Hunting");
+    expect(hunting).toMatch(/if \(showContinue\) field\.clearAll\(\);[\s\S]*?field\.setSettings\(\{ appMode: "hunting" \}\);[\s\S]*?setStep\("region"\)/);
+  });
+
+  it("Continue keeps the restored session (never clears)", () => {
+    const at = app.indexOf('className="primary start-continue"');
+    const cont = app.slice(at, app.indexOf("</button>", at));
+    expect(cont).not.toContain("clearAll");
+    const { safe, id } = savedRig();
+    seed(safe, { gunId: gunA.id, loadId: loadA.id, activeLoadoutId: id }, { startup: "last", appMode: "range" });
+    const html = renderApp();
+    expect(html).toContain("Continue Range");
+    expect(html).toContain(loadA.name);
+  });
+
+  it("what clearAll drops and what it keeps: firearm, ammo, and active rig go; saved rigs, muzzle velocity, and notes stay", () => {
+    const model = readFileSync("src/model.tsx", "utf8");
+    expect(model).toMatch(/clearAll: \(\) => \{[\s\S]*?\.\.\.clearedSelections\(\),[\s\S]*?activeLoadoutId: null[\s\S]*?clearGunOpticNote\(clearedSafe\(prev\), clearedGunId\)/);
+    const cleared = clearedSelections();
+    expect(cleared.gunId).toBe("");
+    expect(cleared.loadId).toBe("");
+    const { safe: saved, id } = savedRig();
+    const loaded = applyLoadout(saved, { ...blankSession() }, id);
+    if (!loaded.ok) throw new Error(loaded.reason);
+    const safe = loaded.safe;
+    const withKept = { ...safe, notes: writeGunNote(safe.notes, gunA.id, { customMv: "2050", notes: "keep" }) };
+    expect(withKept.notes[gunA.id]?.scopeName).toBe("3-9x40 scope");
+    const after = clearGunOpticNote(clearedSafe(withKept), gunA.id);
+    expect(after.notes[gunA.id]?.scopeName ?? "").toBe("");
+    expect(after.notes[gunA.id]?.zeroYd ?? "").toBe("");
+    expect(after.loadouts).toHaveLength(1);
+    expect(after.notes[gunA.id]?.customMv).toBe("2050");
+    expect(after.notes[gunA.id]?.notes).toBe("keep");
+  });
+
+  it("Back from the Range rig picker or Hunting Region returns to the mode step, where Continue hides once the session is cleared", () => {
+    const backs = app.match(/<button type="button" className="ghost" onClick=\{\(\) => setStep\("mode"\)\}>/g) ?? [];
+    expect(backs.length).toBeGreaterThanOrEqual(2);
+    expect(app).toContain('const showContinue = field.settings.startup === "last" && field.gun != null;');
   });
 });

@@ -258,6 +258,9 @@ export function StartPrompt() {
                 type="button"
                 className="primary"
                 onClick={() => {
+                  // A new session starts blank: drop the restored firearm, ammo, active saved rig, and its working optic.
+                  // Saved rigs in My Safe, saved muzzle velocity, and plain notes stay.
+                  if (showContinue) field.clearAll();
                   field.setSettings({ appMode: "range" });
                   // With saved rigs in My Safe, offer a 1-tap rig picker; otherwise go straight to manual setup.
                   if (validLoadouts.length > 0) {
@@ -275,6 +278,8 @@ export function StartPrompt() {
                 type="button"
                 className="primary"
                 onClick={() => {
+                  // A new session starts blank: drop the restored firearm, ammo, active saved rig, and its working optic.
+                  if (showContinue) field.clearAll();
                   field.setSettings({ appMode: "hunting" });
                   setStep("region");
                 }}
