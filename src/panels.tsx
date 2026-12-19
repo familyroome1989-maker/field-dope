@@ -25,7 +25,7 @@ import { ScopePicker } from "./components/ScopePicker";
 import { SearchSuggestions, suggestionsActive } from "./components/SearchSuggestions";
 import { ActiveSavedRigCard, SafeRigPicker, SaveToSafeCard, SavedRigsSection } from "./loadoutsPanel";
 import { AlternateRigCard, OutOfRegionNotice } from "./components/HuntingNotices";
-import { effectiveOpticKind, opticMissingFields } from "./scopes";
+import { defaultSightHeightIn, effectiveOpticKind, opticMissingFields } from "./scopes";
 
 export function speedTag(safe: SafeData, gun: Gun, load: Load, tempF: number): string {
   const saved = pairChrono(safe, gun.id, load.id, safe.notes[gun.id]);
@@ -154,6 +154,7 @@ export function SetupPanel() {
       {gun ? (() => {
         const note = field.noteFor(gun.id);
         const opticKind = effectiveOpticKind(note);
+        const defaultSh = defaultSightHeightIn(gun, opticKind);
         return (
           <div className="setup-optic-box">
             <h3 className="section-head">Optic &amp; sight setup</h3>
@@ -176,13 +177,13 @@ export function SetupPanel() {
             />
             <div className="split">
               <label className="field">
-                <span>Sight height (in — default {gun.sh})</span>
+                <span>Sight height (in — default {defaultSh})</span>
                 <InputRow label="sight height" show={note.sightHeightIn !== ""} disabled={settings.lockFirearm} onClear={() => field.updateNote(gun.id, { sightHeightIn: "" })}>
                   <input
                     inputMode="decimal"
                     value={note.sightHeightIn}
                     disabled={settings.lockFirearm}
-                    placeholder={String(gun.sh)}
+                    placeholder={String(defaultSh)}
                     onChange={(e) => field.updateNote(gun.id, { sightHeightIn: e.target.value })}
                   />
                 </InputRow>
@@ -1472,6 +1473,8 @@ export function NoteFields({
   };
 
   const opticKind = effectiveOpticKind(draft);
+  const noteGun = field.allGuns.find((g) => g.id === gunId);
+  const defaultSh = noteGun ? defaultSightHeightIn(noteGun, opticKind) : catalogSh;
   const missing = opticMissingFields(draft);
 
   // Same rule as the speed field: a speed too fast for every load of this firearm is never saved.
@@ -1560,9 +1563,9 @@ export function NoteFields({
 
       <div className="split">
         <label className="field">
-          <span>Sight height (in, required — default {catalogSh})</span>
+          <span>Sight height (in, required — default {defaultSh})</span>
           <InputRow label="sight height" show={draft.sightHeightIn !== ""} disabled={locked} onClear={() => patchDraft({ sightHeightIn: "" })}>
-            <input inputMode="decimal" value={draft.sightHeightIn} disabled={locked} placeholder={String(catalogSh)} onChange={(e) => patchDraft({ sightHeightIn: e.target.value })} />
+            <input inputMode="decimal" value={draft.sightHeightIn} disabled={locked} placeholder={String(defaultSh)} onChange={(e) => patchDraft({ sightHeightIn: e.target.value })} />
           </InputRow>
         </label>
         <label className="field">

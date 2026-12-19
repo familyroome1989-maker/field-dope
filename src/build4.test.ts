@@ -111,13 +111,14 @@ describe("point-blank range at the user's own zero", () => {
     expect(pointBlankText(capped, 24, "yd")).toContain("to beyond 1500 yd");
   });
   it("a zero whose path rises above the zone says where to hold low, instead of suggesting a new zero", () => {
-    const pb = at(25, 6)!;
+    // 4 in vital zone: with the 1.5 in default sight height the 25 yd zero rises just under 3 in.
+    const pb = at(25, 4)!;
     expect(pb.exit).toBe("high");
     expect(pb.rejoin).toBeTruthy();
     expect(pb.rejoin!.highToYd).toBeGreaterThan(pb.farYd);
     expect(pb.rejoin!.backInToYd).toBeGreaterThan(pb.rejoin!.highToYd);
-    const text = pointBlankText(pb, 6, "yd");
-    expect(text).toMatch(/^With your 25 yd zero, the bullet stays within 3 in of your aim \(6 in vital zone\) from 0 to \d+ yd and again from \d+ to \d+ yd\. In between it rises up to [\d.]+ in high, so hold low there\.$/);
+    const text = pointBlankText(pb, 4, "yd");
+    expect(text).toMatch(/^With your 25 yd zero, the bullet stays within 2 in of your aim \(4 in vital zone\) from 0 to \d+ yd and again from \d+ to \d+ yd\. In between it rises up to [\d.]+ in high, so hold low there\.$/);
   });
   it("gives nothing for a blocked pair", () => {
     const g = GUNS.find((x) => x.std && compatibleLoads({ ...x, std: false }, LOADS).some((l) => l.hp))!;

@@ -50,6 +50,7 @@ import {
   type SavedLoadout,
 } from "./storage";
 import { activeLoadout as findActiveLoadout, clearGunOpticNote } from "./loadouts";
+import { defaultSightHeightIn, effectiveOpticKind } from "./scopes";
 import {
   displayAlt,
   displayDist,
@@ -73,16 +74,16 @@ function parseOptional(value: string): number | null {
 }
 
 export function applyNote(gun: Gun, note: GunNote | undefined): Gun {
-  if (!note) return gun;
-  const shRaw = parseOptional(note.sightHeightIn);
-  const clickRaw = parseOptional(note.clickValue);
+  const shRaw = note ? parseOptional(note.sightHeightIn) : null;
+  const clickRaw = note ? parseOptional(note.clickValue) : null;
   const sh = shRaw != null && shRaw > 0 ? clampTo("sightHeightIn", shRaw) : null;
   const click = clickRaw != null && clickRaw > 0 ? clampTo("clickValue", clickRaw) : null;
-  const unit = note.turretUnit === "MOA" || note.turretUnit === "MIL" ? note.turretUnit : gun.unit;
+  const unit = note && (note.turretUnit === "MOA" || note.turretUnit === "MIL") ? note.turretUnit : gun.unit;
   const nextClick = click != null && click > 0 ? click : gun.click;
   return {
     ...gun,
-    sh: sh != null && sh > 0 ? sh : gun.sh,
+    // Blank sight height falls back to the default for the selected optic kind (0.75 in for rifle open sights, 1.5 in for scoped rifles).
+    sh: sh != null && sh > 0 ? sh : defaultSightHeightIn(gun, effectiveOpticKind(note)),
     click: nextClick,
     unit,
     scope: nextClick + " " + unit + " per click",

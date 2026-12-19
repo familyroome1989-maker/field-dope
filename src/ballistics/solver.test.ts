@@ -61,10 +61,10 @@ describe("ballistic checkpoint", () => {
       v100: "1882.0",
       d100: "0.00",
       v200: "1600.3",
-      d200: "-8.06",
+      d200: "-8.41",
       w200: "8.32",
       v300: "1358.5",
-      d300: "-29.81",
+      d300: "-30.51",
     });
 
     // Power-Shok is a traditional soft point in a straight-wall cartridge: estimated 1,500 fps floor, 1,650 app default.
@@ -94,13 +94,13 @@ describe("ballistic checkpoint", () => {
     const uphill = solveCard({ ...input, inclineDeg: 30 })!;
     const downhill = solveCard({ ...input, inclineDeg: -30 })!;
     const drop = (card: typeof level) => dopeRows(input, card).find((r) => r.yards === 200)!.dropIn;
-    expect(fmt(drop(level), 2)).toBe("-8.06");
+    expect(fmt(drop(level), 2)).toBe("-8.41");
     expect(Math.abs(drop(uphill))).toBeLessThan(Math.abs(drop(level)));
     expect(Math.abs(drop(downhill))).toBeLessThan(Math.abs(drop(level)));
     expect(densityRatio(59, 600, 50, 29.92)).toBe(densityRatio(59, 600, 50, 29.92));
     expect(densityRatio(59, 600, 80, 29.92)).not.toBe(densityRatio(59, 600, 50, 29.92));
     const humid = solveCard({ ...input, humidity: 50 })!;
-    expect(fmt(dopeRows(input, humid).find((r) => r.yards === 200)!.dropIn, 2)).toBe("-8.06");
+    expect(fmt(dopeRows(input, humid).find((r) => r.yards === 200)!.dropIn, 2)).toBe("-8.41");
   });
 });
 

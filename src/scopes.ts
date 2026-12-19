@@ -74,6 +74,36 @@ function hasPositiveNumber(v: string | undefined): boolean {
   return Number.isFinite(n) && n > 0;
 }
 
+/** Standard scoped sight height for rifles (inches above the bore). */
+export const SCOPED_RIFLE_SIGHT_HEIGHT_IN = 1.5;
+/** Standard open / iron sight height for traditional rifles (inches above the bore). */
+export const OPEN_RIFLE_SIGHT_HEIGHT_IN = 0.75;
+
+function isArPlatform(gun: Gun): boolean {
+  return gun.sh >= 2.4 || /\b(ar-?15|m4)\b/i.test(gun.name);
+}
+
+function isHandgun(gun: Gun): boolean {
+  return (
+    gun.gasPistol ||
+    gun.barrel <= 10 ||
+    /\b(pistol|revolver|handgun|1911|glock|gp100|sp101|desert eagle|blackhawk|vaquero|redhawk)\b/i.test(gun.name)
+  );
+}
+
+/**
+ * Default sight height (inches) when the user leaves Sight height blank, based on the optic kind.
+ * - Open sights: AR-15 platform keeps its catalog height (2.6), handguns keep their handgun height, all other rifles use 0.75.
+ * - Scoped: AR-15 platform keeps its catalog height (2.6); iron-sight rifles and handguns below 1.2 use 1.5; other rifles use their catalog height.
+ * A value the user types always takes priority over this default.
+ */
+export function defaultSightHeightIn(gun: Gun, opticKind: OpticKind): number {
+  if (isArPlatform(gun)) return gun.sh;
+  if (opticKind === "open") return isHandgun(gun) ? gun.sh : OPEN_RIFLE_SIGHT_HEIGHT_IN;
+  if (gun.sh < 1.2) return SCOPED_RIFLE_SIGHT_HEIGHT_IN;
+  return gun.sh;
+}
+
 /** Resolves effective optic kind for a firearm note (defaults to "scoped" unless explicitly "open"). */
 export function effectiveOpticKind(note: GunNote | undefined): OpticKind {
   return note?.opticKind === "open" ? "open" : "scoped";
@@ -117,7 +147,7 @@ export function activeOpticDefaults(
   const kind = effectiveOpticKind(note);
   const items: string[] = [];
   if (!hasPositiveNumber(note?.sightHeightIn)) {
-    items.push(`sight height (${gun.sh} in)`);
+    items.push(`sight height (${defaultSightHeightIn(gun, kind)} in)`);
   }
   if (!hasPositiveNumber(note?.zeroYd)) {
     items.push(`zero (${gun.zero} yd)`);
