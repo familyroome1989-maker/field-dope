@@ -15,7 +15,7 @@ export type ListMode = "safe" | "library";
 export type GameMode = "mine" | "all";
 export type TabId = "hold" | "card" | "rig" | "game" | "more";
 /** Sub-screens on the Rig tab. */
-export type RigView = "setup" | "safe" | "compare" | "loadouts" | "sight";
+export type RigView = "setup" | "safe" | "compare" | "sight";
 /** Sub-screens on the Card tab (stored in Session.tool). */
 export type CardView = "table" | "chart" | "reticle";
 export type DopeTool = "hold" | "chart" | "table" | "compare" | "sight" | "reticle";
@@ -232,7 +232,7 @@ export function blankSession(): Session {
 
 const TABS: TabId[] = ["hold", "card", "rig", "game", "more"];
 const TOOLS: DopeTool[] = ["hold", "chart", "table", "compare", "sight", "reticle"];
-const RIG_VIEWS: RigView[] = ["setup", "safe", "compare", "loadouts", "sight"];
+const RIG_VIEWS: RigView[] = ["setup", "safe", "compare", "sight"];
 
 /**
  * Where each screen of the old five-tab layout (Inputs, DOPE and its tools, Game, Safe, Settings) lives now.
@@ -255,7 +255,7 @@ export const NAV_MAP: { old: string; tab: TabId; view?: RigView | CardView; labe
 /** Moves a saved tab (old or new layout) to the new tabs. */
 export function migrateNav(tab: unknown, tool: unknown, rigView?: unknown): { tab: TabId; tool: DopeTool; rigView: RigView } {
   const t = TOOLS.includes(tool as DopeTool) ? (tool as DopeTool) : "table";
-  const rv: RigView = RIG_VIEWS.includes(rigView as RigView) ? (rigView as RigView) : "setup";
+  const rv: RigView = rigView === "loadouts" ? "safe" : RIG_VIEWS.includes(rigView as RigView) ? (rigView as RigView) : "setup";
   const card = (x: DopeTool): DopeTool => (x === "chart" || x === "table" || x === "reticle" ? x : "table");
   if (TABS.includes(tab as TabId)) return { tab: tab as TabId, tool: card(t), rigView: rv };
   switch (tab) {

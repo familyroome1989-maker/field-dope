@@ -1,3 +1,11 @@
+import { createElement, type ReactNode } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { App } from "./App";
+import { CardPanel, HoldPanel, RigPanel } from "./screens";
+import { FieldProvider } from "./model";
+import { dopeCsv, dopeLegend } from "./exporting";
+import { gunPlatform } from "./loadouts";
+import { SAFE_KEY, SESSION_KEY, SETTINGS_KEY, migrateNav, type SafeData } from "./storage";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { GAME, GUNS, LOADS, compatibleLoads, isBlockedPair } from "./ballistics/catalog";
@@ -248,5 +256,176 @@ describe("v1.5 Backwards compatibility for legacy notes, loadouts, and backups",
     expect(restored).not.toBeNull();
     expect(restored!.safe.notes[gun.id].opticKind).toBe("open");
     expect(restored!.safe.loadouts.some((l) => l.name === "Brush Rig" && l.opticKind === "open")).toBe(true);
+  });
+});
+
+
+describe("v1.5 unified My Safe, Rig tabs, Open sights, and Range flow", () => {
+  function seedStorage(safe: Partial<SafeData>, session: Record<string, unknown>, settings: Record<string, unknown> = {}) {
+    const store = new Map<string, string>();
+    store.set(SAFE_KEY, JSON.stringify({ ...DEFAULT_SAFE, ...safe }));
+    store.set(SESSION_KEY, JSON.stringify({ ...blankSession(), temp: "59", alt: "0", pressure: "29.92", wind: "5", humidity: "50", ...session }));
+    store.set(SETTINGS_KEY, JSON.stringify({ ...DEFAULT_SETTINGS, startup: "last", ...settings }));
+    Object.defineProperty(globalThis, "localStorage", {
+      value: {
+        getItem: (k: string) => store.get(k) ?? null,
+        setItem: (k: string, v: string) => { store.set(k, v); },
+        removeItem: (k: string) => { store.delete(k); },
+        clear: () => { store.clear(); },
+      },
+      configurable: true,
+    });
+  }
+
+  function renderPanel(Component: () => ReactNode) {
+    return renderToStaticMarkup(createElement(FieldProvider, null, createElement(Component)));
+  }
+
+  it("maps legacy rigView 'loadouts' cleanly to 'safe' in migrateNav", () => {
+    expect(migrateNav("rig", "table", "loadouts")).toEqual({ tab: "rig", tool: "table", rigView: "safe" });
+  });
+
+  it("renders exact Rig sub-tab order: 4 tabs in Range (Firearm, My Safe, Sight-in, Compare) and 3 in Hunting (Firearm, My Safe, Compare)", () => {
+    seedStorage({}, { tab: "rig", rigView: "setup" }, { appMode: "range" });
+    const rangeHtml = renderPanel(RigPanel);
+    const rangeTabs = [...rangeHtml.matchAll(/role="tab"[^>]*>([^<]+)<\/button>/g)].map((m) => m[1]);
+    expect(rangeTabs).toEqual(["Firearm", "My Safe", "Sight-in", "Compare"]);
+    expect(rangeHtml).not.toContain(">Loadouts</button>");
+
+    seedStorage({}, { tab: "rig", rigView: "setup" }, { appMode: "hunting" });
+    const huntHtml = renderPanel(RigPanel);
+    const huntTabs = [...huntHtml.matchAll(/role="tab"[^>]*>([^<]+)<\/button>/g)].map((m) => m[1]);
+    expect(huntTabs).toEqual(["Firearm", "My Safe", "Compare"]);
+    expect(huntHtml).not.toContain(">Loadouts</button>");
+    expect(huntHtml).not.toContain(">Sight-in</button>");
+  });
+
+  it("classifies Rifles and Handguns cleanly and renders both groups in My Safe", () => {
+    const rifle = GUNS.find((g) => !g.std && g.cal === ".308")!;
+    const rifleLoad = compatibleLoads(rifle, LOADS)[0];
+    const handgun = GUNS.find((g) => g.barrel <= 10)!;
+    const handgunLoad = compatibleLoads(handgun, LOADS)[0];
+
+    expect(gunPlatform(rifle)).toBe("rifle");
+    expect(gunPlatform(handgun)).toBe("handgun");
+
+    const s1 = saveCurrentAsLoadout(DEFAULT_SAFE, { gunId: rifle.id, loadId: rifleLoad.id }, {
+      name: "Whitetail 308",
+      opticKind: "scoped",
+      scopeId: "leupold-vx-3hd-3-5-10x40",
+      scopeName: "Leupold VX-3HD 3.5-10x40",
+      sightHeightIn: 1.75,
+      zeroYd: 100,
+      turretUnit: "MOA",
+      clickSize: 0.25,
+    });
+    if (!s1.ok) throw new Error(s1.reason);
+    expect(s1.safe.ownedIds).toContain(rifle.id);
+
+    const s2 = saveCurrentAsLoadout(s1.safe, { gunId: handgun.id, loadId: handgunLoad.id }, {
+      name: "Range Pistol",
+      opticKind: "open",
+      sightHeightIn: 0.75,
+      zeroYd: 25,
+      turretUnit: "MOA",
+      clickSize: 0.25,
+    });
+    if (!s2.ok) throw new Error(s2.reason);
+    expect(s2.safe.ownedIds).toContain(handgun.id);
+
+    seedStorage(s2.safe, { gunId: rifle.id, loadId: rifleLoad.id, tab: "rig", rigView: "safe" }, { appMode: "range" });
+    const safeHtml = renderPanel(RigPanel);
+    expect(safeHtml).toContain(">Rifles</h4>");
+    expect(safeHtml).toContain(">Handguns</h4>");
+    expect(safeHtml).toContain("Whitetail 308");
+    expect(safeHtml).toContain("Range Pistol");
+    expect(safeHtml).toContain("Open sights");
+
+    // Quick-load bar appears on Rig > Firearm when 1+ saved rigs exist
+    seedStorage(s2.safe, { gunId: rifle.id, loadId: rifleLoad.id, tab: "rig", rigView: "setup" }, { appMode: "range" });
+    const setupHtml = renderPanel(RigPanel);
+    expect(setupHtml).toContain("Quick-load from My Safe");
+    expect(setupHtml).toContain("Whitetail 308");
+    expect(setupHtml).toContain("Range Pistol");
+  });
+
+  it("shows next-step buttons on Rig > Firearm for valid pairs and hides them for blocked pairs", () => {
+    const rifle = GUNS.find((g) => !g.std && g.cal === ".308")!;
+    const rifleLoad = compatibleLoads(rifle, LOADS)[0];
+
+    seedStorage({}, { gunId: rifle.id, loadId: rifleLoad.id, tab: "rig", rigView: "setup" }, { appMode: "range" });
+    const rangeHtml = renderPanel(RigPanel);
+    expect(rangeHtml).toContain("Go to Hold");
+    expect(rangeHtml).toContain(">Sight-in</button>");
+    expect(rangeHtml).toContain("Save to My Safe");
+
+    seedStorage({}, { gunId: rifle.id, loadId: rifleLoad.id, tab: "rig", rigView: "setup" }, { appMode: "hunting" });
+    const huntHtml = renderPanel(RigPanel);
+    expect(huntHtml).toContain("Go to Hold");
+    expect(huntHtml).toContain(">Game</button>");
+
+    // Blocked pair (5.56 NATO in .223 Rem) must NOT show next-step buttons
+    const rem223 = GUNS.find((g) => g.cal === ".223" && g.chamber === "223rem") ?? GUNS.find((g) => g.std)!;
+    const blockedLoad = LOADS.find((l) => isBlockedPair(rem223, l))!;
+    seedStorage({}, { gunId: rem223.id, loadId: blockedLoad.id, tab: "rig", rigView: "setup" }, { appMode: "range" });
+    const blockedHtml = renderPanel(RigPanel);
+    expect(blockedHtml).not.toContain("Go to Hold");
+  });
+
+  it("hides turret clicks and turret click legend on Hold, Card, and CSV when Open sights is selected", () => {
+    const rifle = GUNS.find((g) => !g.std && g.cal === ".308")!;
+    const rifleLoad = compatibleLoads(rifle, LOADS)[0];
+    const openNote: GunNote = {
+      ...emptyNote(),
+      opticKind: "open",
+      sightHeightIn: "0.9",
+      zeroYd: "100",
+    };
+
+    seedStorage({ notes: { [rifle.id]: openNote } }, { gunId: rifle.id, loadId: rifleLoad.id, tab: "hold", quickRange: "200" }, { appMode: "range" });
+    const holdHtml = renderPanel(HoldPanel);
+    expect(holdHtml).toContain("Open sights");
+    expect(holdHtml).toContain("no turret clicks");
+    expect(holdHtml).not.toMatch(/clicks (up|down|right|left)/i);
+
+    seedStorage({ notes: { [rifle.id]: openNote } }, { gunId: rifle.id, loadId: rifleLoad.id, tab: "card", tool: "table" }, { appMode: "range" });
+    const cardHtml = renderPanel(CardPanel);
+    expect(cardHtml).toContain("Open sights — holdover only (no turret clicks)");
+    expect(cardHtml).not.toContain("<th>Clicks</th>");
+
+    const legend = dopeLegend({ distUnit: "yd", adjUnit: "MOA", click: 0.25, turretUnit: "MOA", openSights: true });
+    expect(legend).toContain("Open sights — holdover only (no turret clicks)");
+    expect(legend).not.toContain("Clicks = turret clicks");
+
+    const csv = dopeCsv({
+      gun: rifle,
+      load: rifleLoad,
+      rows: [{ yards: 100, losYd: 100, velocity: 2500, energy: 2100, dropIn: 0, elev: 0, driftIn: 0, windHold: 0, time: 0.12 }],
+      settings: { adjUnit: "MOA", appMode: "range", distUnit: "yd" },
+      zeroYd: 100,
+      tempF: 59,
+      altFt: 0,
+      pressure: 29.92,
+      humidity: 50,
+      windMph: 0,
+      incline: 0,
+      distBasis: "los",
+      minExp: null,
+      pair: { cautions: [] },
+      openSights: true,
+    });
+    expect(csv).not.toContain("Clicks (");
+    expect(csv).toContain("Open sights — holdover only (no turret clicks)");
+  });
+
+  it("uses Range-specific footer wording in Range mode and Hunting wording in Hunting mode", () => {
+    seedStorage({}, { tab: "rig", rigView: "setup" }, { appMode: "range" });
+    const rangeApp = renderToStaticMarkup(createElement(App));
+    expect(rangeApp).toContain("Trajectory is a model. Confirm zero on paper.");
+    expect(rangeApp).not.toContain("before you hunt");
+
+    seedStorage({}, { tab: "rig", rigView: "setup" }, { appMode: "hunting" });
+    const huntApp = renderToStaticMarkup(createElement(App));
+    expect(huntApp).toContain("Trajectory is a model. Confirm zero on paper before you hunt.");
   });
 });

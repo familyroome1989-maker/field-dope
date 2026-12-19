@@ -19,6 +19,7 @@ type CsvSource = {
   distBasis: "los" | "horizontal";
   minExp: { fps: number; user?: boolean } | null;
   pair: { cautions: string[] } | null;
+  openSights?: boolean;
 };
 
 function cell(v: string | number): string {
@@ -45,16 +46,17 @@ export function dopeCsv(f: CsvSource): string {
   lines.push(cell("Field DOPE") + "," + cell(gun.name) + "," + cell(f.load.name));
   lines.push(cell("Zero " + Math.round(displayDist(f.zeroYd, du)) + " " + d1 + "; " + Math.round(displayTemp(f.tempF, tu)) + " " + tempLabel(tu) + "; " + Math.round(displayAlt(f.altFt, du)) + " " + altLabel(du) + "; " + (pu === "hPa" ? Math.round(displayPressure(f.pressure, pu)) : f.pressure.toFixed(2)) + " " + pressureLabel(pu) + "; RH " + Math.round(f.humidity) + "%; wind " + Math.round(displayWind(f.windMph, wu)) + " " + windLabel(wu) + "; angle " + Math.round(f.incline) + " deg; distances " + (f.distBasis === "horizontal" ? "horizontal" : "line of sight")));
   for (const c of f.pair?.cautions ?? []) lines.push(cell("CAUTION: " + c));
-  lines.push([(du === "m" ? "Meters" : "Yards"), "LOS " + (du === "m" ? "meters" : "yards"), "Velocity fps", "Energy ft-lb", "Drop " + drop, "Elevation " + unit, "Clicks (" + gun.click + " " + gun.unit + ")", "Drift " + drop, "Wind " + unit, "Time s", "Expansion"].join(","));
+  const open = !!f.openSights;
+  lines.push([(du === "m" ? "Meters" : "Yards"), "LOS " + (du === "m" ? "meters" : "yards"), "Velocity fps", "Energy ft-lb", "Drop " + drop, "Elevation " + unit, ...(open ? [] : ["Clicks (" + gun.click + " " + gun.unit + ")"]), "Drift " + drop, "Wind " + unit, "Time s", "Expansion"].join(","));
   const info = expansionInfo(f.load);
   const userMin = f.minExp?.user ? f.minExp.fps : null;
   for (const r of f.rows) {
     const elevTurret = (r.elev * angularFactor(gun.unit)) / angularFactor(unit);
     const b = expansionBand(info, r.velocity, userMin);
     const expands = f.settings.appMode === "range" || b.band === "na" ? "" : b.band === "notExpected" ? "not expected" : b.band === "marginal" ? "marginal" : info.estimate ? "within estimated range" : "within maker's range";
-    lines.push([Math.round(displayDist(r.yards, du)), displayDist(r.losYd, du).toFixed(1), r.velocity.toFixed(0), r.energy.toFixed(0), displayDrop(r.dropIn, du).toFixed(2), r.elev.toFixed(2), turretClicks(elevTurret, gun.click).toFixed(1), displayDrop(r.driftIn, du).toFixed(2), r.windHold.toFixed(2), r.time.toFixed(3), expands].map(cell).join(","));
+    lines.push([Math.round(displayDist(r.yards, du)), displayDist(r.losYd, du).toFixed(1), r.velocity.toFixed(0), r.energy.toFixed(0), displayDrop(r.dropIn, du).toFixed(2), r.elev.toFixed(2), ...(open ? [] : [turretClicks(elevTurret, gun.click).toFixed(1)]), displayDrop(r.driftIn, du).toFixed(2), r.windHold.toFixed(2), r.time.toFixed(3), expands].map(cell).join(","));
   }
-  lines.push(cell("Key: " + dopeLegend({ distUnit: du, adjUnit: unit, click: gun.click, turretUnit: gun.unit, energy: true }).replace("TOF = time of flight", "Time s = time of flight")));
+  lines.push(cell("Key: " + dopeLegend({ distUnit: du, adjUnit: unit, click: gun.click, turretUnit: gun.unit, energy: true, openSights: open }).replace("TOF = time of flight", "Time s = time of flight")));
   return lines.join("\n") + "\n";
 }
 
@@ -76,14 +78,14 @@ export function pointBlankText(pb: PointBlank, vitalIn: number, du: "yd" | "m"):
 }
 
 /** One-line key for the short column headers on the pocket card and in the CSV. */
-export function dopeLegend(o: { distUnit?: DistUnit; adjUnit: "MOA" | "MIL"; click: number; turretUnit: "MOA" | "MIL"; shaded?: boolean; energy?: boolean }): string {
+export function dopeLegend(o: { distUnit?: DistUnit; adjUnit: "MOA" | "MIL"; click: number; turretUnit: "MOA" | "MIL"; shaded?: boolean; energy?: boolean; openSights?: boolean }): string {
   const du: DistUnit = o.distUnit ?? "yd";
   const parts = [
     distLabel(du) + " = distance (" + (du === "m" ? "meters" : "yards") + ")",
     "fps = bullet speed (feet per second)",
     ...(o.energy ? ["ft-lb = energy"] : []),
     o.adjUnit + " = elevation hold",
-    "Clicks = turret clicks (" + o.click + " " + o.turretUnit + " each)",
+    o.openSights ? "Open sights — holdover only (no turret clicks)" : "Clicks = turret clicks (" + o.click + " " + o.turretUnit + " each)",
     "Drop and drift in " + (du === "m" ? "centimeters" : "inches"),
     "TOF = time of flight in seconds",
     ...(o.shaded ? ["shaded rows are below the expansion speed"] : []),

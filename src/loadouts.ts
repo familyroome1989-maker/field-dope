@@ -40,6 +40,21 @@ export function numText(n: number): string {
   return String(Math.round(n * 1000) / 1000);
 }
 
+export type PlatformGroup = "rifle" | "handgun";
+
+/** Groups firearms into Rifles or Handguns for My Safe (ready for Crossbows in v1.6). */
+export function gunPlatform(gun: Gun | undefined | null): PlatformGroup {
+  if (!gun) return "rifle";
+  if (
+    gun.gasPistol ||
+    gun.barrel <= 10 ||
+    /\b(pistol|revolver|handgun|1911|glock|gp100|sp101|desert eagle|blackhawk|vaquero|redhawk)\b/i.test(gun.name)
+  ) {
+    return "handgun";
+  }
+  return "rifle";
+}
+
 export function newLoadoutId(): string {
   return "lo" + newCustomId("cg").slice(2);
 }
@@ -138,7 +153,8 @@ export function saveCurrentAsLoadout(safe: SafeData, session: Pick<Session, "gun
     ...(c.notes ? { notes: c.notes } : {}),
     updatedAt: now,
   };
-  return { ok: true, safe: { ...safe, loadouts: [...safe.loadouts, loadout] }, loadout };
+  const ownedIds = !check.gun.custom && !safe.ownedIds.includes(check.gun.id) ? [...safe.ownedIds, check.gun.id] : safe.ownedIds;
+  return { ok: true, safe: { ...safe, ownedIds, loadouts: [...safe.loadouts, loadout] }, loadout };
 }
 
 /** Edits a loadout's label and setup values. The firearm and ammo stay the same. */

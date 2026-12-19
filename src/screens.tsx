@@ -3,7 +3,8 @@ import { fmt, muzzleEnergy, nearZeroYd, relativeWindFrom, turretClicks } from ".
 import { isTargetOnlyLoad } from "./ballistics/expansion";
 import { rowsForGameList, todayWarning } from "./ballistics/suitability";
 import { useField, type CardView, type RigView } from "./model";
-import { LoadoutChip, LoadoutsPanel } from "./loadoutsPanel";
+import { LoadoutChip, QuickLoadBar } from "./loadoutsPanel";
+import { effectiveOpticKind } from "./scopes";
 import {
   ChartTool,
   CompareTool,
@@ -363,6 +364,7 @@ function HoldSolution() {
   const todayText = today
     ? today.name + (todayRow && !targetOnly ? " · " + todayRow.verdict + " · " + todayRow.band : targetOnly ? " · target load, not for hunting" : "") + " · " + today.vitalZoneIn + " in vital zone"
     : "";
+  const isOpenSights = field.activeLoadout ? field.activeLoadout.opticKind === "open" : effectiveOpticKind(field.noteFor(gun.id)) === "open";
   const elevClicks = turretClicks(elevTurret, gun.click);
   const windClicks = turretClicks(windTurret, gun.click);
   const elevDir = Math.abs(elev) < 0.05 ? "ON ZERO" : elev >= 0 ? "UP" : "DOWN";
@@ -389,7 +391,11 @@ function HoldSolution() {
           <span className="hold-unit">{settings.adjUnit}</span>
         </p>
         <p className="hold-clicks">
-          <strong>{fmt(Math.abs(elevClicks), 0)}</strong> clicks {elev >= 0 ? "up" : "down"} · {gun.click} {gun.unit} turret
+          {isOpenSights ? (
+            <>Open sights — hold {Math.abs(dropIn) < 0.05 ? "dead on" : fmt(displayDrop(Math.abs(dropIn), settings.distUnit), 1) + " " + dropLabel(settings.distUnit) + (dropIn < 0 ? " over" : " under")} (no turret clicks)</>
+          ) : (
+            <><strong>{fmt(Math.abs(elevClicks), 0)}</strong> clicks {elev >= 0 ? "up" : "down"} · {gun.click} {gun.unit} turret</>
+          )}
         </p>
       </article>
       <article className="hold-card wind" aria-label={"Wind hold " + windDir + " " + fmt(Math.abs(windHold), 1) + " " + settings.adjUnit}>
@@ -402,7 +408,11 @@ function HoldSolution() {
           <span className="hold-unit">{settings.adjUnit}</span>
         </p>
         <p className="hold-clicks">
-          <strong>{fmt(Math.abs(windClicks), 0)}</strong> clicks {windHold >= 0 ? "right" : "left"} ·{" "}
+          {isOpenSights ? (
+            <>Open sights — hold {Math.abs(driftIn) < 0.05 ? "dead on" : fmt(displayDrop(Math.abs(driftIn), settings.distUnit), 1) + " " + dropLabel(settings.distUnit) + (windHold >= 0 ? " right" : " left")} ·{" "}</>
+          ) : (
+            <><strong>{fmt(Math.abs(windClicks), 0)}</strong> clicks {windHold >= 0 ? "right" : "left"} ·{" "}</>
+          )}
           <button type="button" className="link" onClick={sheet.openConditions}>
             {fmt(displayWind(field.windMph, settings.windUnit), 0)} {windLabel(settings.windUnit)}{field.windMph > 0 ? " from " + hour + " o'clock" : ""}
           </button>
@@ -456,7 +466,9 @@ function HoldSolution() {
         </section>
       ) : null}
       <InfoTip label="How to read the holds">
-        Holds use {settings.adjUnit}. Clicks use this firearm's {gun.click} {gun.unit} turret. UP means dial up or hold over; RIGHT means dial right or hold into the wind on the right. Trajectory is a model, so confirm on paper.
+        {isOpenSights
+          ? "Holds use " + settings.adjUnit + ". Open sights — holdover only (no turret clicks). UP means hold over; RIGHT means hold into the wind on the right. Trajectory is a model, so confirm on paper."
+          : "Holds use " + settings.adjUnit + ". Clicks use this firearm's " + gun.click + " " + gun.unit + " turret. UP means dial up or hold over; RIGHT means dial right or hold into the wind on the right. Trajectory is a model, so confirm on paper."}
       </InfoTip>
     </>
   );
@@ -493,7 +505,13 @@ export function CardPanel() {
           <section className="card" aria-label={view === "table" ? "DOPE table" : "Trajectory chart"}>
             {view === "table" ? <TableTool /> : null}
             {view === "chart" ? <ChartTool /> : null}
-            {gun ? <p className="hint">Holds use {settings.adjUnit}. Clicks use this firearm's {gun.click} {gun.unit} turret.</p> : null}
+            {gun ? (
+              <p className="hint">
+                {(field.activeLoadout ? field.activeLoadout.opticKind === "open" : effectiveOpticKind(field.noteFor(gun.id)) === "open")
+                  ? "Holds use " + settings.adjUnit + ". Open sights — holdover only (no turret clicks)."
+                  : "Holds use " + settings.adjUnit + ". Clicks use this firearm's " + gun.click + " " + gun.unit + " turret."}
+              </p>
+            ) : null}
           </section>
         </>
       ) : null}
@@ -508,9 +526,11 @@ export function RigPanel() {
   const field = useField();
   const sheet = useSheet();
   const range = field.settings.appMode === "range";
-  const savedView: RigView = field.session.rigView ?? "setup";
+  const rawView = field.session.rigView as string | undefined;
+  const savedView: RigView = rawView === "loadouts" ? "safe" : ((rawView as RigView) ?? "setup");
   const view: RigView = !range && savedView === "sight" ? "setup" : savedView;
   const { gun, load } = field;
+  const validPair = !!gun && !!load && field.dopeOk;
   return (
     <>
       <Segmented<RigView>
@@ -519,16 +539,34 @@ export function RigPanel() {
         options={[
           ["setup", "Firearm"],
           ["safe", "My Safe"],
-          ["compare", "Compare"],
-          ["loadouts", "Loadouts"],
           ...(range ? [["sight", "Sight-in"] as [RigView, string]] : []),
+          ["compare", "Compare"],
         ]}
         onChange={(rigView) => field.setSession({ rigView })}
       />
       {view === "setup" ? (
         <>
+          <QuickLoadBar />
           <LoadoutChip />
           <SetupPanel />
+          {validPair ? (
+            <section className="card next-step-bar" aria-label="Next steps">
+              <div className="split">
+                <button type="button" className="primary" onClick={() => field.setSession({ tab: "hold" })}>
+                  Go to Hold
+                </button>
+                {range ? (
+                  <button type="button" className="ghost" onClick={() => field.setSession({ rigView: "sight" })}>
+                    Sight-in
+                  </button>
+                ) : (
+                  <button type="button" className="ghost" onClick={() => field.setSession({ tab: "game" })}>
+                    Game
+                  </button>
+                )}
+              </div>
+            </section>
+          ) : null}
           <section className="card one-job">
             <h2>Wind and conditions</h2>
             <ConditionsPills />
@@ -537,7 +575,6 @@ export function RigPanel() {
         </>
       ) : null}
       {view === "safe" ? <SafePanel /> : null}
-      {view === "loadouts" ? <LoadoutsPanel /> : null}
       {view === "compare" ? (
         <section className="card" aria-labelledby="compare-heading">
           <h2 id="compare-heading">Compare</h2>

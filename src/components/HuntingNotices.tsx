@@ -23,17 +23,17 @@ export function OpticDefaultsNotice() {
       <button
         type="button"
         className="link-btn"
-        onClick={() => field.setSession({ tab: "rig", rigView: "safe" })}
+        onClick={() => field.setSession({ tab: "rig", rigView: "setup" })}
       >
-        Rig &gt; My Safe
+        Rig &gt; Firearm
       </button>{" "}
       or{" "}
       <button
         type="button"
         className="link-btn"
-        onClick={() => field.setSession({ tab: "rig", rigView: "loadouts" })}
+        onClick={() => field.setSession({ tab: "rig", rigView: "safe" })}
       >
-        Loadouts
+        My Safe
       </button>
       .
     </div>

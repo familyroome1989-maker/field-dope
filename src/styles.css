@@ -2226,3 +2226,20 @@ select {
 .wizard-label { margin: 0; font-size: 0.84rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.03em; }
 .wizard-actions { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding-top: 8px; border-top: 1px solid var(--line); }
 .start-animal.top-pick { border-color: var(--accent); }
+
+/* Unified My Safe + Rig > Firearm workflow (v1.5 r2) */
+.quick-load-bar { padding-top: 12px; padding-bottom: 12px; }
+.quick-load-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.quick-load-head h2 { margin: 0; font-size: 0.95rem; }
+.quick-load-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.next-step-bar { padding-top: 12px; padding-bottom: 12px; }
+.setup-optic-box { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
+.save-to-safe-box { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
+.safe-platform-group { margin-top: 12px; }
+.safe-group-head { margin: 0 0 8px; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+.safe-divider { border: 0; border-top: 1px solid var(--border); margin: 16px 0; }
+.safe-secondary summary { cursor: pointer; list-style: none; display: flex; align-items: center; justify-content: space-between; padding: 6px 0; }
+.safe-secondary summary::-webkit-details-marker { display: none; }
+.safe-secondary summary::after { content: "+"; font-weight: 700; color: var(--muted); }
+.safe-secondary[open] summary::after { content: "-"; }
+.empty-rigs-box { display: grid; gap: 8px; justify-items: start; margin-top: 8px; }

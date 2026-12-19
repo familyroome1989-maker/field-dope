@@ -22,6 +22,7 @@ import { altLabel, displayAlt, displayDist, displayDrop, displayPressure, displa
 import { FieldError, loadFieldConditions } from "./weather";
 import { guidedCompare, guidedSetup, guidedSight } from "./loadouts";
 import { ScopePicker } from "./components/ScopePicker";
+import { SaveToSafeCard, SavedRigsSection } from "./loadoutsPanel";
 import { AlternateRigCard, OutOfRegionNotice } from "./components/HuntingNotices";
 import { effectiveOpticKind, opticMissingFields } from "./scopes";
 
@@ -104,32 +105,119 @@ export function SetupPanel() {
         </div>
       ) : null}
 
-      {gun ? (
-        <fieldset className="choice">
-          <legend>Zero ({distLabel(settings.distUnit)})</legend>
-          <div className="seg" role="group" aria-label="Zero range">
-            {zeros.map((z) => (
-              <button key={z} type="button" aria-pressed={Math.round(field.zeroYd) === z} disabled={settings.lockFirearm} onClick={() => field.updateNote(gun.id, { zeroYd: String(z) })}>
-                {settings.distUnit === "m" ? Math.round(displayDist(z, "m")) : z}
-              </button>
-            ))}
-            <button type="button" aria-pressed={![25, 50, 100, 200].includes(Math.round(field.zeroYd))} disabled={settings.lockFirearm} onClick={() => field.updateNote(gun.id, { zeroYd: String(field.zeroYd) })}>
-              Custom
-            </button>
-          </div>
-          {![25, 50, 100, 200].includes(Math.round(field.zeroYd)) ? (
-            <MeasureField
-              label={"Custom zero (" + distLabel(settings.distUnit) + ")"}
-              internal={String(field.zeroYd)}
-              digits={0}
-              toDisplay={(n) => displayDist(n, settings.distUnit)}
-              toInternal={(n) => parseDist(n, settings.distUnit)}
-              onCommit={(zeroYd) => { if (!settings.lockFirearm) field.updateNote(gun.id, { zeroYd }); }}
-              disabled={settings.lockFirearm}
+      {gun ? (() => {
+        const note = field.noteFor(gun.id);
+        const opticKind = effectiveOpticKind(note);
+        return (
+          <div className="setup-optic-box">
+            <h3 className="section-head">Optic &amp; sight setup</h3>
+            <ScopePicker
+              opticKind={opticKind}
+              scopeId={note.scopeId ?? ""}
+              scopeName={note.scopeName ?? ""}
+              preferredAdjUnit={settings.adjUnit}
+              locked={settings.lockFirearm}
+              onChange={(sel) => {
+                if (settings.lockFirearm) return;
+                field.updateNote(gun.id, {
+                  opticKind: sel.opticKind,
+                  scopeId: sel.scopeId,
+                  scopeName: sel.scopeName,
+                  ...(sel.turretUnit ? { turretUnit: sel.turretUnit } : {}),
+                  ...(sel.clickSize != null ? { clickValue: String(sel.clickSize) } : {}),
+                });
+              }}
             />
-          ) : null}
-        </fieldset>
-      ) : null}
+            <div className="split">
+              <label className="field">
+                <span>Sight height (in — default {gun.sh})</span>
+                <InputRow label="sight height" show={note.sightHeightIn !== ""} disabled={settings.lockFirearm} onClear={() => field.updateNote(gun.id, { sightHeightIn: "" })}>
+                  <input
+                    inputMode="decimal"
+                    value={note.sightHeightIn}
+                    disabled={settings.lockFirearm}
+                    placeholder={String(gun.sh)}
+                    onChange={(e) => field.updateNote(gun.id, { sightHeightIn: e.target.value })}
+                  />
+                </InputRow>
+              </label>
+              <label className="field">
+                <span>Zero ({distLabel(settings.distUnit)} — default {settings.distUnit === "m" ? Math.round(displayDist(gun.zero, "m")) : gun.zero})</span>
+                <InputRow label="zero" show={note.zeroYd !== ""} disabled={settings.lockFirearm} onClear={() => field.updateNote(gun.id, { zeroYd: "" })}>
+                  <input
+                    inputMode="decimal"
+                    value={note.zeroYd ? String(Math.round(displayDist(parseFloat(note.zeroYd) || gun.zero, settings.distUnit) * 10) / 10) : ""}
+                    disabled={settings.lockFirearm}
+                    placeholder={String(settings.distUnit === "m" ? Math.round(displayDist(gun.zero, "m")) : gun.zero)}
+                    onChange={(e) => {
+                      const raw = e.target.value.trim();
+                      if (!raw) {
+                        field.updateNote(gun.id, { zeroYd: "" });
+                        return;
+                      }
+                      const n = parseFloat(raw);
+                      if (Number.isFinite(n) && n > 0) {
+                        field.updateNote(gun.id, { zeroYd: String(Math.round(parseDist(n, settings.distUnit) * 10) / 10) });
+                      }
+                    }}
+                  />
+                </InputRow>
+              </label>
+            </div>
+            <fieldset className="choice">
+              <legend>Quick zero ({distLabel(settings.distUnit)})</legend>
+              <div className="seg" role="group" aria-label="Zero range">
+                {zeros.map((z) => (
+                  <button key={z} type="button" aria-pressed={Math.round(field.zeroYd) === z} disabled={settings.lockFirearm} onClick={() => field.updateNote(gun.id, { zeroYd: String(z) })}>
+                    {settings.distUnit === "m" ? Math.round(displayDist(z, "m")) : z}
+                  </button>
+                ))}
+                <button type="button" aria-pressed={![25, 50, 100, 200].includes(Math.round(field.zeroYd))} disabled={settings.lockFirearm} onClick={() => field.updateNote(gun.id, { zeroYd: String(field.zeroYd) })}>
+                  Custom
+                </button>
+              </div>
+              {![25, 50, 100, 200].includes(Math.round(field.zeroYd)) ? (
+                <MeasureField
+                  label={"Custom zero (" + distLabel(settings.distUnit) + ")"}
+                  internal={String(field.zeroYd)}
+                  digits={0}
+                  toDisplay={(n) => displayDist(n, settings.distUnit)}
+                  toInternal={(n) => parseDist(n, settings.distUnit)}
+                  onCommit={(zeroYd) => { if (!settings.lockFirearm) field.updateNote(gun.id, { zeroYd }); }}
+                  disabled={settings.lockFirearm}
+                />
+              ) : null}
+            </fieldset>
+            {opticKind === "scoped" ? (
+              <div className="split">
+                <label className="field">
+                  <span>Turret unit</span>
+                  <select
+                    value={note.turretUnit || gun.unit}
+                    disabled={settings.lockFirearm}
+                    onChange={(e) => field.updateNote(gun.id, { turretUnit: e.target.value === "MIL" ? "MIL" : "MOA" })}
+                  >
+                    <option value="MOA">MOA</option>
+                    <option value="MIL">MIL</option>
+                  </select>
+                </label>
+                <label className="field">
+                  <span>Click size (default {gun.click})</span>
+                  <InputRow label="click size" show={note.clickValue !== ""} disabled={settings.lockFirearm} onClear={() => field.updateNote(gun.id, { clickValue: "" })}>
+                    <input
+                      inputMode="decimal"
+                      value={note.clickValue}
+                      disabled={settings.lockFirearm}
+                      placeholder={String(gun.click)}
+                      onChange={(e) => field.updateNote(gun.id, { clickValue: e.target.value })}
+                    />
+                  </InputRow>
+                </label>
+              </div>
+            ) : null}
+          </div>
+        );
+      })() : null}
 
       {gun && load ? (
       <>
@@ -141,8 +229,12 @@ export function SetupPanel() {
           </dd>
         </div>
         <div>
-          <dt>Turret</dt>
-          <dd>{gun.scope}</dd>
+          <dt>Optic</dt>
+          <dd>
+            {effectiveOpticKind(field.noteFor(gun.id)) === "open"
+              ? "Open sights (holdover only)"
+              : (field.noteFor(gun.id).scopeName ? field.noteFor(gun.id).scopeName + " · " : "") + gun.scope}
+          </dd>
         </div>
         <div>
           <dt>Load</dt>
@@ -155,6 +247,7 @@ export function SetupPanel() {
       {gun && load && !settings.lockFirearm ? (
         <LoadTuneFields key={gun.id + "|" + load.id} gunId={gun.id} loadId={load.id} loads={loads} />
       ) : null}
+      <SaveToSafeCard />
       </>
       ) : null}
     </section>
@@ -394,6 +487,7 @@ export function TableTool() {
   const [opts, setOpts] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   if (!gun) return null;
+  const isOpenSights = field.activeLoadout ? field.activeLoadout.opticKind === "open" : effectiveOpticKind(field.noteFor(gun.id)) === "open";
   // Expansion only matters on game: no shading in range (paper / steel) mode.
   const beyond = (row: DopeRow) => settings.appMode === "hunting" && field.minExp != null && field.minExp.fps > 0 && row.velocity < field.minExp.fps;
   return (
@@ -405,7 +499,7 @@ export function TableTool() {
               <tr>
                 <th>{distLabel(settings.distUnit)}</th>
                 <th>Up {settings.adjUnit}</th>
-                <th>Clicks</th>
+                {!isOpenSights ? <th>Clicks</th> : null}
                 <th>Wind {settings.adjUnit}</th>
                 <th>fps</th>
               </tr>
@@ -418,7 +512,7 @@ export function TableTool() {
                   <tr key={row.yards} className={[beyond(row) ? "beyond-exp" : "", zero ? "zero-row" : ""].join(" ").trim() || undefined}>
                     <td>{fmt(displayDist(row.yards, settings.distUnit), 0)}</td>
                     <td className="num-elev">{fmt(row.elev, 2)}</td>
-                    <td>{fmt(turretClicks(elevTurret, gun.click), 1)}</td>
+                    {!isOpenSights ? <td>{fmt(turretClicks(elevTurret, gun.click), 1)}</td> : null}
                     <td className="num-wind">{fmt(row.windHold, 2)}</td>
                     <td>{fmt(row.velocity, 0)}</td>
                   </tr>
@@ -437,7 +531,7 @@ export function TableTool() {
               <th>ft-lb</th>
               <th>Drop</th>
               <th>{settings.adjUnit}</th>
-              <th>Clicks</th>
+              {!isOpenSights ? <th>Clicks</th> : null}
               <th>Drift</th>
               <th>Wind</th>
               <th>TOF s</th>
@@ -453,7 +547,7 @@ export function TableTool() {
                   <td>{fmt(row.energy, 0)}</td>
                   <td>{fmt(displayDrop(row.dropIn, settings.distUnit), 2)}</td>
                   <td>{fmt(row.elev, 2)}</td>
-                  <td>{fmt(turretClicks(elevTurret, gun.click), 1)}</td>
+                  {!isOpenSights ? <td>{fmt(turretClicks(elevTurret, gun.click), 1)}</td> : null}
                   <td>{fmt(displayDrop(row.driftIn, settings.distUnit), 2)}</td>
                   <td>{fmt(row.windHold, 2)}</td>
                   <td>{fmt(row.time, 3)}</td>
@@ -503,7 +597,7 @@ export function TableTool() {
             type="button"
             className="ghost"
             onClick={() => {
-              const csv = dopeCsv(field);
+              const csv = dopeCsv({ ...field, openSights: isOpenSights });
               void shareText(csv, "field-dope-table.csv", "text/csv").then((r) => setNote(r === "copied" ? "Copied the table as CSV." : r === "failed" ? "Couldn't export. Try Print / Save PDF." : null));
             }}
           >
@@ -515,7 +609,7 @@ export function TableTool() {
         </div>
       ) : null}
       {settings.appMode === "hunting" && field.minExp && field.minExp.fps > 0 ? <p className="hint"><strong>Expansion limit {Number.isFinite(field.expLimitYd) ? "about " + fmt(displayDist(field.expLimitYd, settings.distUnit), 0) + " " + distLabel(settings.distUnit) : "beyond the table"}.</strong> Shaded rows are below {fmt(field.minExp.fps, 0)} fps, {field.minExp.user ? "the minimum expansion speed you set" : field.expInfo?.estimate ? "a conservative estimate plus a safety margin (no maker figure)" : "the bullet maker's minimum plus a safety margin"}.</p> : null}
-      <p className="hint">{dopeLegend({ distUnit: settings.distUnit, adjUnit: settings.adjUnit, click: gun.click, turretUnit: gun.unit, energy: true, shaded: settings.appMode === "hunting" && field.minExp != null && field.minExp.fps > 0 })}</p>
+      <p className="hint">{dopeLegend({ distUnit: settings.distUnit, adjUnit: settings.adjUnit, click: gun.click, turretUnit: gun.unit, energy: true, shaded: settings.appMode === "hunting" && field.minExp != null && field.minExp.fps > 0, openSights: isOpenSights })}</p>
     </div>
   );
 }
@@ -1151,9 +1245,13 @@ export function SafePanel() {
   return (
     <section className="card" aria-labelledby="safe-heading">
       <h2 id="safe-heading">My Safe</h2>
-      <p className="step-hint">1. Find and check the firearms you own. 2. Tap Edit to save your zero, scope, and chrono speeds. 3. Not in the library? Add your own firearm or load below.</p>
-      <ClearAllButton onClear={() => { setEditingGunId(null); setConfirmRemove(false); setBrowse(false); }} />
-      <h3 className="section-head">1. Find firearms you own</h3>
+      <SavedRigsSection />
+      <hr className="safe-divider" />
+      <details className="safe-secondary">
+        <summary className="section-head">Owned firearms &amp; quick checklist ({ownedGuns.length})</summary>
+        <p className="step-hint">Find and check firearms you own, or edit per-firearm defaults and chrono speeds.</p>
+        <ClearAllButton onClear={() => { setEditingGunId(null); setConfirmRemove(false); setBrowse(false); }} />
+        <h3 className="section-head">1. Find firearms you own</h3>
       <p className="hint">{GUNS.length} firearms in the library. Pick a caliber or manufacturer, or type a name, then check the ones you own.</p>
       <CaliberSelect locked={field.settings.lockFirearm} onClear={() => setEditingGunId(null)} onPick={() => setBrowse(true)} />
       <MakerSelect guns={inCal} locked={field.settings.lockFirearm} onPick={() => setBrowse(true)} />
@@ -1239,7 +1337,12 @@ export function SafePanel() {
       ) : (
         <p className="hint">Tap Edit on a firearm in your safe to change its saved settings.</p>
       )}
-      <CustomSection />
+      </details>
+      <hr className="safe-divider" />
+      <details className="safe-secondary">
+        <summary className="section-head">Custom firearms &amp; handloads</summary>
+        <CustomSection />
+      </details>
       {field.settings.appMode === "hunting" ? (
       <>
       <h2>Coverage</h2>
@@ -1811,13 +1914,14 @@ export function PocketCard({ labelled = true }: { labelled?: boolean }) {
   if (!gun || !load) return null;
   const moa = pairMoa(field.safe, gun.id, load.id);
   const near = card ? nearZeroYd(card.sol.traj, field.zeroYd) : null;
+  const isOpenSights = field.activeLoadout ? field.activeLoadout.opticKind === "open" : effectiveOpticKind(field.noteFor(gun.id)) === "open";
   return (
     <article className="pocket" id={labelled ? "pocket-card" : undefined}>
       <h1>Field DOPE</h1>
       <p>
         {gun.name} · {load.name}
       </p>
-      {field.activeLoadout ? <p>Loadout: {field.activeLoadout.name}{field.activeLoadout.scopeName ? " · Scope: " + field.activeLoadout.scopeName : ""}</p> : null}
+      {field.activeLoadout ? <p>Saved rig: {field.activeLoadout.name}{field.activeLoadout.opticKind === "open" ? " · Open sights" : field.activeLoadout.scopeName ? " · Scope: " + field.activeLoadout.scopeName : ""}</p> : null}
       <p>
         Zero {fmt(displayDist(field.zeroYd, settings.distUnit), 0)} {distLabel(settings.distUnit)}{near != null ? " (near ~" + fmt(displayDist(near, settings.distUnit), 0) + " " + distLabel(settings.distUnit) + ")" : ""} · {fmt(displayTemp(field.tempF, settings.tempUnit), 0)} {tempLabel(settings.tempUnit)} · {fmt(displayAlt(field.altFt, settings.distUnit), 0)} {altLabel(settings.distUnit)} · {fmt(displayPressure(field.pressure, settings.pressureUnit), settings.pressureUnit === "hPa" ? 0 : 2)} {pressureLabel(settings.pressureUnit)} · RH {fmt(field.humidity, 0)}% · wind {fmt(displayWind(field.windMph, settings.windUnit), 0)} {windLabel(settings.windUnit)} · {field.drift}
         {card ? " · " + fmt(card.em.mv, 0) + " fps · " + (card.em.source === "saved" ? "Chrono" : "Est.") : ""}
@@ -1832,7 +1936,7 @@ export function PocketCard({ labelled = true }: { labelled?: boolean }) {
             <th>{distLabel(settings.distUnit)}</th>
             <th>fps</th>
             <th>{settings.adjUnit}</th>
-            <th>Clicks</th>
+            {!isOpenSights ? <th>Clicks</th> : null}
             <th>Drift {dropLabel(settings.distUnit)}</th>
             <th>TOF s</th>
           </tr>
@@ -1845,7 +1949,7 @@ export function PocketCard({ labelled = true }: { labelled?: boolean }) {
                 <td>{fmt(displayDist(row.yards, settings.distUnit), 0)}</td>
                 <td>{fmt(row.velocity, 0)}</td>
                 <td>{fmt(row.elev, 2)}</td>
-                <td>{fmt(turretClicks(elevTurret, gun.click), 1)}</td>
+                {!isOpenSights ? <td>{fmt(turretClicks(elevTurret, gun.click), 1)}</td> : null}
                 <td>{fmt(displayDrop(row.driftIn, settings.distUnit), 1)}</td>
                 <td>{fmt(row.time, 2)}</td>
               </tr>
@@ -1853,7 +1957,7 @@ export function PocketCard({ labelled = true }: { labelled?: boolean }) {
           })}
         </tbody>
       </table>
-      <p className="legend">{dopeLegend({ distUnit: settings.distUnit, adjUnit: settings.adjUnit, click: gun.click, turretUnit: gun.unit }).replace("Drop and drift", "Drift")}</p>
+      <p className="legend">{dopeLegend({ distUnit: settings.distUnit, adjUnit: settings.adjUnit, click: gun.click, turretUnit: gun.unit, openSights: isOpenSights }).replace("Drop and drift", "Drift")}</p>
     </article>
   );
 }

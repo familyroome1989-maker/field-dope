@@ -61,7 +61,7 @@ function Shell() {
               {tab === "game" ? <GameScreen /> : null}
               {tab === "more" ? <MorePanel /> : null}
               <p className="footer">
-                Trajectory is a model. Confirm zero on paper before you hunt. Humidity {Math.round(field.humidity)}%{" "}
+                Trajectory is a model. {field.settings.appMode === "range" ? "Confirm zero on paper." : "Confirm zero on paper before you hunt."} Humidity {Math.round(field.humidity)}%{" "}
                 {field.settings.weatherSource === "auto" && !field.session.weatherOverride ? "from live weather" : "entered by hand"}.
               </p>
             </div>
@@ -154,7 +154,7 @@ export function StartPrompt() {
     if (res.region) setRegionChoice(res.region);
   }
 
-  function finishToApp(targetTab?: TabId, rigView?: "setup" | "safe" | "loadouts") {
+  function finishToApp(targetTab?: TabId, rigView?: "setup" | "safe") {
     field.setSession({
       region: regionChoice || "All",
       ...(pickedGameId ? { targetGameId: pickedGameId } : {}),
@@ -252,7 +252,7 @@ export function StartPrompt() {
 
             {validLoadouts.length > 0 ? (
               <div className="wizard-section">
-                <p className="wizard-label">Saved Loadouts</p>
+                <p className="wizard-label">Saved Rigs in My Safe</p>
                 <div className="start-list">
                   {validLoadouts.map((lo) => (
                     <button
@@ -282,7 +282,7 @@ export function StartPrompt() {
 
             {safeGuns.length > 0 ? (
               <div className="wizard-section">
-                <p className="wizard-label">From My Safe</p>
+                <p className="wizard-label">Other firearms in My Safe</p>
                 <label className="field">
                   <span>Firearm</span>
                   <select

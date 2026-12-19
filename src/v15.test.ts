@@ -236,20 +236,21 @@ describe("guided highlights", () => {
     expect(render(RigPanel)).not.toContain("guided-next");
   });
 
-  it("shows the Loadouts tab and saved loadouts", () => {
+  it("shows saved rigs inside My Safe (no separate Loadouts tab) and maps legacy rigView loadouts to My Safe", () => {
     const saved = saveCurrentAsLoadout(safeWith(), sessionWith(modernGun.id, modernLoad.id), draft());
     if (!saved.ok) throw new Error("save failed");
     seed(saved.safe, { gunId: modernGun.id, loadId: modernLoad.id, tab: "rig", rigView: "loadouts", activeLoadoutId: saved.loadout.id });
     const html = render(RigPanel);
-    expect(html).toContain(">Loadouts</button>");
+    expect(html).not.toContain(">Loadouts</button>");
+    expect(html).toContain(">My Safe</button>");
     expect(html).toContain("Deer Rig");
-    expect(html).toContain("Loaded: Deer Rig");
+    expect(html).toContain("Active");
   });
 
-  it("disables loadout Delete while Firearm and zero is locked", () => {
+  it("disables saved rig Delete while Firearm and zero is locked", () => {
     const saved = saveCurrentAsLoadout(safeWith(), sessionWith(modernGun.id, modernLoad.id), draft());
     if (!saved.ok) throw new Error("save failed");
-    const session = { gunId: modernGun.id, loadId: modernLoad.id, tab: "rig", rigView: "loadouts" };
+    const session = { gunId: modernGun.id, loadId: modernLoad.id, tab: "rig", rigView: "safe" };
     seed(saved.safe, session);
     const unlocked = render(RigPanel);
     expect(unlocked).toMatch(/<button type="button" class="ghost">Delete<\/button>/);
@@ -257,7 +258,7 @@ describe("guided highlights", () => {
     const locked = render(RigPanel);
     expect(locked).toMatch(/<button type="button" class="ghost" disabled="">Delete<\/button>/);
     expect(locked).not.toMatch(/<button type="button" class="ghost">Delete<\/button>/);
-    expect(locked).toContain("Unlock to load, save, edit, or delete loadouts.");
+    expect(locked).toContain("Unlock to load, save, edit, or delete saved rigs.");
   });
 
   it("guards Confirm delete and the delete handler with Field lock", () => {
