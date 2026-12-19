@@ -3,6 +3,7 @@ import { fmt, muzzleEnergy, nearZeroYd, relativeWindFrom, turretClicks } from ".
 import { isTargetOnlyLoad } from "./ballistics/expansion";
 import { rowsForGameList, todayWarning } from "./ballistics/suitability";
 import { useField, type CardView, type RigView } from "./model";
+import { LoadoutChip, LoadoutsPanel } from "./loadoutsPanel";
 import {
   ChartTool,
   CompareTool,
@@ -140,6 +141,7 @@ export function RigStrip({ showNearZero = false }: { showNearZero?: boolean }) {
           {field.card && field.dopeOk ? " · " + fmt(field.card.em.mv, 0) + " fps " + (field.card.em.source === "saved" ? "chrono" : "est.") : ""}
         </span>
       </div>
+      {field.activeLoadout ? <span className="loadout-chip strip">{field.activeLoadout.scopeName ? field.activeLoadout.name + " · " + field.activeLoadout.scopeName : field.activeLoadout.name}</span> : null}
       {gun ? (
         <button type="button" className="ghost small" onClick={() => field.setSession({ tab: "rig", rigView: "setup" })}>
           Change
@@ -206,7 +208,7 @@ function NeedConditions() {
 
 function Segmented<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: [T, string][]; onChange: (v: T) => void }) {
   return (
-    <div className="segbar" role="tablist" aria-label={label}>
+    <div className={options.length >= 5 ? "segbar many" : "segbar"} role="tablist" aria-label={label}>
       {options.map(([id, text]) => (
         <button key={id} type="button" role="tab" aria-selected={value === id} onClick={() => onChange(id)}>
           {text}
@@ -492,6 +494,7 @@ export function CardPanel() {
 
 // ---------- Rig ----------
 
+
 export function RigPanel() {
   const field = useField();
   const sheet = useSheet();
@@ -508,12 +511,14 @@ export function RigPanel() {
           ["setup", "Firearm"],
           ["safe", "My Safe"],
           ["compare", "Compare"],
+          ["loadouts", "Loadouts"],
           ...(range ? [["sight", "Sight-in"] as [RigView, string]] : []),
         ]}
         onChange={(rigView) => field.setSession({ rigView })}
       />
       {view === "setup" ? (
         <>
+          <LoadoutChip />
           <SetupPanel />
           <section className="card one-job">
             <h2>Wind and conditions</h2>
@@ -523,6 +528,7 @@ export function RigPanel() {
         </>
       ) : null}
       {view === "safe" ? <SafePanel /> : null}
+      {view === "loadouts" ? <LoadoutsPanel /> : null}
       {view === "compare" ? (
         <section className="card" aria-labelledby="compare-heading">
           <h2 id="compare-heading">Compare</h2>

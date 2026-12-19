@@ -47,7 +47,9 @@ import {
   type TabId,
   TABLE_RANGES,
   TABLE_STEPS,
+  type SavedLoadout,
 } from "./storage";
+import { activeLoadout as findActiveLoadout } from "./loadouts";
 import {
   displayAlt,
   displayDist,
@@ -183,6 +185,8 @@ type FieldValue = {
   allLoads: Load[];
   comparePair: PairCheck | null;
   compareOk: boolean;
+  /** The loaded saved loadout, only while it still matches the firearm and ammo in use. */
+  activeLoadout: SavedLoadout | null;
 };
 
 const FieldContext = createContext<FieldValue | null>(null);
@@ -646,6 +650,13 @@ export function FieldProvider({ children }: { children: ReactNode }) {
     return evaluateSuitability(tunedCompare ?? compareGun, compareLoad, tempF, altFt, zeroFor(compareRaw, safe.notes[compareRaw.id]), pressure, pairChrono(safe, compareRaw.id, compareLoad.id, safe.notes[compareRaw.id]), incline, humidity, me.user ? me.fps : null, headFps);
   }, [ready, compareOk, tunedCompare, compareGun, compareLoad, compareRaw, safe.notes, safe.loadData, safe.minExp, tempF, altFt, pressure, incline, humidity, headFps]);
 
+  const activeLoadout = findActiveLoadout(safe, session);
+  // Forget the loaded loadout once the firearm or ammo changes, is deleted, or the loadout is removed.
+  useEffect(() => {
+    if (!session.activeLoadoutId || activeLoadout) return;
+    setSessionState((prev) => (prev.activeLoadoutId ? { ...prev, activeLoadoutId: null } : prev));
+  }, [session.activeLoadoutId, activeLoadout]);
+
   const compareMpbr = useMemo(
     () => (ready && compareOk && compareGun && compareLoad && compareRaw ? pointBlankAtZero(compareGun, compareLoad, tempF, altFt, vital, zeroFor(compareRaw, safe.notes[compareRaw.id]), pressure, pairChrono(safe, compareRaw.id, compareLoad.id, safe.notes[compareRaw.id]), humidity, headFps)?.farYd ?? null : null),
     [ready, compareOk, compareGun, compareLoad, compareRaw, safe, tempF, altFt, vital, pressure, humidity, headFps],
@@ -759,6 +770,7 @@ export function FieldProvider({ children }: { children: ReactNode }) {
     allLoads,
     comparePair,
     compareOk,
+    activeLoadout,
   };
 
   return <FieldContext.Provider value={value}>{children}</FieldContext.Provider>;

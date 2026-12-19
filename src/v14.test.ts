@@ -47,12 +47,12 @@ function holdDistance(html: string): number {
 
 describe("1.4 version", () => {
   it("is 1.4 build 11 everywhere", () => {
-    expect(APP_VERSION).toBe("1.4");
-    expect(APP_BUILD).toBe(11);
-    expect(JSON.parse(readFileSync("package.json", "utf8")).version).toBe("1.4");
+    expect(APP_VERSION).toBe("1.5");
+    expect(APP_BUILD).toBe(12);
+    expect(JSON.parse(readFileSync("package.json", "utf8")).version).toBe("1.5");
     const pbx = readFileSync("ios/App/App.xcodeproj/project.pbxproj", "utf8");
-    expect(pbx.match(/MARKETING_VERSION = 1\.4;/g)?.length).toBe(2);
-    expect(pbx.match(/CURRENT_PROJECT_VERSION = 11;/g)?.length).toBe(2);
+    expect(pbx.match(/MARKETING_VERSION = 1\.5;/g)?.length).toBe(2);
+    expect(pbx.match(/CURRENT_PROJECT_VERSION = 12;/g)?.length).toBe(2);
   });
 });
 

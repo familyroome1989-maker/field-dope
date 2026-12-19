@@ -1,5 +1,6 @@
 import { GAME, XPR_ID, compatibleLoads, gunById, chamberFromCalLabel, canonicalCaliber, customLoadSpeedCheck, is223Family, libraryGuns, libraryLoads, preferredLoad, type Chamber, type CustomGunData, type CustomLoadData, type LoadKind } from "./ballistics/catalog";
 import { clampTo } from "./limits";
+import { checkPair, savedSpeedBlock } from "./ballistics/safety";
 import type { AdjUnit, DistUnit, PressureUnit, TempUnit, WindUnit } from "./units";
 
 export const SETTINGS_KEY = "field-dope-settings";
@@ -14,7 +15,7 @@ export type ListMode = "safe" | "library";
 export type GameMode = "mine" | "all";
 export type TabId = "hold" | "card" | "rig" | "game" | "more";
 /** Sub-screens on the Rig tab. */
-export type RigView = "setup" | "safe" | "compare" | "sight";
+export type RigView = "setup" | "safe" | "compare" | "loadouts" | "sight";
 /** Sub-screens on the Card tab (stored in Session.tool). */
 export type CardView = "table" | "chart" | "reticle";
 export type DopeTool = "hold" | "chart" | "table" | "compare" | "sight" | "reticle";
@@ -43,6 +44,23 @@ export type Settings = {
   lockCompass: boolean;
   appMode: AppMode;
   keepAwake: boolean;
+  /** Highlight the next required field on Rig, Compare, and Sight-in. */
+  guidedHighlights: boolean;
+};
+
+/** A saved loadout: firearm, ammo, scope label, and the sight setup to restore in one tap. */
+export type SavedLoadout = {
+  id: string;
+  name: string;
+  gunId: string;
+  loadId: string;
+  scopeName?: string;
+  sightHeightIn: number;
+  zeroYd: number;
+  turretUnit: "MOA" | "MIL";
+  clickSize: number;
+  notes?: string;
+  updatedAt: number;
 };
 
 export type GunNote = {
@@ -70,6 +88,8 @@ export type SafeData = {
   hpAccepted: string[];
   customGuns: CustomGunData[];
   customLoads: CustomLoadData[];
+  /** Saved loadouts: a named firearm + ammo + scope setup. */
+  loadouts: SavedLoadout[];
 };
 
 export type Session = {
@@ -110,6 +130,8 @@ export type Session = {
   trueKind: "angle" | "drop";
   /** The one animal chosen for today in Hunting mode, or "" for none. */
   targetGameId: string;
+  /** The saved loadout last loaded, while its firearm and ammo are still the ones in use. */
+  activeLoadoutId: string | null;
 };
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -130,6 +152,7 @@ export const DEFAULT_SETTINGS: Settings = {
     lockCompass: false,
     appMode: "hunting",
     keepAwake: false,
+    guidedHighlights: true,
   };
 
 export function emptyNote(): GunNote {
@@ -140,7 +163,7 @@ export function writeGunNote(notes: Record<string, GunNote>, id: string, patch: 
   return { ...notes, [id]: { ...(notes[id] ?? emptyNote()), ...patch } };
 }
 
-export const DEFAULT_SAFE: SafeData = { ownedIds: [], caliber: null, notes: {}, myGameIds: [], loadData: {}, minExp: {}, hpAccepted: [], customGuns: [], customLoads: [] };
+export const DEFAULT_SAFE: SafeData = { ownedIds: [], caliber: null, notes: {}, myGameIds: [], loadData: {}, minExp: {}, hpAccepted: [], customGuns: [], customLoads: [], loadouts: [] };
 
 export const TABLE_RANGES = [100, 200, 300, 500, 600, 800, 1000];
 export const TABLE_STEPS = [10, 25, 50, 100];
@@ -186,6 +209,7 @@ function sessionShape(gunId: string, loadId: string): Session {
     trueObserved: "",
     trueKind: "angle",
     targetGameId: "",
+    activeLoadoutId: null,
   };
 }
 
@@ -201,7 +225,7 @@ export function blankSession(): Session {
 
 const TABS: TabId[] = ["hold", "card", "rig", "game", "more"];
 const TOOLS: DopeTool[] = ["hold", "chart", "table", "compare", "sight", "reticle"];
-const RIG_VIEWS: RigView[] = ["setup", "safe", "compare", "sight"];
+const RIG_VIEWS: RigView[] = ["setup", "safe", "compare", "loadouts", "sight"];
 
 /**
  * Where each screen of the old five-tab layout (Inputs, DOPE and its tools, Game, Safe, Settings) lives now.
@@ -305,6 +329,8 @@ export function sanitizeSettings(input: unknown): Settings {
     lockCompass: raw?.lockCompass === true,
     appMode: raw?.appMode === "range" ? "range" : "hunting",
     keepAwake: raw?.keepAwake === true,
+    // On unless the user turned it off; older saves and backups have no value.
+    guidedHighlights: raw?.guidedHighlights !== false,
   };
 }
 
@@ -361,7 +387,8 @@ export function sanitizeSafe(input: unknown): SafeData {
   // Only custom firearms can carry a disclaimer acceptance; built-in firearms never do.
   // Only modern custom firearms can carry a disclaimer acceptance; built-in or standard-pressure ones never do.
   const hpAccepted = Array.isArray(raw?.hpAccepted) ? raw.hpAccepted.filter((id): id is string => typeof id === "string" && customGuns.some((g) => g.id === id && g.std === false)) : [];
-  return { ownedIds, caliber, notes, myGameIds, loadData, minExp, hpAccepted, customGuns, customLoads };
+  const base: SafeData = { ownedIds, caliber, notes, myGameIds, loadData, minExp, hpAccepted, customGuns, customLoads, loadouts: [] };
+  return { ...base, loadouts: sanitizeLoadouts((raw as { loadouts?: unknown } | null)?.loadouts, base) };
 }
 
 export function readLoadTune(safe: SafeData, gunId: string, loadId: string): LoadTune {
@@ -440,6 +467,7 @@ export function resolveStartupSession(settings: Settings, input: Partial<Session
     trueObserved: str(stored.trueObserved) ?? "",
     trueKind: stored.trueKind === "drop" ? "drop" : "angle",
     targetGameId: typeof stored.targetGameId === "string" && GAME.some((g) => g.id === stored.targetGameId) ? stored.targetGameId : "",
+    activeLoadoutId: typeof stored.activeLoadoutId === "string" && /^lo-[a-z0-9-]{1,40}$/i.test(stored.activeLoadoutId) ? stored.activeLoadoutId : null,
   };
 }
 
@@ -617,4 +645,68 @@ export function updateCustomGun(safe: SafeData, id: string, patch: { chamber?: C
 
 export function newCustomId(prefix: "cg" | "cl"): string {
   return prefix + "-" + Date.now().toString(36) + "-" + Math.floor(Math.random() * 1e6).toString(36);
+}
+
+export const MAX_LOADOUTS = 60;
+
+function cleanLoadoutText(v: unknown, max: number): string {
+  return typeof v === "string" ? v.replace(/[\u0000-\u001f\u007f]/g, "").replace(/\s+/g, " ").trim().slice(0, max) : "";
+}
+
+function positiveNumber(v: unknown): number | null {
+  const n = typeof v === "number" ? v : typeof v === "string" ? parseFloat(v) : NaN;
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+
+/** True when a firearm + ammo pair is hard-blocked by a safety rule (including a saved speed that is too fast). */
+function loadoutPairHardBlocked(safe: SafeData, gun: ReturnType<typeof libraryGuns>[number], load: ReturnType<typeof libraryLoads>[number]): boolean {
+  if (checkPair(gun, load, safe.hpAccepted).blocked) return true;
+  const tune = safe.loadData[gun.id]?.[load.id] ?? {};
+  for (const raw of [tune.trueMv ?? "", tune.chronoMv ?? "", safe.notes[gun.id]?.customMv ?? ""]) {
+    const n = positiveNumber(raw);
+    if (n != null && savedSpeedBlock(gun, load, clampTo("muzzleFps", n))) return true;
+  }
+  return false;
+}
+
+/**
+ * Reads saved loadouts from storage or a backup. Drops malformed entries and pairs that are hard-blocked by a safety
+ * rule, clamps numbers, and trims text. A loadout whose firearm or ammo was deleted is kept, so loading it can show a
+ * clear notice instead of silently disappearing.
+ */
+export function sanitizeLoadouts(input: unknown, safe: SafeData): SavedLoadout[] {
+  if (!Array.isArray(input)) return [];
+  const guns = libraryGuns(safe);
+  const loads = libraryLoads(safe);
+  const out: SavedLoadout[] = [];
+  for (const item of input) {
+    const r = asObject<Record<string, unknown>>(item);
+    if (!r || typeof r.id !== "string" || !/^lo-[a-z0-9-]{1,40}$/i.test(r.id) || out.some((x) => x.id === r.id)) continue;
+    if (typeof r.gunId !== "string" || typeof r.loadId !== "string" || !r.gunId || !r.loadId) continue;
+    const gun = guns.find((g) => g.id === r.gunId);
+    const load = loads.find((l) => l.id === r.loadId);
+    if (gun && load && loadoutPairHardBlocked(safe, gun, load)) continue;
+    const scopeName = cleanLoadoutText(r.scopeName, 60);
+    const notes = cleanLoadoutText(r.notes, 200);
+    const sight = positiveNumber(r.sightHeightIn);
+    const zero = positiveNumber(r.zeroYd);
+    const click = positiveNumber(r.clickSize);
+    const unit: "MOA" | "MIL" = r.turretUnit === "MIL" ? "MIL" : r.turretUnit === "MOA" ? "MOA" : gun?.unit ?? "MOA";
+    const fallbackName = gun ? cleanLoadoutText(gun.maker + " " + gun.cal, 40) : "";
+    out.push({
+      id: r.id,
+      name: cleanLoadoutText(r.name, 40) || fallbackName || "Loadout",
+      gunId: r.gunId,
+      loadId: r.loadId,
+      ...(scopeName ? { scopeName } : {}),
+      sightHeightIn: clampTo("sightHeightIn", sight ?? gun?.sh ?? 1.5),
+      zeroYd: clampTo("zeroYd", zero ?? gun?.zero ?? 100),
+      turretUnit: unit,
+      clickSize: clampTo("clickValue", click ?? gun?.click ?? 0.25),
+      ...(notes ? { notes } : {}),
+      updatedAt: typeof r.updatedAt === "number" && Number.isFinite(r.updatedAt) && r.updatedAt >= 0 ? r.updatedAt : 0,
+    });
+    if (out.length >= MAX_LOADOUTS) break;
+  }
+  return out;
 }

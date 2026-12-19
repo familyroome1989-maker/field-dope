@@ -65,10 +65,10 @@ describe("1.2.2 modern-lever-only .45-70 loads on older firearms", () => {
 
 describe("1.2.2 version", () => {
   it("is version 1.4 build 11 everywhere", () => {
-    expect(APP_VERSION).toBe("1.4");
-    expect(APP_BUILD).toBe(11);
+    expect(APP_VERSION).toBe("1.5");
+    expect(APP_BUILD).toBe(12);
     const pbx = readFileSync("ios/App/App.xcodeproj/project.pbxproj", "utf8");
-    expect(pbx.match(/MARKETING_VERSION = 1\.4;/g)?.length).toBe(2);
-    expect(pbx.match(/CURRENT_PROJECT_VERSION = 11;/g)?.length).toBe(2);
+    expect(pbx.match(/MARKETING_VERSION = 1\.5;/g)?.length).toBe(2);
+    expect(pbx.match(/CURRENT_PROJECT_VERSION = 12;/g)?.length).toBe(2);
   });
 });

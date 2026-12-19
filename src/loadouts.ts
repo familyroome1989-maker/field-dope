@@ -1,0 +1,239 @@
+import { compatibleLoads, libraryGuns, libraryLoads, type Gun, type Load } from "./ballistics/catalog";
+import { clampTo } from "./limits";
+import { applyNote, pairState, zeroFor } from "./model";
+import { newCustomId, writeGunNote, type SafeData, type SavedLoadout, type Session } from "./storage";
+
+
+export const MAX_LOADOUTS = 60;
+export const LOADOUT_NAME_MAX = 40;
+export const SCOPE_NAME_MAX = 60;
+export const LOADOUT_NOTES_MAX = 200;
+
+export type TurretUnit = "MOA" | "MIL";
+
+/** What the user types in the save or edit form. */
+export type LoadoutDraft = {
+  name: string;
+  scopeName?: string;
+  sightHeightIn: number;
+  zeroYd: number;
+  turretUnit: TurretUnit;
+  clickSize: number;
+  notes?: string;
+};
+
+export type LoadoutCheck = { ok: true; gun: Gun; load: Load } | { ok: false; reason: string };
+
+function cleanText(v: unknown, max: number): string {
+  return typeof v === "string" ? v.replace(/[\u0000-\u001f\u007f]/g, "").replace(/\s+/g, " ").trim().slice(0, max) : "";
+}
+
+function posNumber(v: unknown): number | null {
+  const n = typeof v === "number" ? v : typeof v === "string" ? parseFloat(v) : NaN;
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+
+/** Short number text for note fields (no trailing zeros). */
+export function numText(n: number): string {
+  return String(Math.round(n * 1000) / 1000);
+}
+
+export function newLoadoutId(): string {
+  return "lo" + newCustomId("cg").slice(2);
+}
+
+/** Short suggested name from the firearm (and scope, when given). */
+export function suggestLoadoutName(gun: Gun | null, scopeName?: string): string {
+  const scope = cleanText(scopeName, SCOPE_NAME_MAX);
+  const base = gun ? cleanText(gun.maker + " " + gun.cal, LOADOUT_NAME_MAX) : "";
+  if (scope && base) return cleanText(base + " · " + scope, LOADOUT_NAME_MAX);
+  return scope || base;
+}
+
+/**
+ * The one safety gate for loadouts. A firearm + ammo pair may be saved, applied, or restored as a loadout only when
+ * both still exist, the ammo fits the firearm and is not hidden by a hard block, and the pair passes every safety rule
+ * (hard blocks and the pending high-pressure confirmation), including speeds saved for that pair.
+ */
+export function checkLoadoutPair(safe: SafeData, gunId: string, loadId: string): LoadoutCheck {
+  const gun = gunId ? libraryGuns(safe).find((g) => g.id === gunId) : undefined;
+  if (!gun) return { ok: false, reason: "The firearm saved in this loadout is no longer available (it may have been deleted)." };
+  const load = loadId ? libraryLoads(safe).find((l) => l.id === loadId) : undefined;
+  if (!load) return { ok: false, reason: "The ammo saved in this loadout is no longer available (it may have been deleted)." };
+  if (!compatibleLoads(gun, libraryLoads(safe)).some((l) => l.id === load.id)) {
+    const state = pairState(gun, load, safe, safe.notes[gun.id]);
+    if (state.pair.blocked) return { ok: false, reason: "This firearm and ammo are blocked by a safety rule. " + (state.pair.blockReason ?? "") };
+    return { ok: false, reason: "The ammo saved in this loadout does not fit this firearm." };
+  }
+  const state = pairState(gun, load, safe, safe.notes[gun.id]);
+  if (state.pair.blocked) return { ok: false, reason: "This firearm and ammo are blocked by a safety rule. " + (state.pair.blockReason ?? "") };
+  if (state.pair.needsDisclaimer) return { ok: false, reason: "This high-pressure load needs the one-time confirmation on Rig > Firearm before this loadout can be used." };
+  if (!state.ok) return { ok: false, reason: "This firearm and ammo cannot be used together." };
+  return { ok: true, gun, load };
+}
+
+/** Current setup as a draft, for "Save current setup". */
+export function currentSetupDraft(safe: SafeData, session: Pick<Session, "gunId" | "loadId">): LoadoutDraft | null {
+  const gun = libraryGuns(safe).find((g) => g.id === session.gunId);
+  if (!gun || !session.loadId) return null;
+  const shaped = applyNote(gun, safe.notes[gun.id]);
+  return {
+    name: suggestLoadoutName(gun),
+    scopeName: "",
+    sightHeightIn: shaped.sh,
+    zeroYd: zeroFor(gun, safe.notes[gun.id]),
+    turretUnit: shaped.unit,
+    clickSize: shaped.click,
+    notes: "",
+  };
+}
+
+function clampDraft(draft: LoadoutDraft, gun: Gun) {
+  const sight = posNumber(draft.sightHeightIn);
+  const zero = posNumber(draft.zeroYd);
+  const click = posNumber(draft.clickSize);
+  return {
+    name: cleanText(draft.name, LOADOUT_NAME_MAX),
+    scopeName: cleanText(draft.scopeName, SCOPE_NAME_MAX),
+    sightHeightIn: clampTo("sightHeightIn", sight ?? gun.sh),
+    zeroYd: clampTo("zeroYd", zero ?? gun.zero),
+    turretUnit: (draft.turretUnit === "MIL" ? "MIL" : draft.turretUnit === "MOA" ? "MOA" : gun.unit) as TurretUnit,
+    clickSize: clampTo("clickValue", click ?? gun.click),
+    notes: cleanText(draft.notes, LOADOUT_NOTES_MAX),
+  };
+}
+
+export type LoadoutResult = { ok: true; safe: SafeData; loadout: SavedLoadout } | { ok: false; reason: string };
+
+/** Saves the current firearm + ammo with the draft values. Refuses when there is no valid pair or the pair fails a safety rule. */
+export function saveCurrentAsLoadout(safe: SafeData, session: Pick<Session, "gunId" | "loadId">, draft: LoadoutDraft, now = Date.now()): LoadoutResult {
+  if (!session.gunId || !session.loadId) return { ok: false, reason: "Pick a firearm and ammo on Rig > Firearm first, then save them as a loadout." };
+  const check = checkLoadoutPair(safe, session.gunId, session.loadId);
+  if (!check.ok) return { ok: false, reason: "This setup can't be saved as a loadout. " + check.reason };
+  if (safe.loadouts.length >= MAX_LOADOUTS) return { ok: false, reason: "You have " + MAX_LOADOUTS + " loadouts. Delete one before saving another." };
+  const c = clampDraft(draft, check.gun);
+  const loadout: SavedLoadout = {
+    id: newLoadoutId(),
+    name: c.name || suggestLoadoutName(check.gun, c.scopeName) || "Loadout",
+    gunId: check.gun.id,
+    loadId: check.load.id,
+    ...(c.scopeName ? { scopeName: c.scopeName } : {}),
+    sightHeightIn: c.sightHeightIn,
+    zeroYd: c.zeroYd,
+    turretUnit: c.turretUnit,
+    clickSize: c.clickSize,
+    ...(c.notes ? { notes: c.notes } : {}),
+    updatedAt: now,
+  };
+  return { ok: true, safe: { ...safe, loadouts: [...safe.loadouts, loadout] }, loadout };
+}
+
+/** Edits a loadout's label and setup values. The firearm and ammo stay the same. */
+export function editLoadout(safe: SafeData, id: string, draft: LoadoutDraft, now = Date.now()): LoadoutResult {
+  const current = safe.loadouts.find((l) => l.id === id);
+  if (!current) return { ok: false, reason: "That loadout is no longer saved." };
+  const gun = libraryGuns(safe).find((g) => g.id === current.gunId);
+  const fallbackGun = gun ?? ({ sh: current.sightHeightIn, zero: current.zeroYd, unit: current.turretUnit, click: current.clickSize } as Gun);
+  const c = clampDraft(draft, fallbackGun);
+  const next: SavedLoadout = {
+    id: current.id,
+    name: c.name || current.name,
+    gunId: current.gunId,
+    loadId: current.loadId,
+    ...(c.scopeName ? { scopeName: c.scopeName } : {}),
+    sightHeightIn: c.sightHeightIn,
+    zeroYd: c.zeroYd,
+    turretUnit: c.turretUnit,
+    clickSize: c.clickSize,
+    ...(c.notes ? { notes: c.notes } : {}),
+    updatedAt: now,
+  };
+  return { ok: true, safe: { ...safe, loadouts: safe.loadouts.map((l) => (l.id === id ? next : l)) }, loadout: next };
+}
+
+export function deleteLoadout(safe: SafeData, id: string): SafeData {
+  return safe.loadouts.some((l) => l.id === id) ? { ...safe, loadouts: safe.loadouts.filter((l) => l.id !== id) } : safe;
+}
+
+export type ApplyResult =
+  | { ok: true; safe: SafeData; session: Partial<Session>; loadout: SavedLoadout }
+  | { ok: false; reason: string };
+
+/**
+ * Loads a saved loadout: firearm, ammo, sight height, zero, turret unit, and click size, and marks it active.
+ * Refuses (and changes nothing) when the firearm or ammo was deleted or the pair fails a safety rule.
+ */
+export function applyLoadout(safe: SafeData, session: Session, id: string): ApplyResult {
+  const lo = safe.loadouts.find((l) => l.id === id);
+  if (!lo) return { ok: false, reason: "That loadout is no longer saved." };
+  const check = checkLoadoutPair(safe, lo.gunId, lo.loadId);
+  if (!check.ok) return { ok: false, reason: "\"" + lo.name + "\" was not loaded. " + check.reason };
+  const nextSafe: SafeData = {
+    ...safe,
+    notes: writeGunNote(safe.notes, lo.gunId, {
+      sightHeightIn: numText(clampTo("sightHeightIn", lo.sightHeightIn)),
+      zeroYd: numText(clampTo("zeroYd", lo.zeroYd)),
+      clickValue: numText(clampTo("clickValue", lo.clickSize)),
+      turretUnit: lo.turretUnit,
+    }),
+  };
+  const patch: Partial<Session> = {
+    gunId: lo.gunId,
+    loadId: lo.loadId,
+    activeLoadoutId: lo.id,
+    ...(session.gunId !== lo.gunId ? { compareGunId: lo.gunId, compareLoadId: "" } : {}),
+  };
+  return { ok: true, safe: nextSafe, session: patch, loadout: lo };
+}
+
+/**
+ * The active loadout, but only while it still matches the firearm and ammo in use and still passes every safety rule.
+ * Anything else returns null, so a stale loadout name is never shown.
+ */
+export function activeLoadout(safe: SafeData, session: Pick<Session, "gunId" | "loadId" | "activeLoadoutId">): SavedLoadout | null {
+  if (!session.activeLoadoutId) return null;
+  const lo = safe.loadouts.find((l) => l.id === session.activeLoadoutId);
+  if (!lo || lo.gunId !== session.gunId || lo.loadId !== session.loadId) return null;
+  return checkLoadoutPair(safe, lo.gunId, lo.loadId).ok ? lo : null;
+}
+
+/** Short label for the active loadout chip, e.g. "Deer Rig · Leupold VX-3HD". */
+export function loadoutLabel(lo: SavedLoadout): string {
+  return lo.scopeName && lo.scopeName !== lo.name ? lo.name + " · " + lo.scopeName : lo.name;
+}
+
+// ---------- Guided next-step highlights ----------
+
+export type GuidedTarget = "firearm" | "ammo" | "compare-firearm" | "compare-ammo" | "sight-distance" | "sight-vertical" | "sight-horizontal" | null;
+
+function filledNumber(v: string, positive = false): boolean {
+  const t = v.trim();
+  if (t === "") return false;
+  const n = parseFloat(t);
+  return Number.isFinite(n) && (!positive || n > 0);
+}
+
+/** Rig > Firearm: firearm first, then ammo. */
+export function guidedSetup(enabled: boolean, hasGun: boolean, hasLoad: boolean): GuidedTarget {
+  if (!enabled) return null;
+  if (!hasGun) return "firearm";
+  if (!hasLoad) return "ammo";
+  return null;
+}
+
+/** Rig > Compare: compare firearm first, then compare ammo. */
+export function guidedCompare(enabled: boolean, hasMainPair: boolean, hasCompareGun: boolean, hasCompareLoad: boolean): GuidedTarget {
+  if (!enabled || !hasMainPair) return null;
+  if (!hasCompareGun) return "compare-firearm";
+  if (!hasCompareLoad) return "compare-ammo";
+  return null;
+}
+
+/** Rig > Sight-in: group distance, then vertical offset, then horizontal offset. */
+export function guidedSight(enabled: boolean, hasGun: boolean, sightRange: string, sightLow: string, sightRight: string): GuidedTarget {
+  if (!enabled || !hasGun) return null;
+  if (!filledNumber(sightRange, true)) return "sight-distance";
+  if (!filledNumber(sightLow)) return "sight-vertical";
+  if (!filledNumber(sightRight)) return "sight-horizontal";
+  return null;
+}

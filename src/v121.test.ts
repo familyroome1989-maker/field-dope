@@ -130,8 +130,8 @@ describe("1.2.1 toggles and weather", () => {
   });
 
   it("is version 1.4 build 11", () => {
-    expect(APP_VERSION).toBe("1.4");
-    expect(APP_BUILD).toBe(11);
+    expect(APP_VERSION).toBe("1.5");
+    expect(APP_BUILD).toBe(12);
   });
 });
 

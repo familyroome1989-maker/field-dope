@@ -20,6 +20,7 @@ import { isNativeApp, shareNativeCard } from "./native";
 import { TABLE_RANGES, TABLE_STEPS, type ThemeChoice, newCustomId, sanitizeCustomGuns, sanitizeCustomLoads, emptyNote, exportBackup, parseBackup, readLoadTune, writeLoadTune, type GunNote, type SafeData } from "./storage";
 import { altLabel, displayAlt, displayDist, displayDrop, displayPressure, displayTemp, displayWind, distLabel, dropLabel, parseDrop, parseAlt, parseDist, parsePressure, parseTemp, parseWind, pressureLabel, tempLabel, windLabel } from "./units";
 import { FieldError, loadFieldConditions } from "./weather";
+import { guidedCompare, guidedSetup, guidedSight } from "./loadouts";
 
 export function speedTag(safe: SafeData, gun: Gun, load: Load, tempF: number): string {
   const saved = pairChrono(safe, gun.id, load.id, safe.notes[gun.id]);
@@ -64,7 +65,7 @@ export function SetupPanel() {
       </div>
       {guns.length === 0 ? <p className="rule std">No firearms in this view. Choose All Calibers, or switch to the full library.</p> : null}
 
-      <label className="field">
+      <label className={guidedSetup(settings.guidedHighlights, !!gun, !!load) === "firearm" ? "field guided-next" : "field"}>
         <span>Firearm</span>
         <InputRow label="firearm" show={session.gunId !== ""} disabled={settings.lockFirearm} onClear={() => selectGun(field, "")}>
         <select value={session.gunId} onChange={(e) => { selectGun(field, e.target.value); if (e.target.value) field.setSession({ gunSearch: "" }); }} disabled={settings.lockFirearm}>
@@ -78,7 +79,7 @@ export function SetupPanel() {
         </InputRow>
       </label>
       {session.gunSearch.trim() || session.makerFilter !== "All" ? <p className="list-count">{filterGuns(guns, session.makerFilter, session.gunSearch).length} firearms match. Open the Firearm list to pick one.</p> : null}
-      <label className="field">
+      <label className={guidedSetup(settings.guidedHighlights, !!gun, !!load) === "ammo" ? "field guided-next" : "field"}>
         <span>Ammo</span>
         <InputRow label="ammo" show={session.loadId !== ""} disabled={settings.lockFirearm} onClear={() => field.setSession({ loadId: "" })}>
         <select value={session.loadId === "" ? "" : session.loadId} onChange={(e) => field.setSession({ loadId: e.target.value || "", ...(e.target.value ? { loadSearch: "" } : {}) })} disabled={!gun || ammoBlocked || settings.lockFirearm}>
@@ -645,7 +646,7 @@ export function CompareTool({ onOpenConditions }: { onOpenConditions?: () => voi
   return (
     <div>
       <p className="hint">First: {gun.name} · {load.name}</p>
-      <label className="field">
+      <label className={guidedCompare(settings.guidedHighlights, true, !!compareGun, !!second) === "compare-firearm" ? "field guided-next" : "field"}>
         <span>Compare firearm</span>
         <InputRow label="compare firearm" show={!!compareGun} onClear={clearCompare}>
         <select value={compareGun?.id ?? ""} onChange={(e) => {
@@ -661,7 +662,7 @@ export function CompareTool({ onOpenConditions }: { onOpenConditions?: () => voi
         </select>
         </InputRow>
       </label>
-      <label className="field">
+      <label className={guidedCompare(settings.guidedHighlights, true, !!compareGun, !!second) === "compare-ammo" ? "field guided-next" : "field"}>
         <span>Compare ammo</span>
         <InputRow label="compare ammo" show={!!second} onClear={() => field.setSession({ compareLoadId: "" })}>
         <select value={second?.id ?? ""} disabled={!compareGun} onChange={(e) => field.setSession({ compareLoadId: e.target.value || "" })}>
@@ -773,11 +774,13 @@ export function SightTool() {
   const filled = (v: string) => v.trim() !== "" && Number.isFinite(parseFloat(v));
   const sightReady = filled(session.sightRange) && parseFloat(session.sightRange) > 0 && filled(session.sightLow) && filled(session.sightRight);
   const cm = dropLabel(settings.distUnit) === "cm";
+  const nextSight = guidedSight(settings.guidedHighlights, true, session.sightRange, session.sightLow, session.sightRight);
   const up = sightCorrection(session.sightVert, vertical, rangeYd, gun.click, gun.unit);
   const side = sightCorrection(session.sightHoriz, horizontal, rangeYd, gun.click, gun.unit);
   return (
     <div>
       <p className="hint">Enter where the group hit the target. The card tells you which way to dial.</p>
+      <div className={nextSight === "sight-distance" ? "guided-next" : undefined}>
       <MeasureField
         label={"Group distance (" + distLabel(settings.distUnit) + ")"}
         internal={session.sightRange}
@@ -787,8 +790,9 @@ export function SightTool() {
         onCommit={(sightRange) => field.setSession({ sightRange })}
         placeholder="e.g. 100"
       />
+      </div>
       <div className="split">
-        <label className="field">
+        <label className={nextSight === "sight-vertical" ? "field guided-next" : "field"}>
           <span>Vertical offset ({dropLabel(settings.distUnit)})</span>
           <InputRow label="vertical miss" show={session.sightLow !== ""} onClear={() => field.setSession({ sightLow: "" })}><input inputMode="decimal" value={session.sightLow} placeholder={cm ? "e.g. 6" : "e.g. 2.5"} onChange={(e) => field.setSession({ sightLow: e.target.value.replace("-", "") })} /></InputRow>
         </label>
@@ -798,7 +802,7 @@ export function SightTool() {
         </div>
       </div>
       <div className="split">
-        <label className="field">
+        <label className={nextSight === "sight-horizontal" ? "field guided-next" : "field"}>
           <span>Horizontal offset ({dropLabel(settings.distUnit)})</span>
           <InputRow label="horizontal miss" show={session.sightRight !== ""} onClear={() => field.setSession({ sightRight: "" })}><input inputMode="decimal" value={session.sightRight} placeholder={cm ? "e.g. 2.5" : "e.g. 1"} onChange={(e) => field.setSession({ sightRight: e.target.value.replace("-", "") })} /></InputRow>
         </label>
@@ -1395,6 +1399,16 @@ export function SettingsPanel() {
         <span>Keep screen awake while the app is open</span>
       </label>
       {settings.keepAwake && field.wakeNote ? <p className="hint">{field.wakeNote}</p> : null}
+      <Choice
+        label="Guided highlights"
+        value={settings.guidedHighlights ? "on" : "off"}
+        options={[
+          ["on", "On"],
+          ["off", "Off"],
+        ]}
+        onChange={(v) => field.setSettings({ guidedHighlights: v === "on" })}
+      />
+      <p className="hint">Highlight the next required field on Rig, Compare, and Sight-in.</p>
       <h2>Field lock</h2>
       <p className="hint">Stop cold-glove taps from changing the card. Live weather and live compass still update when those modes are on.</p>
       <button
@@ -1714,6 +1728,7 @@ export function PocketCard({ labelled = true }: { labelled?: boolean }) {
       <p>
         {gun.name} · {load.name}
       </p>
+      {field.activeLoadout ? <p>Loadout: {field.activeLoadout.name}{field.activeLoadout.scopeName ? " · Scope: " + field.activeLoadout.scopeName : ""}</p> : null}
       <p>
         Zero {fmt(displayDist(field.zeroYd, settings.distUnit), 0)} {distLabel(settings.distUnit)}{near != null ? " (near ~" + fmt(displayDist(near, settings.distUnit), 0) + " " + distLabel(settings.distUnit) + ")" : ""} · {fmt(displayTemp(field.tempF, settings.tempUnit), 0)} {tempLabel(settings.tempUnit)} · {fmt(displayAlt(field.altFt, settings.distUnit), 0)} {altLabel(settings.distUnit)} · {fmt(displayPressure(field.pressure, settings.pressureUnit), settings.pressureUnit === "hPa" ? 0 : 2)} {pressureLabel(settings.pressureUnit)} · RH {fmt(field.humidity, 0)}% · wind {fmt(displayWind(field.windMph, settings.windUnit), 0)} {windLabel(settings.windUnit)} · {field.drift}
         {card ? " · " + fmt(card.em.mv, 0) + " fps · " + (card.em.source === "saved" ? "Chrono" : "Est.") : ""}
