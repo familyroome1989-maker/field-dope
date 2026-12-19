@@ -5,6 +5,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import { DEFAULT_SAFE, DEFAULT_SETTINGS, SAFE_KEY, SESSION_KEY, SETTINGS_KEY, blankSession, exportBackup, parseBackup, sanitizeSafe, sanitizeSettings, type SafeData, type Session } from "./storage";
 import { GUNS, LOADS, compatibleLoads, customGun } from "./ballistics/catalog";
 import { checkPair } from "./ballistics/safety";
+import { deleteCustomItemWithRigs, savedRigsUsing } from "./loadouts";
+import { emptyNote } from "./storage";
 import { applyLoadout, checkLoadoutPair, currentSetupDraft, deleteLoadout, editLoadout, guidedCompare, guidedSetup, guidedSight, saveCurrentAsLoadout, type LoadoutDraft } from "./loadouts";
 import { FieldProvider } from "./model";
 import { RigPanel, SheetProvider } from "./screens";
@@ -266,5 +268,112 @@ describe("guided highlights", () => {
     const src = readFileSync("src/loadoutsPanel.tsx", "utf8");
     expect(src).toMatch(/onClick=\{\(\) => remove\(lo\)\} disabled=\{locked\}>Confirm delete<\/button>/);
     expect(src).toMatch(/function remove\(lo: SavedLoadout\) \{[\s\S]*?if \(locked\) \{[\s\S]*?return;[\s\S]*?deleteLoadout\(/);
+  });
+});
+
+describe("1.5 r3 audit fixes", () => {
+  it("uses the defined --line color for every divider (no undefined --border)", () => {
+    const css = readFileSync("src/styles.css", "utf8");
+    expect(css).not.toContain("var(--border)");
+    expect(css).toMatch(/\.setup-optic-box \{[^}]*var\(--line\)/);
+    expect(css).toMatch(/\.safe-divider \{[^}]*var\(--line\)/);
+  });
+
+  it("lets the Rig segbar scroll sideways instead of clipping under large text", () => {
+    const css = readFileSync("src/styles.css", "utf8");
+    expect(css).toMatch(/\.segbar \{[^}]*overflow-x: auto;[^}]*-webkit-overflow-scrolling: touch;/);
+    expect(css).toMatch(/\.segbar button \{[^}]*flex: 1 0 auto;[^}]*min-width: max-content;/);
+  });
+
+  it("has one Zero box on Rig > Firearm, with quick-zero presets only", () => {
+    seed(safeWith(), { gunId: modernGun.id, loadId: modernLoad.id, tab: "rig", rigView: "setup" });
+    const html = render(RigPanel);
+    expect(html).toContain("Quick zero");
+    expect(html).not.toContain("Custom zero");
+    expect(html).not.toMatch(/>\s*Custom\s*<\/button>/);
+  });
+
+  it("shows DOPE Card in the Rig > Firearm next-step bar in Range and Hunting modes", () => {
+    for (const appMode of ["range", "hunting"]) {
+      seed(safeWith(), { gunId: modernGun.id, loadId: modernLoad.id, tab: "rig", rigView: "setup" }, { appMode });
+      const html = render(RigPanel);
+      expect(html).toContain("Go to Hold");
+      expect(html).toContain(appMode === "range" ? "Sight-in" : "Game");
+      expect(html).toContain(">DOPE Card</button>");
+    }
+  });
+
+  it("keeps saved muzzle velocity in the same explicit Save as optic and zero in My Safe", () => {
+    const src = readFileSync("src/panels.tsx", "utf8");
+    expect(src).toContain("onCommit={(customMv) => patchDraft({ customMv })}");
+    expect(src).not.toContain("field.updateNote(gunId, { customMv })");
+    expect(src).toContain("const mvBlock = draftSpeedBlock(draft.customMv);");
+  });
+});
+
+describe("1.5 r3 open sights in Sight-in", () => {
+  const sight = { tab: "rig", rigView: "sight", sightRange: "50", sightLow: "3", sightRight: "1.5", sightVert: "low", sightHoriz: "right" };
+
+  it("shows offsets and iron-sight guidance instead of turret clicks for open sights", () => {
+    seed(safeWith({ notes: { [modernGun.id]: { ...emptyNote(), opticKind: "open" } } }), { gunId: modernGun.id, loadId: modernLoad.id, ...sight }, { appMode: "range" });
+    const html = render(RigPanel);
+    expect(html).toContain("Open sights: move rear sight in the direction you want impact to move (or front sight opposite)");
+    expect(html).toContain("3.0 in");
+    expect(html).not.toContain("Dial ");
+  });
+
+  it("still shows dial clicks for a scoped rig", () => {
+    seed(safeWith({ notes: { [modernGun.id]: { ...emptyNote(), opticKind: "scoped" } } }), { gunId: modernGun.id, loadId: modernLoad.id, ...sight }, { appMode: "range" });
+    const html = render(RigPanel);
+    expect(html).toContain("Dial ");
+    expect(html).not.toContain("Open sights: move rear sight");
+  });
+});
+
+describe("1.5 r3 deleting custom firearms and loads", () => {
+  const cg = { id: "cg-test1", maker: "Test", model: "Custom Rifle", cal: modernGun.cal, barrel: modernGun.barrel, twist: modernGun.twist, sh: modernGun.sh, click: modernGun.click, unit: modernGun.unit, zero: modernGun.zero, std: modernGun.std } as unknown as SafeData["customGuns"][number];
+
+  it("removes saved rigs that used a deleted custom firearm", () => {
+    const saved = saveCurrentAsLoadout({ ...safeWith(), customGuns: [cg] }, sessionWith(cg.id, modernLoad.id), draft({ name: "Custom Rig" }));
+    if (!saved.ok) throw new Error("save failed: " + saved.reason);
+    expect(savedRigsUsing(saved.safe, { gunId: cg.id })).toHaveLength(1);
+    const res = deleteCustomItemWithRigs(saved.safe, { gunId: cg.id });
+    expect(res.removedRigIds).toEqual([saved.loadout.id]);
+    expect(res.safe.loadouts).toHaveLength(0);
+    expect(res.safe.customGuns).toHaveLength(0);
+  });
+
+  it("removes saved rigs that used a deleted custom load and leaves other rigs alone", () => {
+    const other = saveCurrentAsLoadout(safeWith(), sessionWith(modernGun.id, modernLoad.id), draft({ name: "Other Rig" }));
+    if (!other.ok) throw new Error("save failed");
+    const rig = { ...other.loadout, id: "lo-custom-load", loadId: "cl-test1" };
+    const safe: SafeData = { ...other.safe, loadouts: [...other.safe.loadouts, rig] };
+    const res = deleteCustomItemWithRigs(safe, { loadId: "cl-test1" });
+    expect(res.removedRigIds).toEqual(["lo-custom-load"]);
+    expect(res.safe.loadouts.map((l) => l.name)).toEqual(["Other Rig"]);
+  });
+
+  it("asks for confirmation before deleting a custom firearm", () => {
+    seed(safeWith({ customGuns: [cg] }), { tab: "rig", rigView: "safe" });
+    const html = render(RigPanel);
+    expect(html).toContain("Custom Rifle");
+    const src = readFileSync("src/panels.tsx", "utf8");
+    expect(src).toMatch(/onClick=\{\(\) => deleteCustomGun\(g\.id\)\}>Confirm delete<\/button>/);
+    expect(src).toMatch(/function deleteCustomGun\(id: string\) \{\s*if \(locked\) return;/);
+    expect(src).toMatch(/function deleteCustomLoad\(id: string\) \{\s*if \(locked\) return;/);
+  });
+});
+
+describe("1.5 r3 Hunting region chip on Hold", () => {
+  const ready = { temp: "59", alt: "0", pressure: "29.92", wind: "5" };
+
+  it("shows the current region chip in Hunting mode only", async () => {
+    const { HoldPanel } = await import("./screens");
+    seed(safeWith(), { ...ready, gunId: modernGun.id, loadId: modernLoad.id, tab: "hold", region: "North America" }, { appMode: "hunting" });
+    const hunting = render(HoldPanel);
+    expect(hunting).toContain("Game at this distance");
+    expect(hunting).toContain("Region: North America");
+    seed(safeWith(), { ...ready, gunId: modernGun.id, loadId: modernLoad.id, tab: "hold", region: "North America" }, { appMode: "range" });
+    expect(render(HoldPanel)).not.toContain("Region: North America");
   });
 });

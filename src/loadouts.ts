@@ -272,3 +272,37 @@ export function guidedSight(enabled: boolean, hasGun: boolean, sightRange: strin
   if (!filledNumber(sightRight)) return "sight-horizontal";
   return null;
 }
+
+// ---------- Custom firearm / load deletion and saved rigs ----------
+
+/** Saved rigs that use a custom firearm (by gunId) or a custom load (by loadId). */
+export function savedRigsUsing(safe: Pick<SafeData, "loadouts">, ref: { gunId?: string; loadId?: string }): SavedLoadout[] {
+  return safe.loadouts.filter((lo) => (ref.gunId != null && lo.gunId === ref.gunId) || (ref.loadId != null && lo.loadId === ref.loadId));
+}
+
+/**
+ * Removes a custom firearm or custom load together with every saved rig that used it, so My Safe never keeps
+ * orphaned rig cards. Returns the cleaned safe and the ids of the removed saved rigs.
+ */
+export function deleteCustomItemWithRigs(safe: SafeData, ref: { gunId?: string; loadId?: string }): { safe: SafeData; removedRigIds: string[] } {
+  const removedRigIds = savedRigsUsing(safe, ref).map((lo) => lo.id);
+  const loadouts = safe.loadouts.filter((lo) => !removedRigIds.includes(lo.id));
+  if (ref.gunId != null) {
+    const id = ref.gunId;
+    const notes = { ...safe.notes };
+    delete notes[id];
+    const loadData = { ...safe.loadData };
+    delete loadData[id];
+    return {
+      safe: { ...safe, customGuns: safe.customGuns.filter((x) => x.id !== id), hpAccepted: safe.hpAccepted.filter((x) => x !== id), ownedIds: safe.ownedIds.filter((x) => x !== id), notes, loadData, loadouts },
+      removedRigIds,
+    };
+  }
+  if (ref.loadId != null) {
+    const id = ref.loadId;
+    const minExp = { ...safe.minExp };
+    delete minExp[id];
+    return { safe: { ...safe, customLoads: safe.customLoads.filter((x) => x.id !== id), minExp, loadouts }, removedRigIds };
+  }
+  return { safe, removedRigIds };
+}

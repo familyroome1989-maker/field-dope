@@ -20,7 +20,7 @@ import { isNativeApp, shareNativeCard } from "./native";
 import { TABLE_RANGES, TABLE_STEPS, type ThemeChoice, newCustomId, sanitizeCustomGuns, sanitizeCustomLoads, emptyNote, exportBackup, parseBackup, readLoadTune, writeLoadTune, type GunNote, type SafeData } from "./storage";
 import { altLabel, displayAlt, displayDist, displayDrop, displayPressure, displayTemp, displayWind, distLabel, dropLabel, parseDrop, parseAlt, parseDist, parsePressure, parseTemp, parseWind, pressureLabel, tempLabel, windLabel } from "./units";
 import { FieldError, loadFieldConditions } from "./weather";
-import { guidedCompare, guidedSetup, guidedSight } from "./loadouts";
+import { deleteCustomItemWithRigs, guidedCompare, guidedSetup, guidedSight, savedRigsUsing } from "./loadouts";
 import { ScopePicker } from "./components/ScopePicker";
 import { SaveToSafeCard, SavedRigsSection } from "./loadoutsPanel";
 import { AlternateRigCard, OutOfRegionNotice } from "./components/HuntingNotices";
@@ -172,21 +172,7 @@ export function SetupPanel() {
                     {settings.distUnit === "m" ? Math.round(displayDist(z, "m")) : z}
                   </button>
                 ))}
-                <button type="button" aria-pressed={![25, 50, 100, 200].includes(Math.round(field.zeroYd))} disabled={settings.lockFirearm} onClick={() => field.updateNote(gun.id, { zeroYd: String(field.zeroYd) })}>
-                  Custom
-                </button>
               </div>
-              {![25, 50, 100, 200].includes(Math.round(field.zeroYd)) ? (
-                <MeasureField
-                  label={"Custom zero (" + distLabel(settings.distUnit) + ")"}
-                  internal={String(field.zeroYd)}
-                  digits={0}
-                  toDisplay={(n) => displayDist(n, settings.distUnit)}
-                  toInternal={(n) => parseDist(n, settings.distUnit)}
-                  onCommit={(zeroYd) => { if (!settings.lockFirearm) field.updateNote(gun.id, { zeroYd }); }}
-                  disabled={settings.lockFirearm}
-                />
-              ) : null}
             </fieldset>
             {opticKind === "scoped" ? (
               <div className="split">
@@ -874,9 +860,16 @@ export function SightTool() {
   const nextSight = guidedSight(settings.guidedHighlights, true, session.sightRange, session.sightLow, session.sightRight);
   const up = sightCorrection(session.sightVert, vertical, rangeYd, gun.click, gun.unit);
   const side = sightCorrection(session.sightHoriz, horizontal, rangeYd, gun.click, gun.unit);
+  // Open sights have no turrets: show the measured offsets and iron-sight guidance instead of dial clicks.
+  const isOpenSights = field.activeLoadout ? field.activeLoadout.opticKind === "open" : effectiveOpticKind(field.noteFor(gun.id)) === "open";
+  const unitLabel = dropLabel(settings.distUnit);
+  const vShown = fmt(displayDrop(vertical, settings.distUnit), 1);
+  const hShown = fmt(displayDrop(horizontal, settings.distUnit), 1);
+  const wantVert = session.sightVert === "high" ? "down" : "up";
+  const wantHoriz = session.sightHoriz === "right" ? "left" : "right";
   return (
     <div>
-      <p className="hint">Enter where the group hit the target. The card tells you which way to dial.</p>
+      <p className="hint">{isOpenSights ? "Enter where the group hit the target. The card shows how far to move your sights." : "Enter where the group hit the target. The card tells you which way to dial."}</p>
       <div className={nextSight === "sight-distance" ? "guided-next" : undefined}>
       <MeasureField
         label={"Group distance (" + distLabel(settings.distUnit) + ")"}
@@ -908,7 +901,21 @@ export function SightTool() {
           <button type="button" aria-pressed={session.sightHoriz === "left"} onClick={() => field.setSession({ sightHoriz: "left" })}>Left</button>
         </div>
       </div>
-      {!sightReady ? <p className="hint">Fill in the group distance and both offsets to see your clicks.</p> : (
+      {!sightReady ? <p className="hint">{isOpenSights ? "Fill in the group distance and both offsets to see your sight adjustment." : "Fill in the group distance and both offsets to see your clicks."}</p> : isOpenSights ? (
+      <div className="open-sight-adjust">
+        <div className="hero-holds">
+          <article>
+            <p>{vShown} {unitLabel}</p>
+            <h3>{vertical < 0.05 ? "On vertically" : session.sightVert === "high" ? "High" : "Low"} · move impact {wantVert}</h3>
+          </article>
+          <article>
+            <p>{hShown} {unitLabel}</p>
+            <h3>{horizontal < 0.05 ? "On horizontally" : session.sightHoriz === "right" ? "Right" : "Left"} · move impact {wantHoriz}</h3>
+          </article>
+        </div>
+        <p className="hint" role="note">Open sights: move rear sight in the direction you want impact to move (or front sight opposite) — no turret clicks.</p>
+      </div>
+      ) : (
       <div className="hero-holds">
         <article>
           <p>{fmt(up.clicks, 1)}</p>
@@ -1316,7 +1323,7 @@ export function SafePanel() {
       {editing ? (
         <>
           <p className="editing-head">Editing: {editing.name}</p>
-          <p className="hint">Changes save automatically.</p>
+          <p className="hint">Optic, zero, saved muzzle velocity, and notes are stored when you tap Save optic &amp; zero setup.</p>
           <button type="button" className="ghost reset" onClick={() => setEditingGunId(null)}>Done</button>
           <NoteFields key={editing.id} gunId={editing.id} note={note} catalogZero={editing.zero} catalogSh={editing.sh} catalogClick={editing.click} catalogUnit={editing.unit} locked={field.settings.lockFirearm} />
           <LoadTuneFields key={editing.id} gunId={editing.id} loads={compatibleLoads(editing, field.allLoads)} />
@@ -1418,6 +1425,16 @@ function NoteFields({
   const opticKind = effectiveOpticKind(draft);
   const missing = opticMissingFields(draft);
 
+  // Same rule as the speed field: a speed too fast for every load of this firearm is never saved.
+  const draftSpeedBlock = (internal: string): string | null => {
+    const g = field.allGuns.find((x) => x.id === gunId);
+    const v = parseFloat(internal);
+    if (!g || !(v > 0)) return null;
+    const checks = compatibleLoads(g, field.allLoads).map((l) => speedEntryCheck(g, l, v));
+    if (checks.length && checks.every((c) => c.block)) return checks[0].block ?? null;
+    return null;
+  };
+
   const commitOptic = () => {
     if (locked) return;
     const req = opticMissingFields(draft);
@@ -1426,9 +1443,15 @@ function NoteFields({
       setSavedMsg(null);
       return;
     }
+    const mvBlock = draftSpeedBlock(draft.customMv);
+    if (mvBlock) {
+      setSaveErr(mvBlock);
+      setSavedMsg(null);
+      return;
+    }
     field.updateNote(gunId, draft);
     setSaveErr(null);
-    setSavedMsg("Saved optic and zero setup.");
+    setSavedMsg("Saved optic, zero, and speed setup.");
   };
 
   return (
@@ -1494,10 +1517,8 @@ function NoteFields({
         toDisplay={(n) => n}
         toInternal={(n) => n}
         disabled={locked}
-        onCommit={(customMv) => {
-          patchDraft({ customMv });
-          field.updateNote(gunId, { customMv });
-        }}
+        // Kept in the same draft as the optic and zero fields; stored only when "Save optic & zero setup" is tapped.
+        onCommit={(customMv) => patchDraft({ customMv })}
         check={(internal) => {
           // This speed applies to whichever load is picked: not saved when it is too fast for every load of this gun.
           const g = field.allGuns.find((x) => x.id === gunId);
@@ -2258,6 +2279,39 @@ function CustomSection() {
   // Ids of the saved custom firearm / load being edited (null while adding a new one). Edits keep the same id.
   const [editGunId, setEditGunId] = useState<string | null>(null);
   const [editLoadId, setEditLoadId] = useState<string | null>(null);
+  // Custom firearm / load waiting for delete confirmation (deleting also removes saved rigs that used it).
+  const [confirmDelete, setConfirmDelete] = useState<{ kind: "gun" | "load"; id: string } | null>(null);
+  function clearActiveIfRemoved(removedRigIds: string[]) {
+    if (field.session.activeLoadoutId && removedRigIds.includes(field.session.activeLoadoutId)) field.setSession({ activeLoadoutId: null });
+  }
+  function deleteCustomGun(id: string) {
+    if (locked) return;
+    if (editGunId === id) closeForms();
+    let removed: string[] = [];
+    field.setSafe((prev) => {
+      const res = deleteCustomItemWithRigs(prev, { gunId: id });
+      removed = res.removedRigIds;
+      return res.safe;
+    });
+    clearActiveIfRemoved(removed);
+    if (field.session.gunId === id) field.setSession({ gunId: "", loadId: "" });
+    if (field.session.compareGunId === id) field.setSession({ compareGunId: "", compareLoadId: "" });
+    setConfirmDelete(null);
+  }
+  function deleteCustomLoad(id: string) {
+    if (locked) return;
+    if (editLoadId === id) closeForms();
+    let removed: string[] = [];
+    field.setSafe((prev) => {
+      const res = deleteCustomItemWithRigs(prev, { loadId: id });
+      removed = res.removedRigIds;
+      return res.safe;
+    });
+    clearActiveIfRemoved(removed);
+    if (field.session.loadId === id) field.setSession({ loadId: "" });
+    if (field.session.compareLoadId === id) field.setSession({ compareLoadId: "" });
+    setConfirmDelete(null);
+  }
   const liveSpeed = load ? customLoadSpeedCheck(load.cal.trim(), parseFloat(load.wt), parseFloat(load.mv), load.hp === "yes") : { status: "ok" as const, limit: null, basis: null };
   function startEditGun(g: CustomGunData) {
     setMsg(null);
@@ -2356,16 +2410,42 @@ function CustomSection() {
             <span>{g.maker} {g.model} · {g.cal}{g.chamber ? " · " + CHAMBER_LABEL[g.chamber] : ""}{g.std ? " · Std-Pressure" : ""}</span>
             <span className="pill warn">Custom</span>
             <button type="button" className="ghost" disabled={locked} onClick={() => startEditGun(g)}>Edit</button>
-            <button type="button" className="ghost" disabled={locked} onClick={() => { if (editGunId === g.id) closeForms(); field.setSafe((prev) => { const notes = { ...prev.notes }; delete notes[g.id]; const loadData = { ...prev.loadData }; delete loadData[g.id]; return { ...prev, customGuns: prev.customGuns.filter((x) => x.id !== g.id), hpAccepted: prev.hpAccepted.filter((x) => x !== g.id), ownedIds: prev.ownedIds.filter((x) => x !== g.id), notes, loadData }; }); if (field.session.gunId === g.id) field.setSession({ gunId: "", loadId: "" }); if (field.session.compareGunId === g.id) field.setSession({ compareGunId: "", compareLoadId: "" }); }}>Delete</button>
-          </div></div>
+            <button type="button" className="ghost" disabled={locked} aria-expanded={confirmDelete?.kind === "gun" && confirmDelete.id === g.id} onClick={() => { if (locked) return; setConfirmDelete(confirmDelete?.kind === "gun" && confirmDelete.id === g.id ? null : { kind: "gun", id: g.id }); }}>Delete</button>
+          </div>
+          {confirmDelete?.kind === "gun" && confirmDelete.id === g.id ? (() => {
+            const rigs = savedRigsUsing(safe, { gunId: g.id }).length;
+            return (
+              <div className="rule std custom-delete-confirm" role="alert">
+                <p>Delete {g.maker} {g.model}?{rigs > 0 ? " Also removes " + rigs + " saved rig" + (rigs === 1 ? "" : "s") + " using this firearm." : ""}</p>
+                <div className="split">
+                  <button type="button" className="danger" disabled={locked} onClick={() => deleteCustomGun(g.id)}>Confirm delete</button>
+                  <button type="button" className="ghost" onClick={() => setConfirmDelete(null)}>Cancel</button>
+                </div>
+              </div>
+            );
+          })() : null}
+          </div>
         ))}
         {safe.customLoads.map((l) => (
           <div key={l.id} className="gun-row"><div className="check-row">
             <span>{l.name} · {l.cal} · {l.wt} gr · {l.drag} {l.bc} · {l.mv} fps{l.hp ? " · High-pressure" : ""}</span>
             <span className="pill warn">Custom</span>
             <button type="button" className="ghost" disabled={locked} onClick={() => startEditLoad(l)}>Edit</button>
-            <button type="button" className="ghost" disabled={locked} onClick={() => { if (editLoadId === l.id) closeForms(); field.setSafe((prev) => { const minExp = { ...prev.minExp }; delete minExp[l.id]; return { ...prev, customLoads: prev.customLoads.filter((x) => x.id !== l.id), minExp }; }); if (field.session.loadId === l.id) field.setSession({ loadId: "" }); if (field.session.compareLoadId === l.id) field.setSession({ compareLoadId: "" }); }}>Delete</button>
-          </div></div>
+            <button type="button" className="ghost" disabled={locked} aria-expanded={confirmDelete?.kind === "load" && confirmDelete.id === l.id} onClick={() => { if (locked) return; setConfirmDelete(confirmDelete?.kind === "load" && confirmDelete.id === l.id ? null : { kind: "load", id: l.id }); }}>Delete</button>
+          </div>
+          {confirmDelete?.kind === "load" && confirmDelete.id === l.id ? (() => {
+            const rigs = savedRigsUsing(safe, { loadId: l.id }).length;
+            return (
+              <div className="rule std custom-delete-confirm" role="alert">
+                <p>Delete {l.name}?{rigs > 0 ? " Also removes " + rigs + " saved rig" + (rigs === 1 ? "" : "s") + " using this load." : ""}</p>
+                <div className="split">
+                  <button type="button" className="danger" disabled={locked} onClick={() => deleteCustomLoad(l.id)}>Confirm delete</button>
+                  <button type="button" className="ghost" onClick={() => setConfirmDelete(null)}>Cancel</button>
+                </div>
+              </div>
+            );
+          })() : null}
+          </div>
         ))}
       </div>
       {gun ? (

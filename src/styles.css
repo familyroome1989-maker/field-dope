@@ -1357,13 +1357,16 @@ th {
 .segbar {
   display: flex;
   gap: 4px;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
   padding: 4px;
   border-radius: 14px;
   background: var(--card2);
   border: 1px solid var(--line);
 }
 .segbar button {
-  flex: 1 1 0;
+  flex: 1 0 auto;
+  min-width: max-content;
   min-height: 44px;
   border: 0;
   border-radius: 10px;
@@ -2233,13 +2236,20 @@ select {
 .quick-load-head h2 { margin: 0; font-size: 0.95rem; }
 .quick-load-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .next-step-bar { padding-top: 12px; padding-bottom: 12px; }
-.setup-optic-box { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
-.save-to-safe-box { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
+.setup-optic-box { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.save-to-safe-box { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
 .safe-platform-group { margin-top: 12px; }
 .safe-group-head { margin: 0 0 8px; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
-.safe-divider { border: 0; border-top: 1px solid var(--border); margin: 16px 0; }
+.safe-divider { border: 0; border-top: 1px solid var(--line); margin: 16px 0; }
 .safe-secondary summary { cursor: pointer; list-style: none; display: flex; align-items: center; justify-content: space-between; padding: 6px 0; }
 .safe-secondary summary::-webkit-details-marker { display: none; }
 .safe-secondary summary::after { content: "+"; font-weight: 700; color: var(--muted); }
 .safe-secondary[open] summary::after { content: "-"; }
 .empty-rigs-box { display: grid; gap: 8px; justify-items: start; margin-top: 8px; }
+
+/* v1.5 r3: compact chips on Hold (Hunting region) and the Rig next-step bar */
+.region-chip-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }
+.region-chip { min-height: 44px; max-width: 100%; white-space: normal; text-align: left; }
+.next-step-bar .split { display: flex; flex-wrap: wrap; }
+.next-step-bar .split > button { flex: 1 1 30%; min-width: max-content; }
+.custom-delete-confirm { margin: 6px 0; }

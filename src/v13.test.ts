@@ -177,10 +177,13 @@ describe("1.3 libraries", () => {
 
   it("clears orphaned session, note, and tune keys when a custom firearm or load is deleted", () => {
     const p = readFileSync("src/panels.tsx", "utf8");
-    expect(p).toContain('if (field.session.gunId === g.id) field.setSession({ gunId: "", loadId: "" });');
-    expect(p).toContain('if (field.session.compareGunId === g.id) field.setSession({ compareGunId: "", compareLoadId: "" });');
-    expect(p).toContain("delete notes[g.id]; const loadData = { ...prev.loadData }; delete loadData[g.id];");
-    expect(p).toContain("delete minExp[l.id];");
+    // Deleting now goes through a confirmation and deleteCustomItemWithRigs, which also removes saved rigs using the item.
+    expect(p).toContain('if (field.session.gunId === id) field.setSession({ gunId: "", loadId: "" });');
+    expect(p).toContain('if (field.session.compareGunId === id) field.setSession({ compareGunId: "", compareLoadId: "" });');
+    const lo = readFileSync("src/loadouts.ts", "utf8");
+    expect(lo).toContain("delete notes[id];");
+    expect(lo).toContain("delete loadData[id];");
+    expect(lo).toContain("delete minExp[id];");
     expect(p).toContain("field.humidity, me.user ? me.fps : null, headwindFps(field.windMph, field.windDeg)");
     expect(p).not.toContain('settings.distUnit === "m" ? 0 : 0');
   });

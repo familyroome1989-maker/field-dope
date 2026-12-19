@@ -445,6 +445,11 @@ function HoldSolution() {
       {hunting ? (
         <section className="card one-job">
           <h2>Game at this distance</h2>
+          <div className="region-chip-row">
+            <button type="button" className="chip region-chip" aria-label={"Region: " + field.session.region + ". Tap to change region or game."} onClick={() => field.setSession({ tab: "game" })}>
+              Region: {field.session.region}
+            </button>
+          </div>
           <HuntingTodayPicker />
           {field.targetGame ? (
             <>
@@ -564,6 +569,9 @@ export function RigPanel() {
                     Game
                   </button>
                 )}
+                <button type="button" className="ghost" onClick={() => field.setSession({ tab: "card", tool: "table" })}>
+                  DOPE Card
+                </button>
               </div>
             </section>
           ) : null}
