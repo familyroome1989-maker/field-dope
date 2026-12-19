@@ -12,12 +12,13 @@ import {
   gunPlatform,
   loadoutLabel,
   matchesSavedLoadout,
+  nextDefaultRigName,
+  rigDiffsFromPrimary,
   rigNameIncludesGun,
   rigOpticText,
   rigZeroText,
   safeRigChoices,
   saveCurrentAsLoadout,
-  suggestLoadoutName,
   type LoadoutDraft,
 } from "./loadouts";
 import { effectiveOpticKind, opticMissingFields } from "./scopes";
@@ -81,6 +82,17 @@ function formMissingFields(form: FormState): string[] {
     customMv: "",
     notes: form.notes,
   });
+}
+
+/** Subtle tag beside the title of a firearm's first saved rig (#1) when that firearm has more than one saved rig. */
+export function PrimaryRigTag({ diffs }: { diffs: { isPrimary: boolean; hasPeers: boolean } }) {
+  if (!diffs.hasPeers || !diffs.isPrimary) return null;
+  return <span className="rig-primary-tag">Primary</span>;
+}
+
+/** Renders one rig detail; bold with emphasis when it differs from the firearm's primary rig (#1). */
+export function RigPiece({ differs, children }: { differs: boolean; children: ReactNode }) {
+  return differs ? <strong className="rig-diff">{children}</strong> : <>{children}</>;
 }
 
 function LoadoutForm({
@@ -295,6 +307,7 @@ export function SafeRigPicker() {
   const { safe, session, settings } = field;
   const [notice, setNotice] = useState<string | null>(null);
   const locked = settings.lockFirearm;
+  const validRigs = safe.loadouts.filter((lo) => checkLoadoutPair(safe, lo.gunId, lo.loadId).ok);
   const { rigs, firearmOnly } = safeRigChoices(safe, {
     caliber: safe.caliber ?? "",
     maker: session.makerFilter,
@@ -328,16 +341,26 @@ export function SafeRigPicker() {
         <p className="hint">{filtered ? "No saved rigs match these filters." : "No saved rigs in My Safe yet."}</p>
       ) : (
         <div className="safe-rig-options">
-          {rigs.map(({ lo, gun, load }) => (
-            <button key={lo.id} type="button" className="safe-rig-option" disabled={locked} onClick={() => loadRig(lo)}>
-              <span className="safe-rig-title">{lo.name}</span>
-              {rigNameIncludesGun(lo.name, gun.name) ? null : <span className="safe-rig-detail">{(gun.custom ? "Custom · " : "") + gun.name}</span>}
-              <span className="safe-rig-detail">Ammo: {load.name}</span>
-              <span className="safe-rig-detail">
-                {rigOpticText(lo)} · {rigZeroText(lo.zeroYd, settings.distUnit)}
-              </span>
-            </button>
-          ))}
+          {rigs.map(({ lo, gun, load }) => {
+            // Compare against all of this firearm's valid saved rigs, not just the ones left by the filters.
+            const diffs = rigDiffsFromPrimary(lo, validRigs);
+            return (
+              <button key={lo.id} type="button" className="safe-rig-option" disabled={locked} onClick={() => loadRig(lo)}>
+                <span className="safe-rig-title">
+                  {lo.name}
+                  <PrimaryRigTag diffs={diffs} />
+                </span>
+                {rigNameIncludesGun(lo.name, gun.name) ? null : <span className="safe-rig-detail">{(gun.custom ? "Custom · " : "") + gun.name}</span>}
+                <span className="safe-rig-detail">
+                  <RigPiece differs={diffs.ammoDiffers}>Ammo: {load.name}</RigPiece>
+                </span>
+                <span className="safe-rig-detail">
+                  <RigPiece differs={diffs.opticDiffers}>{rigOpticText(lo)}</RigPiece> ·{" "}
+                  <RigPiece differs={diffs.zeroDiffers}>{rigZeroText(lo.zeroYd, settings.distUnit)}</RigPiece>
+                </span>
+              </button>
+            );
+          })}
         </div>
       )}
       {firearmOnly.length > 0 ? (
@@ -387,10 +410,8 @@ export function SaveToSafeCard() {
   const [banner, setBanner] = useState<{ tone: "info" | "error"; text: string } | null>(null);
 
   const note = gun ? field.noteFor(gun.id) : undefined;
-  const defaultName = gun
-    ? suggestLoadoutName(gun, effectiveOpticKind(note) === "scoped" ? note?.scopeName || undefined : undefined) ||
-      (load ? gun.name + " · " + load.name : gun.name)
-    : "";
+  // Blank name on save becomes "<Firearm base name> #<N>" (never the scope name).
+  const defaultName = gun ? nextDefaultRigName(safe, gun) : "";
 
   useEffect(() => {
     setBanner(null);
@@ -622,22 +643,30 @@ export function SavedRigsSection() {
                 const check = checkLoadoutPair(safe, lo.gunId, lo.loadId);
                 const isActive = active?.id === lo.id;
                 const zeroShown = Math.round(displayDist(lo.zeroYd, settings.distUnit));
+                const diffs = rigDiffsFromPrimary(lo, safe.loadouts);
+                const opticText = lo.opticKind === "open" ? "Open sights" : lo.scopeName ? lo.scopeName : "";
                 return (
                   <li key={lo.id} id={savedRigDomId(lo.id)} className={(isActive ? "loadout-card active" : "loadout-card") + (focusId === lo.id ? " focus-rig" : "")}>
                     <div className="loadout-head">
                       <strong>{lo.name}</strong>
+                      <PrimaryRigTag diffs={diffs} />
                       {isActive ? <span className="pill">Active</span> : null}
                     </div>
                     <p className="loadout-meta">
-                      {gun ? gun.name : "Missing firearm"} · {load ? load.name : "Missing ammo"}
+                      {gun ? gun.name : "Missing firearm"} ·{" "}
+                      <RigPiece differs={diffs.ammoDiffers}>{load ? load.name : "Missing ammo"}</RigPiece>
                     </p>
                     <p className="loadout-specs">
-                      {lo.opticKind === "open"
-                        ? "Open sights · "
-                        : lo.scopeName
-                          ? lo.scopeName + " · "
-                          : ""}
-                      Sight {lo.sightHeightIn} in · Zero {zeroShown} {distLabel(settings.distUnit)}
+                      {opticText ? (
+                        <>
+                          <RigPiece differs={diffs.opticDiffers}>{opticText}</RigPiece>
+                          {" · "}
+                        </>
+                      ) : null}
+                      Sight {lo.sightHeightIn} in ·{" "}
+                      <RigPiece differs={diffs.zeroDiffers}>
+                        Zero {zeroShown} {distLabel(settings.distUnit)}
+                      </RigPiece>
                       {lo.opticKind === "open" ? "" : " · " + lo.clickSize + " " + lo.turretUnit}
                     </p>
                     {lo.notes ? <p className="hint">{lo.notes}</p> : null}

@@ -69,11 +69,11 @@ describe("My Safe rig picker on Rig > Firearm", () => {
     const html = render(SetupPanel);
     expect(html).toContain('aria-label="Saved rigs and firearms in My Safe"');
     expect(html).not.toContain("Select a firearm");
-    for (let i = 1; i <= 5; i++) expect(html).toContain(">Rig " + i + "</span>");
-    expect(html).toContain(">Scope Rig</span>");
-    expect(html).toContain(">Long Zero Rig</span>");
-    expect(html).toContain("4-16x50 scope · 100 yd zero");
-    expect(html).toContain("3-9x40 scope · 200 yd zero");
+    for (let i = 1; i <= 5; i++) expect(html).toContain(">Rig " + i);
+    expect(html).toContain(">Scope Rig");
+    expect(html).toContain(">Long Zero Rig");
+    expect(html).toContain('>4-16x50 scope</strong> · 100 yd zero');
+    expect(html).toContain('3-9x40 scope · <strong class="rig-diff">200 yd zero</strong>');
     for (const l of loadsA.slice(0, 3)) expect(html).toContain("Ammo: " + l.name);
     expect(html).toContain("Firearm only - no saved rig yet");
     expect(html).toContain(gunB.name);

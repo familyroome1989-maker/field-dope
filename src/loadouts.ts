@@ -60,12 +60,70 @@ export function newLoadoutId(): string {
   return "lo" + newCustomId("cg").slice(2);
 }
 
-/** Short suggested name from the firearm (and scope, when given). */
-export function suggestLoadoutName(gun: Gun | null, scopeName?: string): string {
-  const scope = cleanText(scopeName, SCOPE_NAME_MAX);
-  const base = gun ? cleanText(gun.maker + " " + gun.cal, LOADOUT_NAME_MAX) : "";
-  if (scope && base) return cleanText(base + " · " + scope, LOADOUT_NAME_MAX);
-  return scope || base;
+/** Short firearm base name used for default rig names, e.g. "Winchester .350Leg". */
+export function rigBaseName(gun: Pick<Gun, "maker" | "cal"> | null | undefined): string {
+  return gun ? cleanText(gun.maker + " " + gun.cal, LOADOUT_NAME_MAX) : "";
+}
+
+/**
+ * Default rig name when the rig name is left blank on save: "<Short firearm base name> #<N>", e.g.
+ * "Winchester .350Leg #1", "#2", "#3"... The scope name is never part of the default name.
+ * N is 1 when the firearm has no saved rigs yet. Otherwise N is the smallest positive integer not already used in a
+ * "#N" suffix on that firearm's rig names, or the number of that firearm's saved rigs + 1 when that is higher, so
+ * default names never repeat even after deletions or when some rigs have custom nicknames. No cap on rigs per firearm.
+ */
+export function nextDefaultRigName(safe: Pick<SafeData, "loadouts">, gun: (Pick<Gun, "maker" | "cal"> & { id: string }) | null | undefined): string {
+  const base = rigBaseName(gun) || "Rig";
+  const mine = gun ? safe.loadouts.filter((lo) => lo.gunId === gun.id) : [];
+  let n = 1;
+  if (mine.length > 0) {
+    const used = new Set<number>();
+    for (const lo of mine) {
+      const m = /#(\d+)\s*$/.exec(lo.name.trim());
+      if (m) used.add(parseInt(m[1], 10));
+    }
+    let smallest = 1;
+    while (used.has(smallest)) smallest++;
+    n = Math.max(smallest, mine.length + 1);
+    // Never reuse a number that is already taken (for example #1 and #3 left after #2 was deleted).
+    while (used.has(n)) n++;
+  }
+  const suffix = " #" + n;
+  return base.slice(0, Math.max(1, LOADOUT_NAME_MAX - suffix.length)).trim() + suffix;
+}
+
+export type RigDiffs = {
+  isPrimary: boolean;
+  hasPeers: boolean;
+  ammoDiffers: boolean;
+  opticDiffers: boolean;
+  zeroDiffers: boolean;
+};
+
+function opticKey(lo: SavedLoadout): string {
+  if (lo.opticKind === "open") return "open";
+  return "scoped|" + (lo.scopeId ?? "").trim() + "|" + (lo.scopeName ?? "").trim().toLowerCase();
+}
+
+/**
+ * Compares a saved rig with the primary rig (#1) for the same firearm. Saved rigs are grouped by gunId in saved order,
+ * and the first rig for a firearm is its primary rig. The primary rig (or a firearm's only rig) never differs.
+ * For #2 and later, ammoDiffers when the ammo differs, opticDiffers when the optic kind, scope, or scope name differs,
+ * and zeroDiffers when the zero differs by more than 0.001 yd.
+ */
+export function rigDiffsFromPrimary(lo: SavedLoadout, allRigs: SavedLoadout[]): RigDiffs {
+  const peers = allRigs.filter((r) => r.gunId === lo.gunId);
+  const primary = peers[0];
+  const hasPeers = peers.length > 1;
+  const none = { ammoDiffers: false, opticDiffers: false, zeroDiffers: false };
+  if (!primary || primary.id === lo.id) return { isPrimary: true, hasPeers, ...none };
+  return {
+    isPrimary: false,
+    hasPeers,
+    ammoDiffers: lo.loadId !== primary.loadId,
+    opticDiffers: opticKey(lo) !== opticKey(primary),
+    zeroDiffers: !(Math.abs(lo.zeroYd - primary.zeroYd) <= 0.001),
+  };
 }
 
 /**
@@ -100,7 +158,7 @@ export function currentSetupDraft(safe: SafeData, session: Pick<Session, "gunId"
   const scopeId = opticKind === "open" ? "" : (note?.scopeId ?? "");
   const scopeName = opticKind === "open" ? "" : (note?.scopeName ?? "");
   return {
-    name: suggestLoadoutName(gun, scopeName || undefined),
+    name: nextDefaultRigName(safe, gun),
     opticKind,
     scopeId,
     scopeName,
@@ -141,7 +199,7 @@ export function saveCurrentAsLoadout(safe: SafeData, session: Pick<Session, "gun
   const c = clampDraft(draft, check.gun);
   const loadout: SavedLoadout = {
     id: newLoadoutId(),
-    name: c.name || suggestLoadoutName(check.gun, c.scopeName) || "Loadout",
+    name: c.name || nextDefaultRigName(safe, check.gun),
     gunId: check.gun.id,
     loadId: check.load.id,
     ...(c.opticKind === "open" ? { opticKind: "open" } : {}),

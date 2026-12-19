@@ -2055,6 +2055,7 @@ select {
 .modal.start-prompt {
   z-index: 60;
   align-items: center;
+  overflow: hidden;
 }
 .start-continue {
   display: flex;
@@ -2096,6 +2097,15 @@ select {
   max-height: 50dvh;
   overflow: auto;
   margin: 10px 0;
+}
+/* Keep each launch choice at its full height so multi-line saved rig cards never squash and overlap; the list scrolls. */
+.start-list > *,
+.start-list.safe-rig-options > * {
+  flex-shrink: 0;
+}
+.start-list.safe-rig-options {
+  grid-auto-rows: max-content;
+  align-content: start;
 }
 .start-animal {
   display: flex;
@@ -2248,13 +2258,26 @@ select {
 .alt-rig-meta { display: grid; gap: 2px; font-size: 0.88rem; }
 .alt-rig-meta span { color: var(--muted); font-size: 0.82rem; }
 .alt-rig-btn { white-space: nowrap; }
-.start-wizard { max-height: 88vh; overflow-y: auto; display: grid; gap: 10px; }
+/* The launch card never grows past the space inside the overlay padding and the iPhone safe areas, so it scrolls
+   inside the card instead of being cut off at the screen edge. */
+.start-wizard {
+  box-sizing: border-box;
+  max-height: calc(100dvh - max(12px, var(--safe-top)) - max(12px, var(--safe-bottom)) - 12px);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  padding-bottom: calc(20px + var(--safe-bottom));
+}
 .wizard-step { margin: 0; font-size: 0.82rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--accent); }
 .wizard-gps-btn { width: 100%; }
 .wizard-region-list { display: grid; gap: 8px; }
 .wizard-section { display: grid; gap: 8px; padding-top: 6px; border-top: 1px solid var(--line); }
 .wizard-label { margin: 0; font-size: 0.84rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.03em; }
-.wizard-actions { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding-top: 8px; border-top: 1px solid var(--line); }
+.wizard-actions { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding-top: 8px; padding-bottom: 4px; border-top: 1px solid var(--line); }
+.wizard-actions > button { min-height: 44px; max-width: 100%; white-space: normal; }
 .start-animal.top-pick { border-color: var(--accent); }
 
 /* Unified My Safe + Rig > Firearm workflow (v1.5 r2) */
@@ -2303,3 +2326,28 @@ select {
 .start-rig-option { text-align: left; }
 .hold-shortcuts { display: flex; flex-wrap: wrap; gap: 8px; margin: -4px 0 2px; }
 .hold-shortcuts .hold-sight-in { min-height: 40px; max-width: 100%; white-space: normal; }
+
+/* v1.5: default rig numbering - Primary tag and bold differences from the primary rig (#1) */
+.rig-primary-tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--muted);
+  background: var(--card2);
+  vertical-align: middle;
+  white-space: nowrap;
+}
+strong.rig-diff {
+  font-weight: 800;
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 2px;
+}

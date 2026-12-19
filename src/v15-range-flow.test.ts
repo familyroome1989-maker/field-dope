@@ -79,7 +79,7 @@ describe("1. Range launch rig picker", () => {
     expect(app).toContain("rigOpticText(lo)");
     expect(app).toContain("rigZeroText(lo.zeroYd, distUnit)");
     expect(app).toContain("rigNameIncludesGun(lo.name, gun.name)");
-    const uses = app.match(/<SavedRigDetails safe=\{field\.safe\} lo=\{lo\} distUnit=\{field\.settings\.distUnit\} \/>/g) ?? [];
+    const uses = app.match(/<SavedRigDetails safe=\{field\.safe\} lo=\{lo\} distUnit=\{field\.settings\.distUnit\} allRigs=\{validLoadouts\} \/>/g) ?? [];
     expect(uses).toHaveLength(2);
     const hunting = app.slice(app.indexOf('step === "rig" ?'));
     expect(hunting).toContain("<SavedRigDetails");

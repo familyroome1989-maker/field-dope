@@ -5,7 +5,8 @@ import { useMemo, useState } from "react";
 import { CardPanel, GameScreen, HoldPanel, MorePanel, RigPanel, SheetProvider } from "./screens";
 import { CardIcon, GameIcon, HoldIcon, MoreIcon, RigIcon } from "./components/Icons";
 import { FieldProvider, pairState, useField, type TabId } from "./model";
-import { applyLoadout, checkLoadoutPair, rigNameIncludesGun, rigOpticText, rigZeroText } from "./loadouts";
+import { applyLoadout, checkLoadoutPair, rigDiffsFromPrimary, rigNameIncludesGun, rigOpticText, rigZeroText } from "./loadouts";
+import { PrimaryRigTag, RigPiece } from "./loadoutsPanel";
 import type { SafeData, SavedLoadout } from "./storage";
 import { HUNTING_REGIONS, detectOfflineRegion, isOutOfRegion } from "./regionDetect";
 import { topRecommendedGame } from "./huntingFlow";
@@ -87,16 +88,33 @@ function Shell() {
  * One saved rig as a launch choice, showing the rig name, the firearm (when the name does not already say it), the
  * ammo, the optic, and the zero, so near-match rigs that differ only by ammo, scope, or zero are easy to tell apart.
  */
-function SavedRigDetails({ safe, lo, distUnit }: { safe: SafeData; lo: SavedLoadout; distUnit: "yd" | "m" }) {
+function SavedRigDetails({
+  safe,
+  lo,
+  distUnit,
+  allRigs,
+}: {
+  safe: SafeData;
+  lo: SavedLoadout;
+  distUnit: "yd" | "m";
+  allRigs: SavedLoadout[];
+}) {
   const gun = libraryGuns(safe).find((g) => g.id === lo.gunId);
   const load = libraryLoads(safe).find((l) => l.id === lo.loadId);
+  const diffs = rigDiffsFromPrimary(lo, allRigs);
   return (
     <>
-      <span className="safe-rig-title">{lo.name}</span>
+      <span className="safe-rig-title">
+        {lo.name}
+        <PrimaryRigTag diffs={diffs} />
+      </span>
       {gun && !rigNameIncludesGun(lo.name, gun.name) ? <span className="safe-rig-detail">{(gun.custom ? "Custom · " : "") + gun.name}</span> : null}
-      <span className="safe-rig-detail">Ammo: {load ? load.name : "Missing ammo"}</span>
       <span className="safe-rig-detail">
-        {rigOpticText(lo)} · {rigZeroText(lo.zeroYd, distUnit)}
+        <RigPiece differs={diffs.ammoDiffers}>Ammo: {load ? load.name : "Missing ammo"}</RigPiece>
+      </span>
+      <span className="safe-rig-detail">
+        <RigPiece differs={diffs.opticDiffers}>{rigOpticText(lo)}</RigPiece> ·{" "}
+        <RigPiece differs={diffs.zeroDiffers}>{rigZeroText(lo.zeroYd, distUnit)}</RigPiece>
       </span>
     </>
   );
@@ -278,7 +296,7 @@ export function StartPrompt() {
                     field.answerStartPrompt();
                   }}
                 >
-                  <SavedRigDetails safe={field.safe} lo={lo} distUnit={field.settings.distUnit} />
+                  <SavedRigDetails safe={field.safe} lo={lo} distUnit={field.settings.distUnit} allRigs={validLoadouts} />
                 </button>
               ))}
             </div>
@@ -361,7 +379,7 @@ export function StartPrompt() {
                         setStep("game");
                       }}
                     >
-                      <SavedRigDetails safe={field.safe} lo={lo} distUnit={field.settings.distUnit} />
+                      <SavedRigDetails safe={field.safe} lo={lo} distUnit={field.settings.distUnit} allRigs={validLoadouts} />
                     </button>
                   ))}
                 </div>
