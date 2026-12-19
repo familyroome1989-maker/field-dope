@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 import { CardPanel, GameScreen, HoldPanel, MorePanel, RigPanel, SheetProvider } from "./screens";
 import { CardIcon, GameIcon, HoldIcon, MoreIcon, RigIcon } from "./components/Icons";
 import { FieldProvider, pairState, useField, type TabId } from "./model";
-import { applyLoadout, checkLoadoutPair, rigDiffsFromPrimary, rigNameIncludesGun, rigOpticText, rigZeroText } from "./loadouts";
+import { applyLoadout, checkLoadoutPair, clearGunOpticNote, rigDiffsFromPrimary, rigNameIncludesGun, rigOpticText, rigZeroText } from "./loadouts";
 import { PrimaryRigTag, RigPiece } from "./loadoutsPanel";
 import type { SafeData, SavedLoadout } from "./storage";
 import { HUNTING_REGIONS, detectOfflineRegion, isOutOfRegion } from "./regionDetect";
@@ -198,6 +198,15 @@ export function StartPrompt() {
     if (res.region) setRegionChoice(res.region);
   }
 
+  // Starting a fresh manual setup should not carry a previously loaded saved rig's optic/sight values.
+  function startFreshManual() {
+    const gunId = field.session.gunId;
+    if (gunId && (field.session.activeLoadoutId || field.settings.startup === "blank")) {
+      field.setSafe((prev) => clearGunOpticNote(prev, gunId));
+    }
+    field.setSession({ activeLoadoutId: null });
+  }
+
   function finishToApp(targetTab?: TabId, rigView?: "setup" | "safe") {
     field.setSession({
       region: regionChoice || "All",
@@ -308,6 +317,7 @@ export function StartPrompt() {
                 type="button"
                 className="ghost"
                 onClick={() => {
+                  startFreshManual();
                   field.setSession({ tab: "rig", rigView: "setup" });
                   field.answerStartPrompt();
                 }}
@@ -457,7 +467,10 @@ export function StartPrompt() {
               <button
                 type="button"
                 className="ghost reset"
-                onClick={() => finishToApp("rig", "setup")}
+                onClick={() => {
+                  startFreshManual();
+                  finishToApp("rig", "setup");
+                }}
               >
                 Manual setup on Rig &gt; Firearm
               </button>

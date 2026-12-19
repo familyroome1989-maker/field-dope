@@ -241,8 +241,60 @@ export function editLoadout(safe: SafeData, id: string, draft: LoadoutDraft, now
   return { ok: true, safe: { ...safe, loadouts: safe.loadouts.map((l) => (l.id === id ? next : l)) }, loadout: next };
 }
 
+/**
+ * Clears only the working optic/sight fields stored for a firearm (written when a saved rig was loaded).
+ * Saved muzzle velocity and plain notes are kept; the entry is dropped when nothing else is stored.
+ * Saved rigs are never changed.
+ */
+export function clearGunOpticNote(safe: SafeData, gunId: string): SafeData {
+  const note = safe.notes[gunId];
+  if (!gunId || !note) return safe;
+  const notes = { ...safe.notes };
+  if (!note.customMv && !note.notes) {
+    delete notes[gunId];
+  } else {
+    notes[gunId] = { ...note, opticKind: "scoped", scopeId: "", scopeName: "", sightHeightIn: "", zeroYd: "", clickValue: "", turretUnit: "" };
+  }
+  return { ...safe, notes };
+}
+
+export const clearOpticFromNote = clearGunOpticNote;
+
+function numEq(text: string | undefined, n: number): boolean {
+  const v = parseFloat(text ?? "");
+  return Number.isFinite(v) && Math.abs(v - n) <= 0.001;
+}
+
+/** True when the firearm's working note still holds the optic/sight values of this saved rig. */
+function noteMatchesRigOptic(note: GunNote | undefined, lo: SavedLoadout): boolean {
+  if (!note) return false;
+  const kind = note.opticKind === "open" ? "open" : "scoped";
+  const loKind = lo.opticKind === "open" ? "open" : "scoped";
+  if (kind !== loKind) return false;
+  if (loKind === "scoped" && !sameScope(lo, note)) return false;
+  return numEq(note.sightHeightIn, lo.sightHeightIn) && numEq(note.zeroYd, lo.zeroYd);
+}
+
 export function deleteLoadout(safe: SafeData, id: string): SafeData {
-  return safe.loadouts.some((l) => l.id === id) ? { ...safe, loadouts: safe.loadouts.filter((l) => l.id !== id) } : safe;
+  const lo = safe.loadouts.find((l) => l.id === id);
+  if (!lo) return safe;
+  const next: SafeData = { ...safe, loadouts: safe.loadouts.filter((l) => l.id !== id) };
+  const others = next.loadouts.filter((l) => l.gunId === lo.gunId);
+  // No saved rigs left for this firearm: its working optic copy is stale, so start fresh.
+  if (others.length === 0) return clearGunOpticNote(next, lo.gunId);
+  // Other rigs remain: only clear the working copy when it still matches the deleted rig and no remaining rig uses it.
+  const note = next.notes[lo.gunId];
+  if (noteMatchesRigOptic(note, lo) && !others.some((o) => noteMatchesRigOptic(note, o))) return clearGunOpticNote(next, lo.gunId);
+  return next;
+}
+
+/**
+ * True when deleting this saved rig should also clear the firearm and ammo selected on Rig > Firearm:
+ * it is the active rig, or no rig is active but the current firearm and ammo are exactly this rig's.
+ */
+export function deletedRigClearsSelection(session: Pick<Session, "gunId" | "loadId" | "activeLoadoutId">, lo: SavedLoadout): boolean {
+  if (session.activeLoadoutId === lo.id) return true;
+  return !session.activeLoadoutId && Boolean(lo.gunId) && session.gunId === lo.gunId && session.loadId === lo.loadId;
 }
 
 export type ApplyResult =

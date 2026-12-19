@@ -49,7 +49,7 @@ import {
   TABLE_STEPS,
   type SavedLoadout,
 } from "./storage";
-import { activeLoadout as findActiveLoadout } from "./loadouts";
+import { activeLoadout as findActiveLoadout, clearGunOpticNote } from "./loadouts";
 import {
   displayAlt,
   displayDist,
@@ -744,8 +744,11 @@ export function FieldProvider({ children }: { children: ReactNode }) {
     dopeOk,
     mpbrDetail,
     clearAll: () => {
-      setSessionState((prev) => ({ ...prev, ...clearedSelections(), sightRange: "", sightLow: "", sightRight: "" }));
-      setSafeState((prev) => clearedSafe(prev));
+      // Also drop the working optic/sight copy of the firearm being cleared so starting fresh is truly fresh.
+      // Saved rigs, saved muzzle velocity, and plain notes stay.
+      const clearedGunId = session.gunId;
+      setSessionState((prev) => ({ ...prev, ...clearedSelections(), sightRange: "", sightLow: "", sightRight: "", activeLoadoutId: null }));
+      setSafeState((prev) => (clearedGunId ? clearGunOpticNote(clearedSafe(prev), clearedGunId) : clearedSafe(prev)));
     },
     densityAlt,
     minExp,

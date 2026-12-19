@@ -8,6 +8,7 @@ import {
   applyLoadout,
   checkLoadoutPair,
   deleteLoadout,
+  deletedRigClearsSelection,
   editLoadout,
   gunPlatform,
   loadoutLabel,
@@ -596,7 +597,12 @@ export function SavedRigsSection() {
       return;
     }
     field.setSafe(deleteLoadout(safe, lo.id));
-    if (session.activeLoadoutId === lo.id) field.setSession({ activeLoadoutId: null });
+    if (deletedRigClearsSelection(session, lo)) {
+      // Deleting the rig in use also clears it from Rig > Firearm, so no extra "Clear all selections" is needed.
+      field.setSession({ gunId: "", loadId: "", activeLoadoutId: null });
+    } else if (session.activeLoadoutId === lo.id) {
+      field.setSession({ activeLoadoutId: null });
+    }
     setConfirmDelete(null);
     if (editingId === lo.id) {
       setEditingId(null);
