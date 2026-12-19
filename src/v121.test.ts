@@ -335,7 +335,7 @@ describe("1.2.1 reticle on Hold, today's animal warnings, Hunting today list", (
     seed({ myGameIds: [deer.id], caliber: ".350Leg" }, pair, { startup: "blank", gameList: "all" });
     expect(loadSafe().myGameIds).toEqual([deer.id]);
     expect(startupSafe({ startup: "blank" }, loadSafe()).myGameIds).toEqual([deer.id]);
-    expect(readFileSync("src/App.tsx", "utf8")).toContain('useState<"mode" | "region" | "rig" | "game">("mode")');
+    expect(readFileSync("src/App.tsx", "utf8")).toContain(`useState<"mode" | "range-rig" | "region" | "rig" | "game">("mode")`);
   });
 });
 

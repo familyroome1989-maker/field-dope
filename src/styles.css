@@ -2231,10 +2231,6 @@ select {
 .start-animal.top-pick { border-color: var(--accent); }
 
 /* Unified My Safe + Rig > Firearm workflow (v1.5 r2) */
-.quick-load-bar { padding-top: 12px; padding-bottom: 12px; }
-.quick-load-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
-.quick-load-head h2 { margin: 0; font-size: 0.95rem; }
-.quick-load-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .next-step-bar { padding-top: 12px; padding-bottom: 12px; }
 .setup-optic-box { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
 .save-to-safe-box { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
@@ -2265,8 +2261,7 @@ select {
 .save-match-note { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
 .loadout-card.focus-rig { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-/* v1.5: My Safe rig picker on Rig > Firearm, and near-match Quick-load chips */
-.quick-load-chips .chip { max-width: 100%; white-space: normal; text-align: left; overflow-wrap: anywhere; }
+/* v1.5: My Safe rig picker on Rig > Firearm */
 .safe-rig-picker { display: grid; gap: 8px; margin: 8px 0 4px; }
 .safe-rig-picker-head { margin: 4px 0 0; font-size: 0.85rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
 .safe-rig-options { display: grid; gap: 8px; }
@@ -2276,3 +2271,8 @@ select {
 .safe-rig-detail { font-size: 0.9rem; color: var(--muted); overflow-wrap: anywhere; }
 .safe-rig-current { margin: 0; }
 .safe-optic-managed { display: grid; gap: 8px; }
+
+/* v1.5: Range launch rig picker, saved rig details at launch, and Range Sight-in shortcut on Hold */
+.start-rig-option { text-align: left; }
+.hold-shortcuts { display: flex; flex-wrap: wrap; gap: 8px; margin: -4px 0 2px; }
+.hold-shortcuts .hold-sight-in { min-height: 40px; max-width: 100%; white-space: normal; }

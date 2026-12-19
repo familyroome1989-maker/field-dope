@@ -5,7 +5,8 @@ import { useMemo, useState } from "react";
 import { CardPanel, GameScreen, HoldPanel, MorePanel, RigPanel, SheetProvider } from "./screens";
 import { CardIcon, GameIcon, HoldIcon, MoreIcon, RigIcon } from "./components/Icons";
 import { FieldProvider, pairState, useField, type TabId } from "./model";
-import { applyLoadout, checkLoadoutPair, loadoutLabel } from "./loadouts";
+import { applyLoadout, checkLoadoutPair, rigNameIncludesGun, rigOpticText, rigZeroText } from "./loadouts";
+import type { SafeData, SavedLoadout } from "./storage";
 import { HUNTING_REGIONS, detectOfflineRegion, isOutOfRegion } from "./regionDetect";
 import { topRecommendedGame } from "./huntingFlow";
 import { effectiveOpticKind, isOpticComplete } from "./scopes";
@@ -83,6 +84,25 @@ function Shell() {
 }
 
 /**
+ * One saved rig as a launch choice, showing the rig name, the firearm (when the name does not already say it), the
+ * ammo, the optic, and the zero, so near-match rigs that differ only by ammo, scope, or zero are easy to tell apart.
+ */
+function SavedRigDetails({ safe, lo, distUnit }: { safe: SafeData; lo: SavedLoadout; distUnit: "yd" | "m" }) {
+  const gun = libraryGuns(safe).find((g) => g.id === lo.gunId);
+  const load = libraryLoads(safe).find((l) => l.id === lo.loadId);
+  return (
+    <>
+      <span className="safe-rig-title">{lo.name}</span>
+      {gun && !rigNameIncludesGun(lo.name, gun.name) ? <span className="safe-rig-detail">{(gun.custom ? "Custom · " : "") + gun.name}</span> : null}
+      <span className="safe-rig-detail">Ammo: {load ? load.name : "Missing ammo"}</span>
+      <span className="safe-rig-detail">
+        {rigOpticText(lo)} · {rigZeroText(lo.zeroYd, distUnit)}
+      </span>
+    </>
+  );
+}
+
+/**
  * Guided Start Blank flow:
  * Step 1: Range or Hunting.
  * For Hunting: Step 2 Region (offline GPS or manual) -> Step 3 Rig (Loadout, My Safe, or Manual) -> Step 4 Game (Top 3 for Region + Rig, plus manual override & Alternate Rig suggestion).
@@ -90,7 +110,7 @@ function Shell() {
  */
 export function StartPrompt() {
   const field = useField();
-  const [step, setStep] = useState<"mode" | "region" | "rig" | "game">("mode");
+  const [step, setStep] = useState<"mode" | "range-rig" | "region" | "rig" | "game">("mode");
   const [regionChoice, setRegionChoice] = useState<string>(field.session.region || "North America");
   const [gpsStatus, setGpsStatus] = useState<string | null>(null);
   const [gpsBusy, setGpsBusy] = useState(false);
@@ -191,6 +211,12 @@ export function StartPrompt() {
                 className="primary"
                 onClick={() => {
                   field.setSettings({ appMode: "range" });
+                  // With saved rigs in My Safe, offer a 1-tap rig picker; otherwise go straight to manual setup.
+                  if (validLoadouts.length > 0) {
+                    setRigError(null);
+                    setStep("range-rig");
+                    return;
+                  }
                   field.setSession({ tab: "rig", rigView: "setup" });
                   field.answerStartPrompt();
                 }}
@@ -206,6 +232,48 @@ export function StartPrompt() {
                 }}
               >
                 Hunting
+              </button>
+            </div>
+          </>
+        ) : step === "range-rig" ? (
+          <>
+            <h2 id="start-title">Choose your rig for the range</h2>
+            {rigError ? <p className="banner error" role="alert">{rigError}</p> : null}
+            <div className="start-list safe-rig-options" role="group" aria-label="Saved rigs in My Safe">
+              {validLoadouts.map((lo) => (
+                <button
+                  key={lo.id}
+                  type="button"
+                  className="safe-rig-option start-rig-option"
+                  onClick={() => {
+                    const res = applyLoadout(field.safe, field.session, lo.id);
+                    if (!res.ok) {
+                      setRigError(res.reason);
+                      return;
+                    }
+                    field.setSafe(res.safe);
+                    field.setSession({ ...res.session, tab: "hold" });
+                    setRigError(null);
+                    field.answerStartPrompt();
+                  }}
+                >
+                  <SavedRigDetails safe={field.safe} lo={lo} distUnit={field.settings.distUnit} />
+                </button>
+              ))}
+            </div>
+            <div className="wizard-actions">
+              <button type="button" className="ghost" onClick={() => setStep("mode")}>
+                Back
+              </button>
+              <button
+                type="button"
+                className="ghost"
+                onClick={() => {
+                  field.setSession({ tab: "rig", rigView: "setup" });
+                  field.answerStartPrompt();
+                }}
+              >
+                Build a manual setup
               </button>
             </div>
           </>
@@ -258,7 +326,7 @@ export function StartPrompt() {
                     <button
                       key={lo.id}
                       type="button"
-                      className="ghost start-animal"
+                      className="safe-rig-option start-rig-option"
                       onClick={() => {
                         const res = applyLoadout(field.safe, field.session, lo.id);
                         if (!res.ok) {
@@ -272,8 +340,7 @@ export function StartPrompt() {
                         setStep("game");
                       }}
                     >
-                      <span>{loadoutLabel(lo)}</span>
-                      <span className="hint">{lo.zeroYd} yd zero</span>
+                      <SavedRigDetails safe={field.safe} lo={lo} distUnit={field.settings.distUnit} />
                     </button>
                   ))}
                 </div>

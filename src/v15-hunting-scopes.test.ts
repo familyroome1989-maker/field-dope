@@ -341,12 +341,10 @@ describe("v1.5 unified My Safe, Rig tabs, Open sights, and Range flow", () => {
     expect(safeHtml).toContain("Range Pistol");
     expect(safeHtml).toContain("Open sights");
 
-    // Quick-load bar appears on Rig > Firearm when 1+ saved rigs exist
+    // The redundant Quick-load bar is gone from Rig > Firearm; saved rigs are picked in My Safe
     seedStorage(s2.safe, { gunId: rifle.id, loadId: rifleLoad.id, tab: "rig", rigView: "setup" }, { appMode: "range" });
     const setupHtml = renderPanel(RigPanel);
-    expect(setupHtml).toContain("Quick-load from My Safe");
-    expect(setupHtml).toContain("Whitetail 308");
-    expect(setupHtml).toContain("Range Pistol");
+    expect(setupHtml).not.toContain("Quick-load from My Safe");
   });
 
   it("shows next-step buttons on Rig > Firearm for valid pairs and hides them for blocked pairs", () => {

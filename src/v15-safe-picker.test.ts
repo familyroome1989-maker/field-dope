@@ -7,7 +7,6 @@ import { applyLoadout, quickLoadChipLabels, safeRigChoices, saveCurrentAsLoadout
 import { FieldProvider } from "./model";
 import { SheetProvider } from "./screens";
 import { NoteFields, SafePanel, SetupPanel } from "./panels";
-import { QuickLoadBar } from "./loadoutsPanel";
 
 const data = new Map<string, string>();
 function stub() {
@@ -141,10 +140,7 @@ describe("Quick-load chip near-match details", () => {
     const metric = quickLoadChipLabels(s2, s2.loadouts, "m");
     expect(metric.get(ids[6])).toContain("m zero");
 
-    seed(s2, { gunId: "", loadId: "" });
-    const html = render(QuickLoadBar);
-    expect(html).toContain("200 yd zero");
-    expect(html).toContain(loadsA[0].name);
+
   });
 
   it("adds the firearm when different firearms share a rig name", () => {

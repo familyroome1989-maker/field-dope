@@ -3,7 +3,7 @@ import { fmt, muzzleEnergy, nearZeroYd, relativeWindFrom, turretClicks } from ".
 import { isTargetOnlyLoad } from "./ballistics/expansion";
 import { rowsForGameList, todayWarning } from "./ballistics/suitability";
 import { useField, type CardView, type RigView } from "./model";
-import { LoadoutChip, QuickLoadBar } from "./loadoutsPanel";
+import { LoadoutChip } from "./loadoutsPanel";
 import { effectiveOpticKind } from "./scopes";
 import {
   ChartTool,
@@ -323,10 +323,18 @@ function DistanceHero() {
 
 export function HoldPanel() {
   const field = useField();
+  const { gun, load, settings } = field;
   const state = useHoldState();
   return (
     <>
       <RigStrip />
+      {settings.appMode === "range" && gun && load ? (
+        <div className="hold-shortcuts">
+          <button type="button" className="ghost small hold-sight-in" onClick={() => field.setSession({ tab: "rig", rigView: "sight" })}>
+            Sight-in
+          </button>
+        </div>
+      ) : null}
       <PairNotice />
       <OpticDefaultsNotice />
       {state === "pick-gun" || state === "pick-load" ? <PickPrompt state={state} /> : null}
@@ -551,7 +559,6 @@ export function RigPanel() {
       />
       {view === "setup" ? (
         <>
-          <QuickLoadBar />
           {field.activeLoadout ? null : <LoadoutChip />}
           <SetupPanel />
           {validPair ? (

@@ -12,7 +12,6 @@ import {
   gunPlatform,
   loadoutLabel,
   matchesSavedLoadout,
-  quickLoadChipLabels,
   rigNameIncludesGun,
   rigOpticText,
   rigZeroText,
@@ -226,6 +225,10 @@ export function ActiveSavedRigCard({ notices }: { notices?: ReactNode }) {
     requestSavedRigFocus(lo.id);
     field.setSession({ tab: "rig", rigView: "safe" });
   };
+  const switchRig = () => {
+    if (locked) return;
+    field.setSession({ tab: "rig", rigView: "safe" });
+  };
   const tryManual = () => {
     if (locked) return;
     // Keep the firearm, ammo, and note values; only stop treating this as the saved rig.
@@ -270,64 +273,14 @@ export function ActiveSavedRigCard({ notices }: { notices?: ReactNode }) {
         <button type="button" className="primary" onClick={editInSafe}>
           Edit in My Safe
         </button>
+        <button type="button" className="ghost" onClick={switchRig} disabled={locked}>
+          Switch rig
+        </button>
         <button type="button" className="ghost" onClick={tryManual} disabled={locked}>
           Try a manual change
         </button>
       </div>
-      {locked ? <p className="hint" role="note">Field lock is on. Unlock to try a manual change.</p> : null}
-    </section>
-  );
-}
-
-/** Compact 1-tap quick-load bar at the top of Rig > Firearm when the user has 1+ valid saved rigs in My Safe. */
-export function QuickLoadBar() {
-  const field = useField();
-  const { safe, session, settings } = field;
-  const [notice, setNotice] = useState<string | null>(null);
-  const locked = settings.lockFirearm;
-  const validRigs = safe.loadouts.filter((lo) => checkLoadoutPair(safe, lo.gunId, lo.loadId).ok);
-  if (validRigs.length === 0) return null;
-  const chipLabels = quickLoadChipLabels(safe, validRigs, settings.distUnit);
-
-  const loadOne = (lo: SavedLoadout) => {
-    if (locked) return;
-    const res = applyLoadout(safe, session, lo.id);
-    if (!res.ok) {
-      setNotice(res.reason);
-      return;
-    }
-    field.setSafe(res.safe);
-    field.setSession(res.session);
-    setNotice(null);
-  };
-
-  return (
-    <section className="card quick-load-bar" aria-label="Quick-load from My Safe">
-      <div className="quick-load-head">
-        <h2>Quick-load from My Safe</h2>
-        <button type="button" className="ghost small" onClick={() => field.setSession({ rigView: "safe" })}>
-          Manage in My Safe
-        </button>
-      </div>
-      <div className="quick-load-chips">
-        {validRigs.map((lo) => {
-          const active = field.activeLoadout?.id === lo.id;
-          const label = chipLabels.get(lo.id) ?? loadoutLabel(lo);
-          return (
-            <button
-              key={lo.id}
-              type="button"
-              className={active ? "chip seg-on" : "chip"}
-              aria-pressed={active}
-              disabled={locked}
-              onClick={() => loadOne(lo)}
-            >
-              {label}
-            </button>
-          );
-        })}
-      </div>
-      {notice ? <p className="rule std" role="alert">{notice}</p> : null}
+      {locked ? <p className="hint" role="note">Field lock is on. Unlock to switch rigs or try a manual change.</p> : null}
     </section>
   );
 }
@@ -613,8 +566,8 @@ export function SavedRigsSection() {
       return;
     }
     field.setSafe(res.safe);
-    field.setSession(res.session);
-    setBanner({ tone: "info", text: 'Loaded "' + lo.name + '".' });
+    // Go straight to Hold instead of leaving the user on the My Safe management screen.
+    field.setSession({ ...res.session, tab: "hold" });
   };
 
   function remove(lo: SavedLoadout) {

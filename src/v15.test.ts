@@ -387,7 +387,7 @@ describe("1.5 read-only saved rig and conditional Save to My Safe", () => {
     return r;
   }
 
-  it("shows a read-only Active Saved Rig card with Edit in My Safe and Try a manual change, and no Save to My Safe", () => {
+  it("shows a read-only Active Saved Rig card with Edit in My Safe, Switch rig, and Try a manual change, and no Save to My Safe", () => {
     const saved = savedRig({ notes: "cold bore" });
     const safe = { ...saved.safe, notes: { [modernGun.id]: rigNote } };
     seed(safe, { gunId: modernGun.id, loadId: modernLoad.id, tab: "rig", rigView: "setup", activeLoadoutId: saved.loadout.id }, { appMode: "range" });
@@ -406,8 +406,9 @@ describe("1.5 read-only saved rig and conditional Save to My Safe", () => {
     expect(html).not.toContain('aria-label="Clear firearm"');
     expect(html).not.toContain("Optic &amp; sight setup");
     expect(html).not.toContain("Quick zero");
-    // Quick-load, next steps, and conditions stay
-    expect(html).toContain("Quick-load from My Safe");
+    // No redundant Quick-load bar; Switch rig, next steps, and conditions stay
+    expect(html).not.toContain("Quick-load from My Safe");
+    expect(html).toContain(">Switch rig</button>");
     expect(html).toContain("Go to Hold");
     expect(html).toContain(">DOPE Card</button>");
     expect(html).toContain("Wind and conditions");
