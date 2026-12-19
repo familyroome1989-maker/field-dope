@@ -146,6 +146,12 @@ async function readPosition(offline: boolean): Promise<GeolocationPosition> {
   return readWebPosition(offline);
 }
 
+/** Reads coarse on-device GPS coordinates only. Makes zero network calls. */
+export async function readGpsCoordinates(): Promise<{ latitude: number; longitude: number }> {
+  const pos = await readPosition(true);
+  return { latitude: pos.coords.latitude, longitude: pos.coords.longitude };
+}
+
 /** Sea-level pressure from a station (surface) pressure, undoing the standard-atmosphere lapse. */
 export function seaLevelFromSurface(surfaceInHg: number, altFt: number): number {
   const factor = Math.pow(1 - 0.0000068756 * altFt, 5.2559);

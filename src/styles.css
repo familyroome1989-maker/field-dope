@@ -2201,3 +2201,28 @@ select {
   padding-top: 4px;
   border-top: 1px dashed var(--line);
 }
+
+/* v1.5 Optic picker, accuracy defaults banner, guided hunting wizard, and alternate rig card */
+.optic-picker { display: grid; gap: 10px; margin-bottom: 10px; }
+.optic-spec-line { margin: 0; font-size: 0.85rem; }
+.optic-status { padding: 8px 10px; border-radius: 10px; font-size: 0.88rem; font-weight: 600; margin: 6px 0; }
+.optic-status.ok { background: var(--good-bg); color: var(--good); }
+.optic-status.warn { background: var(--warn-bg); color: var(--warn); border: 1px solid var(--warn-line); }
+.optic-defaults-banner { margin: 8px 0; font-size: 0.9rem; }
+.link-btn { background: none; border: 0; padding: 0; color: var(--accent); font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; display: inline; }
+.region-flag { margin: 8px 0; }
+.alt-rig-card { background: var(--card2); border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin: 10px 0; display: grid; gap: 8px; }
+.alt-rig-headline { margin: 0; font-size: 0.92rem; line-height: 1.35; }
+.alt-rig-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.alt-rig-item { display: flex; justify-content: space-between; align-items: center; gap: 8px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; flex-wrap: wrap; }
+.alt-rig-meta { display: grid; gap: 2px; font-size: 0.88rem; }
+.alt-rig-meta span { color: var(--muted); font-size: 0.82rem; }
+.alt-rig-btn { white-space: nowrap; }
+.start-wizard { max-height: 88vh; overflow-y: auto; display: grid; gap: 10px; }
+.wizard-step { margin: 0; font-size: 0.82rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--accent); }
+.wizard-gps-btn { width: 100%; }
+.wizard-region-list { display: grid; gap: 8px; }
+.wizard-section { display: grid; gap: 8px; padding-top: 6px; border-top: 1px solid var(--line); }
+.wizard-label { margin: 0; font-size: 0.84rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.03em; }
+.wizard-actions { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding-top: 8px; border-top: 1px solid var(--line); }
+.start-animal.top-pick { border-color: var(--accent); }

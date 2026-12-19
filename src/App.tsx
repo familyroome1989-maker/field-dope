@@ -1,10 +1,16 @@
 import { PocketCard, gameMatchesSearch } from "./panels";
-import { GAME } from "./ballistics/catalog";
+import { GAME, compatibleLoads, libraryGuns, libraryLoads } from "./ballistics/catalog";
 import { TextField } from "./components/Clear";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { CardPanel, GameScreen, HoldPanel, MorePanel, RigPanel, SheetProvider } from "./screens";
 import { CardIcon, GameIcon, HoldIcon, MoreIcon, RigIcon } from "./components/Icons";
-import { FieldProvider, useField, type TabId } from "./model";
+import { FieldProvider, pairState, useField, type TabId } from "./model";
+import { applyLoadout, checkLoadoutPair, loadoutLabel } from "./loadouts";
+import { HUNTING_REGIONS, detectOfflineRegion, isOutOfRegion } from "./regionDetect";
+import { topRecommendedGame } from "./huntingFlow";
+import { effectiveOpticKind, isOpticComplete } from "./scopes";
+import { AlternateRigCard, OutOfRegionNotice } from "./components/HuntingNotices";
+import { headwindFps, relativeWindFrom } from "./ballistics/solver";
 import type { ReactNode } from "react";
 
 /** The five tabs. Every older screen lives under one of these (see NAV_MAP in storage.ts). */
@@ -76,56 +82,378 @@ function Shell() {
   );
 }
 
-/** Start blank: ask range or hunting, then (for hunting) which one animal is hunted today. */
+/**
+ * Guided Start Blank flow:
+ * Step 1: Range or Hunting.
+ * For Hunting: Step 2 Region (offline GPS or manual) -> Step 3 Rig (Loadout, My Safe, or Manual) -> Step 4 Game (Top 3 for Region + Rig, plus manual override & Alternate Rig suggestion).
+ * Every Hunting step is skippable so the user is never trapped.
+ */
 export function StartPrompt() {
   const field = useField();
-  const [step, setStep] = useState<"mode" | "game">("mode");
-  const [list, setList] = useState<"mine" | "all">(field.safe.myGameIds.length > 0 ? "mine" : "all");
+  const [step, setStep] = useState<"mode" | "region" | "rig" | "game">("mode");
+  const [regionChoice, setRegionChoice] = useState<string>(field.session.region || "North America");
+  const [gpsStatus, setGpsStatus] = useState<string | null>(null);
+  const [gpsBusy, setGpsBusy] = useState(false);
+
+  // Step 3 (Rig) state
+  const [safeGunId, setSafeGunId] = useState<string>("");
+  const [safeLoadId, setSafeLoadId] = useState<string>("");
+  const [rigError, setRigError] = useState<string | null>(null);
+
+  // Step 4 (Game) state
+  const [showAllRegions, setShowAllRegions] = useState(false);
   const [search, setSearch] = useState("");
-  const pool = list === "mine" ? GAME.filter((g) => field.safe.myGameIds.includes(g.id)) : GAME;
-  const shown = pool.filter((g) => gameMatchesSearch(g.name, search)).sort((a, b) => a.name.localeCompare(b.name));
-  const hasMine = field.safe.myGameIds.length > 0;
+  const [pickedGameId, setPickedGameId] = useState<string>("");
+
+  const allGuns = useMemo(() => libraryGuns(field.safe), [field.safe]);
+  const allLoads = useMemo(() => libraryLoads(field.safe), [field.safe]);
+  const safeGuns = useMemo(() => allGuns.filter((g) => field.safe.ownedIds.includes(g.id)), [allGuns, field.safe.ownedIds]);
+  const validLoadouts = useMemo(
+    () => field.safe.loadouts.filter((lo) => checkLoadoutPair(field.safe, lo.gunId, lo.loadId).ok),
+    [field.safe],
+  );
+
+  const selectedSafeGun = safeGuns.find((g) => g.id === safeGunId) ?? null;
+  const safeCompatibleLoads = useMemo(() => {
+    if (!selectedSafeGun) return [];
+    const note = field.safe.notes[selectedSafeGun.id];
+    return compatibleLoads(selectedSafeGun, allLoads).filter((l) => pairState(selectedSafeGun, l, field.safe, note).ok);
+  }, [selectedSafeGun, allLoads, field.safe]);
+
+  const headFps = headwindFps(field.windMph, relativeWindFrom(field.session.shootingDeg, field.session.windFromDeg));
+  const cond = useMemo(
+    () => ({
+      tempF: field.tempF,
+      altFt: field.altFt,
+      pressureInHg: field.pressure,
+      inclineDeg: field.incline,
+      humidity: field.humidity,
+      headFps,
+    }),
+    [field.tempF, field.altFt, field.pressure, field.incline, field.humidity, headFps],
+  );
+
+  const top3 = useMemo(
+    () => topRecommendedGame(field.gun, field.load, regionChoice, field.safe, cond, 3),
+    [field.gun, field.load, regionChoice, field.safe, cond],
+  );
+
+  const otherPool = useMemo(() => {
+    const base = !showAllRegions && regionChoice !== "All" ? GAME.filter((g) => g.region === regionChoice) : GAME;
+    return base.filter((g) => gameMatchesSearch(g.name, search)).sort((a, b) => a.name.localeCompare(b.name));
+  }, [showAllRegions, regionChoice, search]);
+
+  const pickedGame = GAME.find((g) => g.id === pickedGameId) ?? null;
+
+  async function runOfflineGps() {
+    setGpsBusy(true);
+    setGpsStatus("Checking on-device GPS…");
+    const res = await detectOfflineRegion();
+    setGpsBusy(false);
+    setGpsStatus(res.note);
+    if (res.region) setRegionChoice(res.region);
+  }
+
+  function finishToApp(targetTab?: TabId, rigView?: "setup" | "safe" | "loadouts") {
+    field.setSession({
+      region: regionChoice || "All",
+      ...(pickedGameId ? { targetGameId: pickedGameId } : {}),
+      ...(targetTab ? { tab: targetTab } : { tab: field.session.gunId && field.session.loadId ? "hold" : "rig" }),
+      ...(rigView ? { rigView } : {}),
+    });
+    field.answerStartPrompt();
+  }
+
+  function pickGameAndFinish(gameId: string) {
+    const game = GAME.find((g) => g.id === gameId);
+    if (!game) return;
+    const isTop = top3.some((t) => t.game.id === gameId);
+    const outRegion = isOutOfRegion(regionChoice, game.region);
+    field.setSession({ targetGameId: gameId, region: regionChoice || "All" });
+    if (isTop && !outRegion) {
+      field.setSession({ tab: field.session.gunId && field.session.loadId ? "hold" : "rig" });
+      field.answerStartPrompt();
+    } else {
+      // Let the user see any out-of-region flag or alternate-rig suggestion before continuing
+      setPickedGameId(gameId);
+    }
+  }
+
   return (
     <div className="modal start-prompt">
-      <div className="modal-card" role="dialog" aria-modal="true" aria-labelledby="start-title">
+      <div className="modal-card start-wizard" role="dialog" aria-modal="true" aria-labelledby="start-title">
         {step === "mode" ? (
           <>
             <h2 id="start-title">Going to the range or hunting today?</h2>
             <div className="start-choices">
-              <button type="button" className="primary" onClick={() => {
-                field.setSettings({ appMode: "range" });
-                field.setSession({ tab: "rig", rigView: "setup" });
-                field.answerStartPrompt();
-              }}>Range</button>
-              <button type="button" className="primary" onClick={() => {
-                field.setSettings({ appMode: "hunting" });
-                setStep("game");
-              }}>Hunting</button>
+              <button
+                type="button"
+                className="primary"
+                onClick={() => {
+                  field.setSettings({ appMode: "range" });
+                  field.setSession({ tab: "rig", rigView: "setup" });
+                  field.answerStartPrompt();
+                }}
+              >
+                Range
+              </button>
+              <button
+                type="button"
+                className="primary"
+                onClick={() => {
+                  field.setSettings({ appMode: "hunting" });
+                  setStep("region");
+                }}
+              >
+                Hunting
+              </button>
+            </div>
+          </>
+        ) : step === "region" ? (
+          <>
+            <p className="wizard-step">Step 1 of 3 · Region</p>
+            <h2 id="start-title">Where are you hunting today?</h2>
+            <button type="button" className="ghost wizard-gps-btn" disabled={gpsBusy} onClick={runOfflineGps}>
+              {gpsBusy ? "Checking GPS…" : "Use on-device GPS region"}
+            </button>
+            {gpsStatus ? <p className="hint">{gpsStatus}</p> : null}
+            <div className="wizard-region-list" role="radiogroup" aria-label="Hunting region">
+              {[...HUNTING_REGIONS, "All"].map((reg) => (
+                <button
+                  key={reg}
+                  type="button"
+                  className={regionChoice === reg ? "seg-on" : "ghost"}
+                  onClick={() => setRegionChoice(reg)}
+                >
+                  {reg === "All" ? "All regions" : reg}
+                </button>
+              ))}
+            </div>
+            <div className="wizard-actions">
+              <button type="button" className="ghost" onClick={() => setStep("mode")}>Back</button>
+              <button type="button" className="ghost" onClick={() => finishToApp("rig", "setup")}>Skip</button>
+              <button
+                type="button"
+                className="primary"
+                onClick={() => {
+                  field.setSession({ region: regionChoice || "All" });
+                  setStep("rig");
+                }}
+              >
+                Next: Rig
+              </button>
+            </div>
+          </>
+        ) : step === "rig" ? (
+          <>
+            <p className="wizard-step">Step 2 of 3 · Rig ({regionChoice === "All" ? "All regions" : regionChoice})</p>
+            <h2 id="start-title">Choose your rig</h2>
+            {rigError ? <p className="banner error" role="alert">{rigError}</p> : null}
+
+            {validLoadouts.length > 0 ? (
+              <div className="wizard-section">
+                <p className="wizard-label">Saved Loadouts</p>
+                <div className="start-list">
+                  {validLoadouts.map((lo) => (
+                    <button
+                      key={lo.id}
+                      type="button"
+                      className="ghost start-animal"
+                      onClick={() => {
+                        const res = applyLoadout(field.safe, field.session, lo.id);
+                        if (!res.ok) {
+                          setRigError(res.reason);
+                          return;
+                        }
+                        field.setSafe(res.safe);
+                        field.setSession({ ...res.session, region: regionChoice || "All" });
+                        setRigError(null);
+                        setPickedGameId("");
+                        setStep("game");
+                      }}
+                    >
+                      <span>{loadoutLabel(lo)}</span>
+                      <span className="hint">{lo.zeroYd} yd zero</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+
+            {safeGuns.length > 0 ? (
+              <div className="wizard-section">
+                <p className="wizard-label">From My Safe</p>
+                <label className="field">
+                  <span>Firearm</span>
+                  <select
+                    value={safeGunId}
+                    onChange={(e) => {
+                      setSafeGunId(e.target.value);
+                      setSafeLoadId("");
+                      setRigError(null);
+                    }}
+                  >
+                    <option value="">Choose from My Safe…</option>
+                    {safeGuns.map((g) => {
+                      const note = field.safe.notes[g.id];
+                      const kind = effectiveOpticKind(note);
+                      const tag = isOpticComplete(note)
+                        ? kind === "open"
+                          ? "Open sights"
+                          : note?.scopeName || "Scoped"
+                        : "Optic specs incomplete";
+                      return (
+                        <option key={g.id} value={g.id}>
+                          {g.name} ({g.cal}) — {tag}
+                        </option>
+                      );
+                    })}
+                  </select>
+                </label>
+
+                {selectedSafeGun ? (
+                  <label className="field">
+                    <span>Ammo</span>
+                    <select value={safeLoadId} onChange={(e) => setSafeLoadId(e.target.value)}>
+                      <option value="">Choose compatible ammo…</option>
+                      {safeCompatibleLoads.map((l) => (
+                        <option key={l.id} value={l.id}>
+                          {l.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ) : null}
+
+                {selectedSafeGun && safeLoadId ? (
+                  <button
+                    type="button"
+                    className="primary reset"
+                    onClick={() => {
+                      field.setSession({
+                        gunId: selectedSafeGun.id,
+                        loadId: safeLoadId,
+                        activeLoadoutId: null,
+                        region: regionChoice || "All",
+                      });
+                      setPickedGameId("");
+                      setStep("game");
+                    }}
+                  >
+                    Use this rig &amp; see Top 3 game
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
+
+            <div className="wizard-section">
+              <p className="wizard-label">Or enter manually</p>
+              <button
+                type="button"
+                className="ghost reset"
+                onClick={() => finishToApp("rig", "setup")}
+              >
+                Manual setup on Rig &gt; Firearm
+              </button>
+              <p className="hint">Manual setups can move forward with default sight/optic values (labeled clearly on Hold and Card).</p>
+            </div>
+
+            <div className="wizard-actions">
+              <button type="button" className="ghost" onClick={() => setStep("region")}>Back</button>
+              <button type="button" className="ghost" onClick={() => finishToApp("rig", "setup")}>Skip</button>
             </div>
           </>
         ) : (
           <>
-            <h2 id="start-title">What are you hunting today?</h2>
-            {hasMine ? (
-              <div className="lib-row" role="group" aria-label="Game list">
-                <button type="button" className={list === "all" ? "seg-on" : "ghost"} onClick={() => setList("all")}>Full Game Library</button>
-                <button type="button" className={list === "mine" ? "seg-on" : "ghost"} onClick={() => setList("mine")}>My Game</button>
+            <p className="wizard-step">Step 3 of 3 · Game ({regionChoice === "All" ? "All regions" : regionChoice})</p>
+            <h2 id="start-title">Recommended game for your rig</h2>
+            {field.gun && field.load ? (
+              <p className="hint">
+                Rig: {field.gun.name} ({field.gun.cal}) · {field.load.name}
+              </p>
+            ) : null}
+
+            {top3.length > 0 ? (
+              <div className="wizard-section">
+                <p className="wizard-label">Top {top3.length} ethical matches</p>
+                <div className="start-list">
+                  {top3.map(({ game, row }, idx) => (
+                    <button
+                      key={game.id}
+                      type="button"
+                      className="ghost start-animal top-pick"
+                      onClick={() => pickGameAndFinish(game.id)}
+                    >
+                      <span>
+                        <strong>#{idx + 1} {game.name}</strong>
+                      </span>
+                      <span className="hint">{row.band} · {game.vitalZoneIn} in vital</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <p className="rule caution">
+                No ethically rated game matches this rig in {regionChoice === "All" ? "the catalog" : regionChoice}. Pick an animal below to see alternate rig recommendations.
+              </p>
+            )}
+
+            {pickedGame ? (
+              <div className="wizard-section">
+                <OutOfRegionNotice
+                  selectedRegion={regionChoice}
+                  animalName={pickedGame.name}
+                  animalRegion={pickedGame.region}
+                />
+                <AlternateRigCard onPicked={() => setPickedGameId("")} />
+                <button
+                  type="button"
+                  className="primary reset"
+                  onClick={() => finishToApp("hold")}
+                >
+                  Continue with {pickedGame.name}
+                </button>
               </div>
             ) : null}
-            <TextField type="search" label="Search game" value={search} placeholder="e.g. deer" onChange={setSearch} />
-            <div className="start-list">
-              {shown.map((g) => (
-                <button key={g.id} type="button" className="ghost start-animal" onClick={() => {
-                  field.setSession({ targetGameId: g.id, tab: field.session.gunId ? "hold" : "rig" });
-                  field.answerStartPrompt();
-                }}>
-                  <span>{g.name}</span>
-                  <span className="hint">{g.vitalZoneIn} in vital</span>
+
+            <div className="wizard-section">
+              <div className="lib-row" role="group" aria-label="Game region filter">
+                <button type="button" className={!showAllRegions ? "seg-on" : "ghost"} onClick={() => setShowAllRegions(false)}>
+                  {regionChoice === "All" ? "All regions" : "In " + regionChoice}
                 </button>
-              ))}
-              {shown.length === 0 ? <p className="hint">No game matches "{search.trim()}".</p> : null}
+                {regionChoice !== "All" ? (
+                  <button type="button" className={showAllRegions ? "seg-on" : "ghost"} onClick={() => setShowAllRegions(true)}>
+                    All regions (override)
+                  </button>
+                ) : null}
+              </div>
+              <TextField type="search" label="Choose another animal" value={search} placeholder="e.g. deer, elk" onChange={setSearch} />
+              <div className="start-list">
+                {otherPool.map((g) => {
+                  const out = isOutOfRegion(regionChoice, g.region);
+                  return (
+                    <button
+                      key={g.id}
+                      type="button"
+                      className={pickedGameId === g.id ? "seg-on start-animal" : "ghost start-animal"}
+                      onClick={() => pickGameAndFinish(g.id)}
+                    >
+                      <span>
+                        {g.name}
+                        {out ? " (Outside region)" : ""}
+                      </span>
+                      <span className="hint">{g.vitalZoneIn} in vital</span>
+                    </button>
+                  );
+                })}
+                {otherPool.length === 0 ? <p className="hint">No game matches "{search.trim()}".</p> : null}
+              </div>
             </div>
-            <button type="button" className="ghost" onClick={() => setStep("mode")}>Back</button>
+
+            <div className="wizard-actions">
+              <button type="button" className="ghost" onClick={() => { setPickedGameId(""); setStep("rig"); }}>Back</button>
+              <button type="button" className="ghost" onClick={() => finishToApp()}>Skip for now</button>
+            </div>
           </>
         )}
       </div>

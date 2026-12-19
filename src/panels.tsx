@@ -21,6 +21,9 @@ import { TABLE_RANGES, TABLE_STEPS, type ThemeChoice, newCustomId, sanitizeCusto
 import { altLabel, displayAlt, displayDist, displayDrop, displayPressure, displayTemp, displayWind, distLabel, dropLabel, parseDrop, parseAlt, parseDist, parsePressure, parseTemp, parseWind, pressureLabel, tempLabel, windLabel } from "./units";
 import { FieldError, loadFieldConditions } from "./weather";
 import { guidedCompare, guidedSetup, guidedSight } from "./loadouts";
+import { ScopePicker } from "./components/ScopePicker";
+import { AlternateRigCard, OutOfRegionNotice } from "./components/HuntingNotices";
+import { effectiveOpticKind, opticMissingFields } from "./scopes";
 
 export function speedTag(safe: SafeData, gun: Gun, load: Load, tempF: number): string {
   const saved = pairChrono(safe, gun.id, load.id, safe.notes[gun.id]);
@@ -959,6 +962,13 @@ export function GamePanel() {
     return (
       <section className="card" aria-labelledby="game-heading">
         <h2 id="game-heading">Game</h2>
+        <HuntingTodayPicker />
+        {field.targetGame ? (
+          <>
+            <OutOfRegionNotice selectedRegion={session.region} animalName={field.targetGame.name} animalRegion={field.targetGame.region} />
+            <AlternateRigCard />
+          </>
+        ) : null}
         <article className="species all">
           <div className="species-top">
             <strong>Paper and steel targets</strong>
@@ -992,6 +1002,12 @@ export function GamePanel() {
     <section className="card" aria-labelledby="game-heading">
       <h2 id="game-heading">Game</h2>
       <HuntingTodayPicker />
+      {field.targetGame ? (
+        <>
+          <OutOfRegionNotice selectedRegion={session.region} animalName={field.targetGame.name} animalRegion={field.targetGame.region} />
+          <AlternateRigCard />
+        </>
+      ) : null}
       <div className="lib-row" role="group" aria-label="Game library">
         <button type="button" className={settings.gameList === "all" ? "seg-on" : "ghost"} onClick={() => field.setSettings({ gameList: "all" })}>
           Full Game Library
@@ -1280,54 +1296,127 @@ function NoteFields({
   locked?: boolean;
 }) {
   const field = useField();
-  const current = note ?? emptyNote();
+  const base = note ?? emptyNote();
+  const [draft, setDraft] = useState<GunNote>(() => ({
+    ...emptyNote(),
+    ...base,
+    opticKind: effectiveOpticKind(base),
+    turretUnit: base.turretUnit || catalogUnit,
+  }));
+  const [savedMsg, setSavedMsg] = useState<string | null>(null);
+  const [saveErr, setSaveErr] = useState<string | null>(null);
+
+  const patchDraft = (p: Partial<GunNote>) => {
+    setSavedMsg(null);
+    setSaveErr(null);
+    setDraft((prev) => ({ ...prev, ...p }));
+  };
+
+  const opticKind = effectiveOpticKind(draft);
+  const missing = opticMissingFields(draft);
+
+  const commitOptic = () => {
+    if (locked) return;
+    const req = opticMissingFields(draft);
+    if (req.length > 0) {
+      setSaveErr("Complete required fields before saving to My Safe: " + req.join(", ") + ".");
+      setSavedMsg(null);
+      return;
+    }
+    field.updateNote(gunId, draft);
+    setSaveErr(null);
+    setSavedMsg("Saved optic and zero setup.");
+  };
+
   return (
-    <div>
-      <label className="field">
-        <span>Zero (yd, blank uses {catalogZero})</span>
-        <InputRow label="zero" show={current.zeroYd !== ""} disabled={locked} onClear={() => field.updateNote(gunId, { zeroYd: "" })}><input inputMode="decimal" value={current.zeroYd} disabled={locked} onChange={(e) => field.updateNote(gunId, { zeroYd: e.target.value })} /></InputRow>
-      </label>
+    <div className="safe-optic-form">
+      <ScopePicker
+        opticKind={opticKind}
+        scopeId={draft.scopeId ?? ""}
+        scopeName={draft.scopeName ?? ""}
+        preferredAdjUnit={field.settings.adjUnit}
+        locked={locked}
+        onChange={(sel) =>
+          patchDraft({
+            opticKind: sel.opticKind,
+            scopeId: sel.scopeId,
+            scopeName: sel.scopeName,
+            ...(sel.turretUnit ? { turretUnit: sel.turretUnit } : {}),
+            ...(sel.clickSize != null ? { clickValue: String(sel.clickSize) } : {}),
+          })
+        }
+      />
+
       <div className="split">
         <label className="field">
-          <span>Sight height (in, blank uses {catalogSh})</span>
-          <InputRow label="sight height" show={current.sightHeightIn !== ""} disabled={locked} onClear={() => field.updateNote(gunId, { sightHeightIn: "" })}><input inputMode="decimal" value={current.sightHeightIn} disabled={locked} onChange={(e) => field.updateNote(gunId, { sightHeightIn: e.target.value })} /></InputRow>
-        </label>
-        <MeasureField
-          label="Saved muzzle velocity (fps at 59°F)"
-          internal={current.customMv}
-          digits={0}
-          toDisplay={(n) => n}
-          toInternal={(n) => n}
-          disabled={locked}
-          onCommit={(customMv) => field.updateNote(gunId, { customMv })}
-          check={(internal) => {
-            // This speed applies to whichever load is picked: not saved when it is too fast for every load of this gun.
-            const g = field.allGuns.find((x) => x.id === gunId);
-            const v = parseFloat(internal);
-            if (!g || !(v > 0)) return null;
-            const checks = compatibleLoads(g, field.allLoads).map((l) => speedEntryCheck(g, l, v));
-            if (checks.length && checks.every((c) => c.block)) return { block: checks[0].block };
-            return { caution: checks.find((c) => c.caution)?.caution ?? null };
-          }}
-        />
-      </div>
-      <div className="split">
-        <label className="field">
-          <span>Click size (blank uses {catalogClick})</span>
-          <InputRow label="click size" show={current.clickValue !== ""} disabled={locked} onClear={() => field.updateNote(gunId, { clickValue: "" })}><input inputMode="decimal" value={current.clickValue} disabled={locked} onChange={(e) => field.updateNote(gunId, { clickValue: e.target.value })} /></InputRow>
+          <span>Sight height (in, required — default {catalogSh})</span>
+          <InputRow label="sight height" show={draft.sightHeightIn !== ""} disabled={locked} onClear={() => patchDraft({ sightHeightIn: "" })}>
+            <input inputMode="decimal" value={draft.sightHeightIn} disabled={locked} placeholder={String(catalogSh)} onChange={(e) => patchDraft({ sightHeightIn: e.target.value })} />
+          </InputRow>
         </label>
         <label className="field">
-          <span>Click unit</span>
-          <select value={current.turretUnit || catalogUnit} disabled={locked} onChange={(e) => field.updateNote(gunId, { turretUnit: e.target.value === "MIL" ? "MIL" : "MOA" })}>
-            <option value="MOA">MOA</option>
-            <option value="MIL">MIL</option>
-          </select>
+          <span>Zero distance (yd, required — default {catalogZero})</span>
+          <InputRow label="zero" show={draft.zeroYd !== ""} disabled={locked} onClear={() => patchDraft({ zeroYd: "" })}>
+            <input inputMode="decimal" value={draft.zeroYd} disabled={locked} placeholder={String(catalogZero)} onChange={(e) => patchDraft({ zeroYd: e.target.value })} />
+          </InputRow>
         </label>
       </div>
+
+      {opticKind === "scoped" ? (
+        <div className="split">
+          <label className="field">
+            <span>Click unit (required)</span>
+            <select value={draft.turretUnit || catalogUnit} disabled={locked} onChange={(e) => patchDraft({ turretUnit: e.target.value === "MIL" ? "MIL" : "MOA" })}>
+              <option value="MOA">MOA</option>
+              <option value="MIL">MIL</option>
+            </select>
+          </label>
+          <label className="field">
+            <span>Click size (required — default {catalogClick})</span>
+            <InputRow label="click size" show={draft.clickValue !== ""} disabled={locked} onClear={() => patchDraft({ clickValue: "" })}>
+              <input inputMode="decimal" value={draft.clickValue} disabled={locked} placeholder={String(catalogClick)} onChange={(e) => patchDraft({ clickValue: e.target.value })} />
+            </InputRow>
+          </label>
+        </div>
+      ) : null}
+
+      <div className={missing.length === 0 ? "optic-status ok" : "optic-status warn"} role="status">
+        {missing.length === 0 ? "Optic setup complete for accurate DOPE." : "Required to save: " + missing.join(", ")}
+      </div>
+
+      <MeasureField
+        label="Saved muzzle velocity (fps at 59°F)"
+        internal={draft.customMv}
+        digits={0}
+        toDisplay={(n) => n}
+        toInternal={(n) => n}
+        disabled={locked}
+        onCommit={(customMv) => {
+          patchDraft({ customMv });
+          field.updateNote(gunId, { customMv });
+        }}
+        check={(internal) => {
+          // This speed applies to whichever load is picked: not saved when it is too fast for every load of this gun.
+          const g = field.allGuns.find((x) => x.id === gunId);
+          const v = parseFloat(internal);
+          if (!g || !(v > 0)) return null;
+          const checks = compatibleLoads(g, field.allLoads).map((l) => speedEntryCheck(g, l, v));
+          if (checks.length && checks.every((c) => c.block)) return { block: checks[0].block };
+          return { caution: checks.find((c) => c.caution)?.caution ?? null };
+        }}
+      />
+
       <label className="field">
         <span>Cold-bore / range notes</span>
-        <textarea rows={3} value={current.notes} disabled={locked} onChange={(e) => field.updateNote(gunId, { notes: e.target.value })} />
+        <textarea rows={3} value={draft.notes} disabled={locked} onChange={(e) => patchDraft({ notes: e.target.value })} />
       </label>
+
+      {saveErr ? <p className="banner error" role="alert">{saveErr}</p> : null}
+      {savedMsg ? <p className="banner info" role="status">{savedMsg}</p> : null}
+
+      <button type="button" className="primary reset" disabled={locked} onClick={commitOptic}>
+        Save optic &amp; zero setup
+      </button>
     </div>
   );
 }

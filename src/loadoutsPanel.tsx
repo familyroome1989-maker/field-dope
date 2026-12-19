@@ -14,9 +14,10 @@ import {
   saveCurrentAsLoadout,
   type LoadoutDraft,
 } from "./loadouts";
-import type { SavedLoadout } from "./storage";
+import type { OpticKind, SavedLoadout } from "./storage";
+import { ScopePicker } from "./components/ScopePicker";
 
-type FormState = { name: string; scopeName: string; sight: string; zero: string; unit: "MOA" | "MIL"; click: string; notes: string };
+type FormState = { name: string; opticKind: OpticKind; scopeId: string; scopeName: string; sight: string; zero: string; unit: "MOA" | "MIL"; click: string; notes: string };
 
 function toDisplayDist(yd: number, unit: "yd" | "m"): string {
   return String(Math.round(displayDist(yd, unit) * 10) / 10);
@@ -25,6 +26,8 @@ function toDisplayDist(yd: number, unit: "yd" | "m"): string {
 function formFrom(draft: LoadoutDraft, distUnit: "yd" | "m"): FormState {
   return {
     name: draft.name,
+    opticKind: draft.opticKind === "open" ? "open" : "scoped",
+    scopeId: draft.scopeId ?? "",
     scopeName: draft.scopeName ?? "",
     sight: String(Math.round(draft.sightHeightIn * 100) / 100),
     zero: toDisplayDist(draft.zeroYd, distUnit),
@@ -38,7 +41,9 @@ function draftFrom(form: FormState, distUnit: "yd" | "m"): LoadoutDraft {
   const zeroShown = parseFloat(form.zero);
   return {
     name: form.name,
-    scopeName: form.scopeName,
+    opticKind: form.opticKind,
+    scopeId: form.opticKind === "open" ? "" : form.scopeId,
+    scopeName: form.opticKind === "open" ? "" : form.scopeName,
     sightHeightIn: parseFloat(form.sight),
     zeroYd: Number.isFinite(zeroShown) ? parseDist(zeroShown, distUnit) : NaN,
     turretUnit: form.unit,
@@ -58,12 +63,21 @@ function LoadoutForm({ form, setForm, idPrefix }: { form: FormState; setForm: (f
           <input type="text" maxLength={40} value={form.name} placeholder="e.g. Deer Rig" autoComplete="off" onChange={(e) => set({ name: e.target.value })} />
         </InputRow>
       </label>
-      <label className="field">
-        <span>Scope / optic (optional)</span>
-        <InputRow label="scope name" show={form.scopeName !== ""} onClear={() => set({ scopeName: "" })}>
-          <input type="text" maxLength={60} value={form.scopeName} placeholder="e.g. 3-9x40 scope or Red dot" autoComplete="off" onChange={(e) => set({ scopeName: e.target.value })} />
-        </InputRow>
-      </label>
+      <ScopePicker
+        opticKind={form.opticKind}
+        scopeId={form.scopeId}
+        scopeName={form.scopeName}
+        preferredAdjUnit={settings.adjUnit}
+        onChange={(sel) =>
+          set({
+            opticKind: sel.opticKind,
+            scopeId: sel.scopeId,
+            scopeName: sel.scopeName,
+            ...(sel.turretUnit ? { unit: sel.turretUnit } : {}),
+            ...(sel.clickSize != null ? { click: String(sel.clickSize) } : {}),
+          })
+        }
+      />
       <div className="split">
         <label className="field">
           <span>Sight height (in, {LIMITS.sightHeightIn[0]}–{LIMITS.sightHeightIn[1]})</span>
@@ -74,19 +88,21 @@ function LoadoutForm({ form, setForm, idPrefix }: { form: FormState; setForm: (f
           <input inputMode="decimal" value={form.zero} onChange={(e) => set({ zero: e.target.value })} aria-label={idPrefix + " zero"} />
         </label>
       </div>
-      <div className="split">
-        <label className="field">
-          <span>Click unit</span>
-          <select value={form.unit} onChange={(e) => set({ unit: e.target.value === "MIL" ? "MIL" : "MOA" })}>
-            <option value="MOA">MOA</option>
-            <option value="MIL">MIL</option>
-          </select>
-        </label>
-        <label className="field">
-          <span>Click size ({LIMITS.clickValue[0]}–{LIMITS.clickValue[1]})</span>
-          <input inputMode="decimal" value={form.click} onChange={(e) => set({ click: e.target.value })} aria-label={idPrefix + " click size"} />
-        </label>
-      </div>
+      {form.opticKind === "scoped" ? (
+        <div className="split">
+          <label className="field">
+            <span>Click unit</span>
+            <select value={form.unit} onChange={(e) => set({ unit: e.target.value === "MIL" ? "MIL" : "MOA" })}>
+              <option value="MOA">MOA</option>
+              <option value="MIL">MIL</option>
+            </select>
+          </label>
+          <label className="field">
+            <span>Click size ({LIMITS.clickValue[0]}–{LIMITS.clickValue[1]})</span>
+            <input inputMode="decimal" value={form.click} onChange={(e) => set({ click: e.target.value })} aria-label={idPrefix + " click size"} />
+          </label>
+        </div>
+      ) : null}
       <label className="field">
         <span>Notes (optional)</span>
         <InputRow label="loadout notes" show={form.notes !== ""} onClear={() => set({ notes: "" })}>
@@ -164,7 +180,7 @@ export function LoadoutsPanel() {
     setMessage(null);
     setConfirmDelete(null);
     setEditingId(lo.id);
-    setEditForm(formFrom({ name: lo.name, scopeName: lo.scopeName ?? "", sightHeightIn: lo.sightHeightIn, zeroYd: lo.zeroYd, turretUnit: lo.turretUnit, clickSize: lo.clickSize, notes: lo.notes ?? "" }, settings.distUnit));
+    setEditForm(formFrom({ name: lo.name, opticKind: lo.opticKind === "open" ? "open" : "scoped", scopeId: lo.scopeId ?? "", scopeName: lo.scopeName ?? "", sightHeightIn: lo.sightHeightIn, zeroYd: lo.zeroYd, turretUnit: lo.turretUnit, clickSize: lo.clickSize, notes: lo.notes ?? "" }, settings.distUnit));
   }
 
   function commitEdit() {
@@ -243,7 +259,7 @@ export function LoadoutsPanel() {
                 <strong>{lo.name}</strong>
                 {isActive ? <span className="loadout-tag">Loaded</span> : null}
               </div>
-              {lo.scopeName ? <p className="loadout-scope">Scope: {lo.scopeName}</p> : null}
+              {lo.opticKind === "open" ? <p className="loadout-scope">Optic: Open sights</p> : lo.scopeName ? <p className="loadout-scope">Scope: {lo.scopeName}</p> : null}
               <p className="hint">{g ? g.name : "Firearm no longer available"} · {l ? l.name : "Ammo no longer available"}</p>
               <p className="hint">
                 Sight {lo.sightHeightIn} in · zero {toDisplayDist(lo.zeroYd, settings.distUnit)} {distLabel(settings.distUnit)} · {lo.clickSize} {lo.turretUnit} per click

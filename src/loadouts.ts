@@ -1,7 +1,7 @@
 import { compatibleLoads, libraryGuns, libraryLoads, type Gun, type Load } from "./ballistics/catalog";
 import { clampTo } from "./limits";
 import { applyNote, pairState, zeroFor } from "./model";
-import { newCustomId, writeGunNote, type SafeData, type SavedLoadout, type Session } from "./storage";
+import { newCustomId, writeGunNote, type OpticKind, type SafeData, type SavedLoadout, type Session } from "./storage";
 
 
 export const MAX_LOADOUTS = 60;
@@ -14,6 +14,8 @@ export type TurretUnit = "MOA" | "MIL";
 /** What the user types in the save or edit form. */
 export type LoadoutDraft = {
   name: string;
+  opticKind?: OpticKind;
+  scopeId?: string;
   scopeName?: string;
   sightHeightIn: number;
   zeroYd: number;
@@ -76,12 +78,18 @@ export function checkLoadoutPair(safe: SafeData, gunId: string, loadId: string):
 export function currentSetupDraft(safe: SafeData, session: Pick<Session, "gunId" | "loadId">): LoadoutDraft | null {
   const gun = libraryGuns(safe).find((g) => g.id === session.gunId);
   if (!gun || !session.loadId) return null;
-  const shaped = applyNote(gun, safe.notes[gun.id]);
+  const note = safe.notes[gun.id];
+  const shaped = applyNote(gun, note);
+  const opticKind: OpticKind = note?.opticKind === "open" ? "open" : "scoped";
+  const scopeId = opticKind === "open" ? "" : (note?.scopeId ?? "");
+  const scopeName = opticKind === "open" ? "" : (note?.scopeName ?? "");
   return {
-    name: suggestLoadoutName(gun),
-    scopeName: "",
+    name: suggestLoadoutName(gun, scopeName || undefined),
+    opticKind,
+    scopeId,
+    scopeName,
     sightHeightIn: shaped.sh,
-    zeroYd: zeroFor(gun, safe.notes[gun.id]),
+    zeroYd: zeroFor(gun, note),
     turretUnit: shaped.unit,
     clickSize: shaped.click,
     notes: "",
@@ -92,9 +100,12 @@ function clampDraft(draft: LoadoutDraft, gun: Gun) {
   const sight = posNumber(draft.sightHeightIn);
   const zero = posNumber(draft.zeroYd);
   const click = posNumber(draft.clickSize);
+  const opticKind: OpticKind = draft.opticKind === "open" ? "open" : "scoped";
   return {
     name: cleanText(draft.name, LOADOUT_NAME_MAX),
-    scopeName: cleanText(draft.scopeName, SCOPE_NAME_MAX),
+    opticKind,
+    scopeId: opticKind === "open" ? "" : cleanText(draft.scopeId, 32),
+    scopeName: opticKind === "open" ? "" : cleanText(draft.scopeName, SCOPE_NAME_MAX),
     sightHeightIn: clampTo("sightHeightIn", sight ?? gun.sh),
     zeroYd: clampTo("zeroYd", zero ?? gun.zero),
     turretUnit: (draft.turretUnit === "MIL" ? "MIL" : draft.turretUnit === "MOA" ? "MOA" : gun.unit) as TurretUnit,
@@ -117,6 +128,8 @@ export function saveCurrentAsLoadout(safe: SafeData, session: Pick<Session, "gun
     name: c.name || suggestLoadoutName(check.gun, c.scopeName) || "Loadout",
     gunId: check.gun.id,
     loadId: check.load.id,
+    ...(c.opticKind === "open" ? { opticKind: "open" } : {}),
+    ...(c.scopeId ? { scopeId: c.scopeId } : {}),
     ...(c.scopeName ? { scopeName: c.scopeName } : {}),
     sightHeightIn: c.sightHeightIn,
     zeroYd: c.zeroYd,
@@ -140,6 +153,8 @@ export function editLoadout(safe: SafeData, id: string, draft: LoadoutDraft, now
     name: c.name || current.name,
     gunId: current.gunId,
     loadId: current.loadId,
+    ...(c.opticKind === "open" ? { opticKind: "open" } : {}),
+    ...(c.scopeId ? { scopeId: c.scopeId } : {}),
     ...(c.scopeName ? { scopeName: c.scopeName } : {}),
     sightHeightIn: c.sightHeightIn,
     zeroYd: c.zeroYd,
@@ -171,6 +186,9 @@ export function applyLoadout(safe: SafeData, session: Session, id: string): Appl
   const nextSafe: SafeData = {
     ...safe,
     notes: writeGunNote(safe.notes, lo.gunId, {
+      opticKind: lo.opticKind === "open" ? "open" : "scoped",
+      scopeId: lo.opticKind === "open" ? "" : (lo.scopeId ?? ""),
+      scopeName: lo.opticKind === "open" ? "" : (lo.scopeName ?? ""),
       sightHeightIn: numText(clampTo("sightHeightIn", lo.sightHeightIn)),
       zeroYd: numText(clampTo("zeroYd", lo.zeroYd)),
       clickValue: numText(clampTo("clickValue", lo.clickSize)),
@@ -199,6 +217,7 @@ export function activeLoadout(safe: SafeData, session: Pick<Session, "gunId" | "
 
 /** Short label for the active loadout chip, e.g. "Deer Rig · Leupold VX-3HD". */
 export function loadoutLabel(lo: SavedLoadout): string {
+  if (lo.opticKind === "open") return lo.name + " · Open sights";
   return lo.scopeName && lo.scopeName !== lo.name ? lo.name + " · " + lo.scopeName : lo.name;
 }
 

@@ -48,12 +48,16 @@ export type Settings = {
   guidedHighlights: boolean;
 };
 
-/** A saved loadout: firearm, ammo, scope label, and the sight setup to restore in one tap. */
+export type OpticKind = "open" | "scoped";
+
+/** A saved loadout: firearm, ammo, optic/scope setup, and sight setup to restore in one tap. */
 export type SavedLoadout = {
   id: string;
   name: string;
   gunId: string;
   loadId: string;
+  opticKind?: OpticKind;
+  scopeId?: string;
   scopeName?: string;
   sightHeightIn: number;
   zeroYd: number;
@@ -70,6 +74,9 @@ export type GunNote = {
   clickValue: string;
   turretUnit: "" | "MOA" | "MIL";
   notes: string;
+  opticKind?: OpticKind;
+  scopeId?: string;
+  scopeName?: string;
 };
 
 export type AppMode = "hunting" | "range";
@@ -156,7 +163,7 @@ export const DEFAULT_SETTINGS: Settings = {
   };
 
 export function emptyNote(): GunNote {
-  return { zeroYd: "", sightHeightIn: "", customMv: "", clickValue: "", turretUnit: "", notes: "" };
+  return { zeroYd: "", sightHeightIn: "", customMv: "", clickValue: "", turretUnit: "", notes: "", opticKind: "scoped", scopeId: "", scopeName: "" };
 }
 
 export function writeGunNote(notes: Record<string, GunNote>, id: string, patch: Partial<GunNote>): Record<string, GunNote> {
@@ -361,6 +368,9 @@ export function sanitizeSafe(input: unknown): SafeData {
         clickValue: str(note.clickValue) ?? "",
         turretUnit: note.turretUnit === "MOA" || note.turretUnit === "MIL" ? note.turretUnit : "",
         notes: str(note.notes) ?? "",
+        opticKind: note.opticKind === "open" ? "open" : "scoped",
+        scopeId: cleanLoadoutText(note.scopeId, 32),
+        scopeName: cleanLoadoutText(note.scopeName, 60),
       };
     }
   }
@@ -686,7 +696,9 @@ export function sanitizeLoadouts(input: unknown, safe: SafeData): SavedLoadout[]
     const gun = guns.find((g) => g.id === r.gunId);
     const load = loads.find((l) => l.id === r.loadId);
     if (gun && load && loadoutPairHardBlocked(safe, gun, load)) continue;
-    const scopeName = cleanLoadoutText(r.scopeName, 60);
+    const opticKind: OpticKind = r.opticKind === "open" ? "open" : "scoped";
+    const scopeId = opticKind === "open" ? "" : cleanLoadoutText(r.scopeId, 32);
+    const scopeName = opticKind === "open" ? "" : cleanLoadoutText(r.scopeName, 60);
     const notes = cleanLoadoutText(r.notes, 200);
     const sight = positiveNumber(r.sightHeightIn);
     const zero = positiveNumber(r.zeroYd);
@@ -698,6 +710,8 @@ export function sanitizeLoadouts(input: unknown, safe: SafeData): SavedLoadout[]
       name: cleanLoadoutText(r.name, 40) || fallbackName || "Loadout",
       gunId: r.gunId,
       loadId: r.loadId,
+      ...(opticKind === "open" ? { opticKind: "open" } : {}),
+      ...(scopeId ? { scopeId } : {}),
       ...(scopeName ? { scopeName } : {}),
       sightHeightIn: clampTo("sightHeightIn", sight ?? gun?.sh ?? 1.5),
       zeroYd: clampTo("zeroYd", zero ?? gun?.zero ?? 100),

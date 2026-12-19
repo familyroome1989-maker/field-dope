@@ -30,6 +30,7 @@ import {
 import { windHour } from "./components/WindCompass";
 import { WindIcon } from "./components/Icons";
 import { InfoTip } from "./components/InfoTip";
+import { AlternateRigCard, OpticDefaultsNotice, OutOfRegionNotice } from "./components/HuntingNotices";
 import { altLabel, displayAlt, displayDist, displayDrop, displayPressure, displayTemp, displayWind, distLabel, dropLabel, parseDist, pressureLabel, tempLabel, windLabel } from "./units";
 
 /** What the Hold screen shows. A blocked pair never reaches "solution", so no hold numbers can render for it. */
@@ -326,6 +327,7 @@ export function HoldPanel() {
     <>
       <RigStrip />
       <PairNotice />
+      <OpticDefaultsNotice />
       {state === "pick-gun" || state === "pick-load" ? <PickPrompt state={state} /> : null}
       {state === "blocked" ? <NoSolution /> : null}
       {state === "disclaimer" ? <DisclaimerPending /> : null}
@@ -434,7 +436,13 @@ function HoldSolution() {
         <section className="card one-job">
           <h2>Game at this distance</h2>
           <HuntingTodayPicker />
-          {field.targetGame ? <p className="summary">{todayText}</p> : null}
+          {field.targetGame ? (
+            <>
+              <OutOfRegionNotice selectedRegion={field.session.region} animalName={field.targetGame.name} animalRegion={field.targetGame.region} />
+              <p className="summary">{todayText}</p>
+              <AlternateRigCard />
+            </>
+          ) : null}
           {field.targetGame ? null : <p className="hint">Pick today's animal above to use its vital zone. Until then, a 6 in vital zone is used.</p>}
           {field.targetGame ? null : <p className="summary">{gameText}</p>}
           <p className="hint">{settings.gameList === "mine" ? "Showing My Game only." : "Showing the full game library."}</p>
@@ -465,6 +473,7 @@ export function CardPanel() {
     <>
       <RigStrip showNearZero />
       <PairNotice />
+      <OpticDefaultsNotice />
       {state === "pick-gun" || state === "pick-load" ? <PickPrompt state={state} /> : null}
       {state === "blocked" ? <NoSolution /> : null}
       {state === "disclaimer" ? <DisclaimerPending /> : null}
