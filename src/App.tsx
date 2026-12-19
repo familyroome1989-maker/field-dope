@@ -327,7 +327,7 @@ export function StartPrompt() {
                   field.answerStartPrompt();
                 }}
               >
-                Build a manual setup
+                Build a new rig
               </button>
             </div>
           </>
@@ -477,7 +477,7 @@ export function StartPrompt() {
                   finishToApp("rig", "setup");
                 }}
               >
-                Manual setup on Rig &gt; Firearm
+                Build a new rig
               </button>
               <p className="hint">Manual setups can move forward with default sight/optic values (labeled clearly on Hold and Card).</p>
             </div>

@@ -226,6 +226,7 @@ export function ActiveSavedRigCard({ notices }: { notices?: ReactNode }) {
   const field = useField();
   const { safe, settings } = field;
   const lo = field.activeLoadout;
+  const [switching, setSwitching] = useState(false);
   if (!lo) return null;
   const locked = settings.lockFirearm;
   const gun = libraryGuns(safe).find((g) => g.id === lo.gunId);
@@ -240,8 +241,9 @@ export function ActiveSavedRigCard({ notices }: { notices?: ReactNode }) {
   };
   const switchRig = () => {
     if (locked) return;
-    field.setSession({ tab: "rig", rigView: "safe" });
+    setSwitching(true);
   };
+  if (switching && !locked) return <SwitchRigPicker currentId={lo.id} onDone={() => setSwitching(false)} />;
   const tryManual = () => {
     if (locked) return;
     // Keep the firearm, ammo, and note values; only stop treating this as the saved rig.
@@ -294,6 +296,95 @@ export function ActiveSavedRigCard({ notices }: { notices?: ReactNode }) {
         </button>
       </div>
       {locked ? <p className="hint" role="note">Field lock is on. Unlock to switch rigs or try a manual change.</p> : null}
+    </section>
+  );
+}
+
+/**
+ * Switch rig: pick another saved rig from My Safe, or build a new rig from scratch in the full firearm catalog.
+ * Picking a saved rig loads it as the Active Saved Rig. Build a new rig clears the active saved rig, firearm, ammo,
+ * and the working optic (saved rigs in My Safe, saved muzzle velocity, and plain notes stay) and opens
+ * Rig > Firearm on Full Firearm Library. Keep current rig returns to the loaded rig unchanged.
+ */
+export function SwitchRigPicker({ currentId, onDone }: { currentId: string; onDone: () => void }) {
+  const field = useField();
+  const { safe, session, settings } = field;
+  const [notice, setNotice] = useState<string | null>(null);
+  const locked = settings.lockFirearm;
+  const validRigs = safe.loadouts.filter((r) => checkLoadoutPair(safe, r.gunId, r.loadId).ok);
+
+  const loadRig = (r: SavedLoadout) => {
+    if (locked) return;
+    if (r.id === currentId) {
+      onDone();
+      return;
+    }
+    const res = applyLoadout(safe, session, r.id);
+    if (!res.ok) {
+      setNotice(res.reason);
+      return;
+    }
+    field.setSafe(res.safe);
+    field.setSession({ ...res.session, tab: "rig", rigView: "setup", gunSearch: "", loadSearch: "" });
+  };
+  const buildNew = () => {
+    if (locked) return;
+    // Fresh start: drop the active saved rig, firearm, ammo, filters, and the working optic of the firearm in use.
+    field.clearAll();
+    field.setSettings({ firearmList: "library" });
+    field.setSession({ tab: "rig", rigView: "setup" });
+  };
+
+  return (
+    <section className="card switch-rig-picker" aria-labelledby="switch-rig-heading">
+      <h2 id="switch-rig-heading">Switch rig</h2>
+      <button type="button" className="primary switch-rig-new" disabled={locked} onClick={buildNew}>
+        Build a new rig
+      </button>
+      <p className="hint">Starts blank on Rig &gt; Firearm with the full firearm catalog. Your saved rigs stay in My Safe.</p>
+      <p className="safe-rig-picker-head">Or load a saved rig from My Safe</p>
+      {validRigs.length === 0 ? (
+        <p className="hint">No saved rigs in My Safe.</p>
+      ) : (
+        <div className="safe-rig-options">
+          {validRigs.map((r) => {
+            const gun = libraryGuns(safe).find((g) => g.id === r.gunId);
+            const load = libraryLoads(safe).find((l) => l.id === r.loadId);
+            const diffs = rigDiffsFromPrimary(r, validRigs);
+            const current = r.id === currentId;
+            return (
+              <button
+                key={r.id}
+                type="button"
+                className={current ? "safe-rig-option current" : "safe-rig-option"}
+                aria-pressed={current}
+                disabled={locked}
+                onClick={() => loadRig(r)}
+              >
+                <span className="safe-rig-title">
+                  {r.name}
+                  {current ? <span className="pill">Current</span> : null}
+                  <PrimaryRigTag diffs={diffs} />
+                </span>
+                {gun && !rigNameIncludesGun(r.name, gun.name) ? <span className="safe-rig-detail">{(gun.custom ? "Custom · " : "") + gun.name}</span> : null}
+                {load ? (
+                  <span className="safe-rig-detail">
+                    <RigPiece differs={diffs.ammoDiffers}>Ammo: {load.name}</RigPiece>
+                  </span>
+                ) : null}
+                <span className="safe-rig-detail">
+                  <RigPiece differs={diffs.opticDiffers}>{rigOpticText(r)}</RigPiece> ·{" "}
+                  <RigPiece differs={diffs.zeroDiffers}>{rigZeroText(r.zeroYd, settings.distUnit)}</RigPiece>
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+      <button type="button" className="ghost switch-rig-keep" onClick={onDone}>
+        Keep current rig
+      </button>
+      {notice ? <p className="rule std" role="alert">{notice}</p> : null}
     </section>
   );
 }

@@ -125,10 +125,10 @@ describe("starting fresh clears leftover saved-rig optic values", () => {
     expect(src).toMatch(/function remove\(lo: SavedLoadout\) \{[\s\S]*?deleteLoadout\(safe, lo\.id\)[\s\S]*?deletedRigClearsSelection\(session, lo\)[\s\S]*?gunId: "", loadId: "", activeLoadoutId: null/);
   });
 
-  it("Build a manual setup and Manual setup on Rig > Firearm start fresh from a loaded saved rig", () => {
+  it("Build a new rig and Manual setup on Rig > Firearm start fresh from a loaded saved rig", () => {
     const src = readFileSync("src/App.tsx", "utf8");
     expect(src).toMatch(/function startFreshManual\(\)[\s\S]*?clearGunOpticNote\(prev, gunId\)/);
-    expect(src).toMatch(/startFreshManual\(\);[\s\S]*?Build a manual setup/);
-    expect(src).toMatch(/startFreshManual\(\);[\s\S]*?Manual setup on Rig &gt; Firearm/);
+    expect(src).toMatch(/startFreshManual\(\);[\s\S]*?Build a new rig/);
+    expect(src).toMatch(/startFreshManual\(\);[\s\S]*?Build a new rig/);
   });
 });

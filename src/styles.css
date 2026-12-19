@@ -2400,3 +2400,9 @@ strong.rig-diff {
 .search-suggestions-note + ul {
   border-top: 1px solid var(--line);
 }
+
+/* v1.5: Switch rig picker on Rig > Firearm */
+.switch-rig-picker { display: grid; gap: 8px; }
+.switch-rig-picker h2 { margin-bottom: 0; }
+.switch-rig-picker .safe-rig-title { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.switch-rig-new, .switch-rig-keep { width: 100%; min-height: 44px; }

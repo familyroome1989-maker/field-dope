@@ -69,7 +69,7 @@ describe("1. Range launch rig picker", () => {
     expect(range).toMatch(/field\.setSession\(\{ \.\.\.res\.session, tab: "hold" \}\);\s*setRigError\(null\);\s*field\.answerStartPrompt\(\);/);
     expect(range).toContain('onClick={() => setStep("mode")}');
     expect(range).toContain("Back");
-    expect(range).toMatch(/Build a manual setup/);
+    expect(range).toMatch(/Build a new rig/);
     expect(range).toMatch(/field\.setSession\(\{ tab: "rig", rigView: "setup" \}\);\s*field\.answerStartPrompt\(\);/);
   });
 
@@ -118,7 +118,7 @@ describe("2. No three-way duplication on Rig", () => {
     expect(html).toContain(">Edit in My Safe</button>");
     expect(html).toMatch(/<button type="button" class="ghost">Switch rig<\/button>/);
     expect(html).toContain(">Try a manual change</button>");
-    expect(loadoutsPanel).toMatch(/const switchRig = \(\) => \{\s*if \(locked\) return;\s*field\.setSession\(\{ tab: "rig", rigView: "safe" \}\);/);
+    expect(loadoutsPanel).toMatch(/const switchRig = \(\) => \{\s*if \(locked\) return;\s*setSwitching\(true\);/);
   });
 
   it("disables Switch rig under Field lock", () => {
