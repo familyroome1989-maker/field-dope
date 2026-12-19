@@ -295,7 +295,7 @@ export function FieldProvider({ children }: { children: ReactNode }) {
   const [launchWeatherNote, setLaunchWeatherNote] = useState<string | null>(null);
   const [weatherNote, setWeatherNote] = useState<string | null>(null);
   const [weatherTone, setWeatherTone] = useState<"info" | "error">("info");
-  const [startPrompt, setStartPrompt] = useState(() => loadSettings().startup === "blank");
+  const [startPrompt, setStartPrompt] = useState(true);
   const reportWeather = (note: string | null, tone: "info" | "error") => {
     setWeatherNote(note);
     setWeatherTone(tone);

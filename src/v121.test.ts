@@ -228,14 +228,14 @@ describe("1.2.1 Sight-in only in Range mode", () => {
 
 describe("1.2.1 start blank prompt", () => {
   const todayPair = { gunId: "f-014", loadId: "a-029" };
-  it("asks range or hunting only when startup is Start blank", () => {
+  it("asks range or hunting on launch with both Start blank and Remember last used", () => {
     seed({}, todayPair, { startup: "blank" });
     const html = render(App);
     expect(html).toContain("Going to the range or hunting today?");
     expect(html).toContain(">Range</button>");
     expect(html).toContain(">Hunting</button>");
     seed({}, todayPair, { startup: "last" });
-    expect(render(App)).not.toContain("Going to the range or hunting today?");
+    expect(render(App)).toContain("Going to the range or hunting today?");
   });
 });
 

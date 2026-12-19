@@ -77,7 +77,7 @@ function Shell() {
           ))}
         </nav>
       </div>
-      {field.startPrompt && field.settings.startup === "blank" ? <StartPrompt /> : null}
+      {field.startPrompt ? <StartPrompt /> : null}
       <PocketCard />
     </>
   );
@@ -103,8 +103,8 @@ function SavedRigDetails({ safe, lo, distUnit }: { safe: SafeData; lo: SavedLoad
 }
 
 /**
- * Guided Start Blank flow:
- * Step 1: Range or Hunting.
+ * Launch flow (shown on every cold start, with both "Remember last used" and "Blank fields"):
+ * Step 1: Range or Hunting. With "Remember last used" and a restored firearm, a 1-tap Continue button sits above them.
  * For Hunting: Step 2 Region (offline GPS or manual) -> Step 3 Rig (Loadout, My Safe, or Manual) -> Step 4 Game (Top 3 for Region + Rig, plus manual override & Alternate Rig suggestion).
  * Every Hunting step is skippable so the user is never trapped.
  */
@@ -165,6 +165,12 @@ export function StartPrompt() {
 
   const pickedGame = GAME.find((g) => g.id === pickedGameId) ?? null;
 
+  // With "Remember last used", a restored firearm can be picked up in one tap from the launch prompt.
+  const showContinue = field.settings.startup === "last" && field.gun != null;
+  const continueRigText = [field.activeLoadout ? field.activeLoadout.name : field.gun?.name, field.load?.name]
+    .filter((t): t is string => Boolean(t))
+    .join(" · ");
+
   async function runOfflineGps() {
     setGpsBusy(true);
     setGpsStatus("Checking on-device GPS…");
@@ -205,6 +211,21 @@ export function StartPrompt() {
         {step === "mode" ? (
           <>
             <h2 id="start-title">Going to the range or hunting today?</h2>
+            {showContinue ? (
+              <button
+                type="button"
+                className="primary start-continue"
+                onClick={() => {
+                  // Pick up the restored session on Hold, or on Rig setup when the restored firearm has no ammo yet.
+                  field.setSession(field.gun && field.load ? { tab: "hold" } : { tab: "rig", rigView: "setup" });
+                  field.answerStartPrompt();
+                }}
+              >
+                <span className="start-continue-title">{field.settings.appMode === "hunting" ? "Continue Hunting" : "Continue Range"}</span>
+                <span className="start-continue-rig">{continueRigText}</span>
+              </button>
+            ) : null}
+            {showContinue ? <p className="start-or">Or start a new session</p> : null}
             <div className="start-choices">
               <button
                 type="button"
