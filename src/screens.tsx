@@ -552,7 +552,7 @@ export function RigPanel() {
       {view === "setup" ? (
         <>
           <QuickLoadBar />
-          <LoadoutChip />
+          {field.activeLoadout ? null : <LoadoutChip />}
           <SetupPanel />
           {validPair ? (
             <section className="card next-step-bar" aria-label="Next steps">

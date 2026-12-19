@@ -22,7 +22,7 @@ import { altLabel, displayAlt, displayDist, displayDrop, displayPressure, displa
 import { FieldError, loadFieldConditions } from "./weather";
 import { deleteCustomItemWithRigs, guidedCompare, guidedSetup, guidedSight, savedRigsUsing } from "./loadouts";
 import { ScopePicker } from "./components/ScopePicker";
-import { SaveToSafeCard, SavedRigsSection } from "./loadoutsPanel";
+import { ActiveSavedRigCard, SaveToSafeCard, SavedRigsSection } from "./loadoutsPanel";
 import { AlternateRigCard, OutOfRegionNotice } from "./components/HuntingNotices";
 import { effectiveOpticKind, opticMissingFields } from "./scopes";
 
@@ -48,6 +48,24 @@ export function SetupPanel() {
   const field = useField();
   const { settings, session, gun, load, loads, guns, ammoBlocked } = field;
   const zeros = [25, 50, 100, 200];
+
+  // A loaded saved rig is read-only here; it is edited only in My Safe.
+  if (field.activeLoadout) {
+    return (
+      <ActiveSavedRigCard
+        notices={
+          <>
+            <PairNotice />
+            {gun ? (
+              <div className={gun.std ? "rule std" : "rule modern"} role="note">
+                {gun.std ? "Std-Pressure Only. High-pressure, +P, and hyper-velocity loads stay hidden." : "Modern firearm. High-pressure loads are allowed."}
+              </div>
+            ) : null}
+          </>
+        }
+      />
+    );
+  }
 
   return (
     <section className="card" aria-labelledby="setup-heading">

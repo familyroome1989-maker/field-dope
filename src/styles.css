@@ -2253,3 +2253,14 @@ select {
 .next-step-bar .split { display: flex; flex-wrap: wrap; }
 .next-step-bar .split > button { flex: 1 1 30%; min-width: max-content; }
 .custom-delete-confirm { margin: 6px 0; }
+
+/* v1.5: read-only active saved rig on Rig > Firearm, and conditional Save to My Safe */
+.active-saved-rig { border-left: 4px solid var(--accent); }
+.active-saved-rig-kicker { margin: 0 0 2px; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+.active-saved-rig h2 { margin-top: 0; overflow-wrap: anywhere; }
+.active-saved-rig .facts dd { overflow-wrap: anywhere; }
+.active-saved-rig-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.active-saved-rig-actions > button { flex: 1 1 45%; min-width: max-content; min-height: 44px; }
+.save-to-safe-new { border-left: 4px solid var(--accent); padding-left: 10px; }
+.save-match-note { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.loadout-card.focus-rig { outline: 2px solid var(--accent); outline-offset: 2px; }

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { LIMITS } from "./limits";
 import { useField } from "./model";
 import { InputRow } from "./components/Clear";
@@ -11,6 +11,7 @@ import {
   editLoadout,
   gunPlatform,
   loadoutLabel,
+  matchesSavedLoadout,
   saveCurrentAsLoadout,
   suggestLoadoutName,
   type LoadoutDraft,
@@ -183,6 +184,96 @@ function LoadoutForm({
   );
 }
 
+let pendingFocusRigId: string | null = null;
+
+/** Asks Rig > My Safe to scroll to and highlight one saved rig the next time it opens. */
+export function requestSavedRigFocus(id: string) {
+  pendingFocusRigId = id;
+}
+
+function takeSavedRigFocus(): string | null {
+  const id = pendingFocusRigId;
+  pendingFocusRigId = null;
+  return id;
+}
+
+export function savedRigDomId(id: string): string {
+  return "saved-rig-" + id.replace(/[^A-Za-z0-9_-]/g, "_");
+}
+
+/**
+ * Read-only summary of the loaded saved rig on Rig > Firearm. Saved rigs are edited only in My Safe, so this card
+ * replaces the editable firearm / ammo / optic inputs while a saved rig is active.
+ */
+export function ActiveSavedRigCard({ notices }: { notices?: ReactNode }) {
+  const field = useField();
+  const { safe, settings } = field;
+  const lo = field.activeLoadout;
+  if (!lo) return null;
+  const locked = settings.lockFirearm;
+  const gun = libraryGuns(safe).find((g) => g.id === lo.gunId);
+  const load = libraryLoads(safe).find((l) => l.id === lo.loadId);
+  const open = lo.opticKind === "open";
+  const zeroShown = Math.round(displayDist(lo.zeroYd, settings.distUnit) * 10) / 10;
+  const sightShown = Math.round(lo.sightHeightIn * 100) / 100;
+
+  const editInSafe = () => {
+    requestSavedRigFocus(lo.id);
+    field.setSession({ tab: "rig", rigView: "safe" });
+  };
+  const tryManual = () => {
+    if (locked) return;
+    // Keep the firearm, ammo, and note values; only stop treating this as the saved rig.
+    field.setSession({ activeLoadoutId: null });
+  };
+
+  return (
+    <section className="card active-saved-rig" aria-labelledby="active-saved-rig-heading">
+      <p className="active-saved-rig-kicker">Loaded from My Safe</p>
+      <h2 id="active-saved-rig-heading">{lo.name}</h2>
+      <dl className="facts">
+        <div>
+          <dt>Firearm</dt>
+          <dd>{gun ? gun.name : "Missing firearm"}</dd>
+        </div>
+        <div>
+          <dt>Ammo</dt>
+          <dd>{load ? load.name : "Missing ammo"}</dd>
+        </div>
+        <div>
+          <dt>Optic</dt>
+          <dd>{open ? "Open sights (holdover only)" : (lo.scopeName || "Scope") + " · " + lo.clickSize + " " + lo.turretUnit + " per click"}</dd>
+        </div>
+        <div>
+          <dt>Sight height</dt>
+          <dd>{sightShown} in</dd>
+        </div>
+        <div>
+          <dt>Zero</dt>
+          <dd>{zeroShown} {distLabel(settings.distUnit)}</dd>
+        </div>
+        {lo.notes ? (
+          <div>
+            <dt>Notes</dt>
+            <dd>{lo.notes}</dd>
+          </div>
+        ) : null}
+      </dl>
+      {notices}
+      <p className="hint">Saved rigs are edited only in My Safe. To test a variation without changing this saved rig, use Try a manual change.</p>
+      <div className="split active-saved-rig-actions">
+        <button type="button" className="primary" onClick={editInSafe}>
+          Edit in My Safe
+        </button>
+        <button type="button" className="ghost" onClick={tryManual} disabled={locked}>
+          Try a manual change
+        </button>
+      </div>
+      {locked ? <p className="hint" role="note">Field lock is on. Unlock to try a manual change.</p> : null}
+    </section>
+  );
+}
+
 /** Compact 1-tap quick-load bar at the top of Rig > Firearm when the user has 1+ valid saved rigs in My Safe. */
 export function QuickLoadBar() {
   const field = useField();
@@ -255,6 +346,19 @@ export function SaveToSafeCard() {
 
   if (!gun || !load) return null;
 
+  // A loaded saved rig is already in My Safe: no save option here (edit it in My Safe instead).
+  if (field.activeLoadout) return null;
+
+  // Manual setup that is identical to a saved rig: nothing new to save until something changes.
+  const matched = matchesSavedLoadout(safe, gun, load, note);
+  if (matched) {
+    return (
+      <p className="hint save-match-note" role="status">
+        Matches saved rig: {matched.name} in My Safe. Change ammo, optic, or zero to save a new setup.
+      </p>
+    );
+  }
+
   const pairCheck = checkLoadoutPair(safe, gun.id, load.id);
   const missing = opticMissingFields(note);
   const canSave = !locked && pairCheck.ok && missing.length === 0;
@@ -294,10 +398,10 @@ export function SaveToSafeCard() {
   };
 
   return (
-    <div className="save-to-safe-box">
+    <div className="save-to-safe-box save-to-safe-new">
       <h3 className="section-head">Save to My Safe</h3>
       <p className="hint">
-        Save this firearm, ammo, and optic setup to My Safe for 1-tap loading. You can save multiple setups for the same firearm.
+        This setup is not in My Safe yet. Save this firearm, ammo, and optic setup to My Safe for 1-tap loading. You can save multiple setups for the same firearm.
       </p>
       {missing.length > 0 ? (
         <p className="hint optic-missing" role="status">
@@ -352,6 +456,15 @@ export function SavedRigsSection() {
   const [editForm, setEditForm] = useState<FormState | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const [banner, setBanner] = useState<{ tone: "info" | "error"; text: string } | null>(null);
+  const [focusId, setFocusId] = useState<string | null>(null);
+
+  useEffect(() => {
+    const id = takeSavedRigFocus();
+    if (!id) return;
+    setFocusId(id);
+    const el = typeof document !== "undefined" ? document.getElementById(savedRigDomId(id)) : null;
+    el?.scrollIntoView?.({ block: "center" });
+  }, []);
 
   const guns = libraryGuns(safe);
   const loads = libraryLoads(safe);
@@ -458,7 +571,7 @@ export function SavedRigsSection() {
                 const isActive = active?.id === lo.id;
                 const zeroShown = Math.round(displayDist(lo.zeroYd, settings.distUnit));
                 return (
-                  <li key={lo.id} className={isActive ? "loadout-card active" : "loadout-card"}>
+                  <li key={lo.id} id={savedRigDomId(lo.id)} className={(isActive ? "loadout-card active" : "loadout-card") + (focusId === lo.id ? " focus-rig" : "")}>
                     <div className="loadout-head">
                       <strong>{lo.name}</strong>
                       {isActive ? <span className="pill">Active</span> : null}

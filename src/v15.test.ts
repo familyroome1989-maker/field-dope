@@ -377,3 +377,105 @@ describe("1.5 r3 Hunting region chip on Hold", () => {
     expect(render(HoldPanel)).not.toContain("Region: North America");
   });
 });
+
+describe("1.5 read-only saved rig and conditional Save to My Safe", () => {
+  const otherLoad = compatibleLoads(modernGun).find((l) => l.id !== modernLoad.id)!;
+  const rigNote = { ...emptyNote(), opticKind: "scoped" as const, scopeName: "3-9x40 scope", sightHeightIn: "1.75", zeroYd: "100", turretUnit: "MOA" as const, clickValue: "0.25" };
+  function savedRig(extra: Partial<LoadoutDraft> = {}) {
+    const r = saveCurrentAsLoadout(safeWith(), sessionWith(modernGun.id, modernLoad.id), draft(extra));
+    if (!r.ok) throw new Error("save failed: " + r.reason);
+    return r;
+  }
+
+  it("shows a read-only Active Saved Rig card with Edit in My Safe and Try a manual change, and no Save to My Safe", () => {
+    const saved = savedRig({ notes: "cold bore" });
+    const safe = { ...saved.safe, notes: { [modernGun.id]: rigNote } };
+    seed(safe, { gunId: modernGun.id, loadId: modernLoad.id, tab: "rig", rigView: "setup", activeLoadoutId: saved.loadout.id }, { appMode: "range" });
+    const html = render(RigPanel);
+    expect(html).toContain("Loaded from My Safe");
+    expect(html).toContain("Deer Rig");
+    expect(html).toContain(modernGun.name);
+    expect(html).toContain(modernLoad.name);
+    expect(html).toContain("3-9x40 scope");
+    expect(html).toContain("1.75 in");
+    expect(html).toContain("100 yd");
+    expect(html).toContain("cold bore");
+    expect(html).toContain(">Edit in My Safe</button>");
+    expect(html).toContain(">Try a manual change</button>");
+    expect(html).not.toContain("Save to My Safe");
+    expect(html).not.toContain('aria-label="Clear firearm"');
+    expect(html).not.toContain("Optic &amp; sight setup");
+    expect(html).not.toContain("Quick zero");
+    // Quick-load, next steps, and conditions stay
+    expect(html).toContain("Quick-load from My Safe");
+    expect(html).toContain("Go to Hold");
+    expect(html).toContain(">DOPE Card</button>");
+    expect(html).toContain("Wind and conditions");
+  });
+
+  it("shows Open sights on the read-only card and disables Try a manual change under Field lock", () => {
+    const saved = savedRig({ opticKind: "open", scopeName: "" });
+    seed(saved.safe, { gunId: modernGun.id, loadId: modernLoad.id, tab: "rig", rigView: "setup", activeLoadoutId: saved.loadout.id }, { lockFirearm: true });
+    const html = render(RigPanel);
+    expect(html).toContain("Open sights (holdover only)");
+    expect(html).toMatch(/<button type="button" class="ghost" disabled="">Try a manual change<\/button>/);
+    expect(html).toContain(">Edit in My Safe</button>");
+  });
+
+  it("wires Try a manual change to clear only the active saved rig, and Edit in My Safe to open My Safe", () => {
+    const src = readFileSync("src/loadoutsPanel.tsx", "utf8");
+    expect(src).toMatch(/const tryManual = \(\) => \{\s*if \(locked\) return;[\s\S]*?field\.setSession\(\{ activeLoadoutId: null \}\);/);
+    expect(src).toMatch(/const editInSafe = \(\) => \{\s*requestSavedRigFocus\(lo\.id\);\s*field\.setSession\(\{ tab: "rig", rigView: "safe" \}\);/);
+  });
+
+  it("matchesSavedLoadout finds the saved rig and returns null once ammo, scope, optic kind, sight height, or zero changes", async () => {
+    const { matchesSavedLoadout } = await import("./loadouts");
+    const saved = savedRig();
+    const safe = saved.safe;
+    expect(matchesSavedLoadout(safe, modernGun, modernLoad, rigNote)?.id).toBe(saved.loadout.id);
+    // Small float noise still matches
+    expect(matchesSavedLoadout(safe, modernGun, modernLoad, { ...rigNote, sightHeightIn: "1.7505" })?.id).toBe(saved.loadout.id);
+    expect(matchesSavedLoadout(safe, modernGun, otherLoad, rigNote)).toBeNull();
+    expect(matchesSavedLoadout(safe, modernGun, modernLoad, { ...rigNote, scopeName: "Other scope" })).toBeNull();
+    expect(matchesSavedLoadout(safe, modernGun, modernLoad, { ...rigNote, opticKind: "open" })).toBeNull();
+    expect(matchesSavedLoadout(safe, modernGun, modernLoad, { ...rigNote, sightHeightIn: "2.1" })).toBeNull();
+    expect(matchesSavedLoadout(safe, modernGun, modernLoad, { ...rigNote, zeroYd: "200" })).toBeNull();
+    expect(matchesSavedLoadout(safe, modernGun, modernLoad, { ...rigNote, clickValue: "0.5" })).toBeNull();
+    expect(matchesSavedLoadout(safe, modernGun, modernLoad, { ...rigNote, turretUnit: "MIL" })).toBeNull();
+    expect(matchesSavedLoadout(safe, null, modernLoad, rigNote)).toBeNull();
+  });
+
+  it("matches an open-sights saved rig regardless of stored scope or turret values", async () => {
+    const { matchesSavedLoadout } = await import("./loadouts");
+    const saved = savedRig({ opticKind: "open", scopeName: "", sightHeightIn: 1.5, zeroYd: 50 });
+    const note = { ...emptyNote(), opticKind: "open" as const, sightHeightIn: "1.5", zeroYd: "50" };
+    expect(matchesSavedLoadout(saved.safe, modernGun, modernLoad, note)?.id).toBe(saved.loadout.id);
+    expect(matchesSavedLoadout(saved.safe, modernGun, modernLoad, { ...note, zeroYd: "100" })).toBeNull();
+  });
+
+  it("hides Save to My Safe in manual mode while the setup matches a saved rig, and shows it highlighted once changed", () => {
+    const saved = savedRig();
+    const base = { gunId: modernGun.id, loadId: modernLoad.id, tab: "rig", rigView: "setup" };
+    seed({ ...saved.safe, notes: { [modernGun.id]: rigNote } }, base);
+    const same = render(RigPanel);
+    expect(same).toContain("Matches saved rig: Deer Rig in My Safe.");
+    expect(same).not.toContain(">Save to My Safe</button>");
+    expect(same).toContain('aria-label="Clear firearm"');
+
+    seed({ ...saved.safe, notes: { [modernGun.id]: { ...rigNote, zeroYd: "200" } } }, base);
+    const newZero = render(RigPanel);
+    expect(newZero).toContain(">Save to My Safe</button>");
+    expect(newZero).toContain("save-to-safe-new");
+    expect(newZero).not.toContain("Matches saved rig");
+
+    seed({ ...saved.safe, notes: { [modernGun.id]: rigNote } }, { ...base, loadId: otherLoad.id });
+    const newAmmo = render(RigPanel);
+    expect(newAmmo).toContain(">Save to My Safe</button>");
+    expect(newAmmo).not.toContain("Matches saved rig");
+  });
+
+  it("shows Save to My Safe for a brand-new manual setup with no saved rigs", () => {
+    seed(safeWith({ notes: { [modernGun.id]: rigNote } }), { gunId: modernGun.id, loadId: modernLoad.id, tab: "rig", rigView: "setup" });
+    expect(render(RigPanel)).toContain(">Save to My Safe</button>");
+  });
+});

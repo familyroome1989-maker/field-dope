@@ -1,7 +1,7 @@
 import { compatibleLoads, libraryGuns, libraryLoads, type Gun, type Load } from "./ballistics/catalog";
 import { clampTo } from "./limits";
 import { applyNote, pairState, zeroFor } from "./model";
-import { newCustomId, writeGunNote, type OpticKind, type SafeData, type SavedLoadout, type Session } from "./storage";
+import { newCustomId, writeGunNote, type GunNote, type OpticKind, type SafeData, type SavedLoadout, type Session } from "./storage";
 
 
 export const MAX_LOADOUTS = 60;
@@ -229,6 +229,45 @@ export function activeLoadout(safe: SafeData, session: Pick<Session, "gunId" | "
   const lo = safe.loadouts.find((l) => l.id === session.activeLoadoutId);
   if (!lo || lo.gunId !== session.gunId || lo.loadId !== session.loadId) return null;
   return checkLoadoutPair(safe, lo.gunId, lo.loadId).ok ? lo : null;
+}
+
+const MATCH_TOLERANCE = 0.001;
+
+function near(a: number, b: number): boolean {
+  return Number.isFinite(a) && Number.isFinite(b) && Math.abs(a - b) <= MATCH_TOLERANCE;
+}
+
+function sameScope(lo: SavedLoadout, note: GunNote | undefined): boolean {
+  const loId = (lo.scopeId ?? "").trim();
+  const noteId = (note?.scopeId ?? "").trim();
+  if (loId && noteId) return loId === noteId;
+  return (lo.scopeName ?? "").trim().toLowerCase() === (note?.scopeName ?? "").trim().toLowerCase();
+}
+
+/**
+ * Returns the saved rig in My Safe that the current manual setup already matches (same firearm, ammo, optic kind,
+ * scope, sight height, and zero; plus turret unit and click size for scoped rigs), or null when the setup is new
+ * or has been changed. Blank sight/zero/click fields use the same defaults the app uses for the DOPE card.
+ * Used to hide "Save to My Safe" until the setup differs from what is already saved.
+ */
+export function matchesSavedLoadout(safe: SafeData, gun: Gun | null | undefined, load: Load | null | undefined, note: GunNote | undefined): SavedLoadout | null {
+  if (!gun || !load) return null;
+  const kind: OpticKind = note?.opticKind === "open" ? "open" : "scoped";
+  const shaped = applyNote(gun, note);
+  const zero = zeroFor(gun, note);
+  for (const lo of safe.loadouts) {
+    if (lo.gunId !== gun.id || lo.loadId !== load.id) continue;
+    const loKind: OpticKind = lo.opticKind === "open" ? "open" : "scoped";
+    if (loKind !== kind) continue;
+    if (!near(lo.sightHeightIn, shaped.sh) || !near(lo.zeroYd, zero)) continue;
+    if (kind === "scoped") {
+      if (!sameScope(lo, note)) continue;
+      if (lo.turretUnit !== shaped.unit || !near(lo.clickSize, shaped.click)) continue;
+    }
+    if (!checkLoadoutPair(safe, lo.gunId, lo.loadId).ok) continue;
+    return lo;
+  }
+  return null;
 }
 
 /** Short label for the active loadout chip, e.g. "Deer Rig · Leupold VX-3HD". */
