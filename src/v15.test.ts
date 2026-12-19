@@ -245,4 +245,25 @@ describe("guided highlights", () => {
     expect(html).toContain("Deer Rig");
     expect(html).toContain("Loaded: Deer Rig");
   });
+
+  it("disables loadout Delete while Firearm and zero is locked", () => {
+    const saved = saveCurrentAsLoadout(safeWith(), sessionWith(modernGun.id, modernLoad.id), draft());
+    if (!saved.ok) throw new Error("save failed");
+    const session = { gunId: modernGun.id, loadId: modernLoad.id, tab: "rig", rigView: "loadouts" };
+    seed(saved.safe, session);
+    const unlocked = render(RigPanel);
+    expect(unlocked).toMatch(/<button type="button" class="ghost">Delete<\/button>/);
+    seed(saved.safe, session, { lockFirearm: true });
+    const locked = render(RigPanel);
+    expect(locked).toMatch(/<button type="button" class="ghost" disabled="">Delete<\/button>/);
+    expect(locked).not.toMatch(/<button type="button" class="ghost">Delete<\/button>/);
+    expect(locked).toContain("Unlock to load, save, edit, or delete loadouts.");
+  });
+
+  it("guards Confirm delete and the delete handler with Field lock", () => {
+    // Static rendering cannot open Confirm delete, so check the source keeps both guards.
+    const src = readFileSync("src/loadoutsPanel.tsx", "utf8");
+    expect(src).toMatch(/onClick=\{\(\) => remove\(lo\)\} disabled=\{locked\}>Confirm delete<\/button>/);
+    expect(src).toMatch(/function remove\(lo: SavedLoadout\) \{[\s\S]*?if \(locked\) \{[\s\S]*?return;[\s\S]*?deleteLoadout\(/);
+  });
 });

@@ -189,6 +189,11 @@ export function LoadoutsPanel() {
   }
 
   function remove(lo: SavedLoadout) {
+    // Field lock (Firearm and zero) also blocks deleting loadouts, even if Confirm delete was already open.
+    if (locked) {
+      setConfirmDelete(null);
+      return;
+    }
     field.setSafe((prev) => deleteLoadout(prev, lo.id));
     if (session.activeLoadoutId === lo.id) field.setSession({ activeLoadoutId: null });
     setConfirmDelete(null);
@@ -221,7 +226,7 @@ export function LoadoutsPanel() {
         </button>
       )}
       {!saving && !canSave ? <p className="hint">{!gun || !load ? "Pick a firearm and ammo on Rig > Firearm first to save a loadout." : "The current firearm and ammo can't be saved as a loadout until the safety notice is resolved."}</p> : null}
-      {locked ? <p className="hint">Firearm and zero are locked (More &gt; Field lock). Unlock to load, save, or edit loadouts.</p> : null}
+      {locked ? <p className="hint">Firearm and zero are locked (More &gt; Field lock). Unlock to load, save, edit, or delete loadouts.</p> : null}
       {problem ? <p className="banner error" role="alert">{problem}</p> : null}
       {message ? <p className="banner info" role="status">{message}</p> : null}
 
@@ -258,9 +263,9 @@ export function LoadoutsPanel() {
                   <button type="button" className="primary" onClick={() => loadOne(lo)} disabled={locked || !check.ok}>Load</button>
                   <button type="button" className="ghost" onClick={() => startEdit(lo)} disabled={locked}>Edit</button>
                   {confirmDelete === lo.id ? (
-                    <button type="button" className="danger" onClick={() => remove(lo)}>Confirm delete</button>
+                    <button type="button" className="danger" onClick={() => remove(lo)} disabled={locked}>Confirm delete</button>
                   ) : (
-                    <button type="button" className="ghost" onClick={() => setConfirmDelete(lo.id)}>Delete</button>
+                    <button type="button" className="ghost" onClick={() => setConfirmDelete(lo.id)} disabled={locked}>Delete</button>
                   )}
                 </div>
               )}

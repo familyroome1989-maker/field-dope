@@ -1325,6 +1325,7 @@ th {
 /* ---------- v1.2: rig strip, segmented bar, help ---------- */
 .rig-strip {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
   padding: 10px 12px 10px 14px;
@@ -2103,7 +2104,13 @@ select {
 }
 
 /* ---------- v1.5: saved loadouts and guided next-step highlight ---------- */
+.segbar.many {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
 .segbar.many button {
+  flex: 1 0 auto;
+  min-width: max-content;
   font-size: 0.82rem;
   padding: 0 2px;
 }
