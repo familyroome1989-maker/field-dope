@@ -2,6 +2,7 @@ import { calibersMatch, compatibleLoads, libraryGuns, libraryLoads, matchesSearc
 import { clampTo } from "./limits";
 import { applyNote, pairState, zeroFor } from "./model";
 import { newCustomId, writeGunNote, type GunNote, type OpticKind, type SafeData, type SavedLoadout, type Session } from "./storage";
+import { defaultSightHeightIn } from "./scopes";
 import { displayDist } from "./units";
 
 
@@ -180,7 +181,8 @@ function clampDraft(draft: LoadoutDraft, gun: Gun) {
     opticKind,
     scopeId: opticKind === "open" ? "" : cleanText(draft.scopeId, 32),
     scopeName: opticKind === "open" ? "" : cleanText(draft.scopeName, SCOPE_NAME_MAX),
-    sightHeightIn: clampTo("sightHeightIn", sight ?? gun.sh),
+    // Blank sight height saves the same default the app uses (0.75 in for rifle open sights, 1.5 in for scoped rifles).
+    sightHeightIn: clampTo("sightHeightIn", sight ?? defaultSightHeightIn(gun, opticKind)),
     zeroYd: clampTo("zeroYd", zero ?? gun.zero),
     turretUnit: (draft.turretUnit === "MIL" ? "MIL" : draft.turretUnit === "MOA" ? "MOA" : gun.unit) as TurretUnit,
     clickSize: clampTo("clickValue", click ?? gun.click),

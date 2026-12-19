@@ -109,10 +109,18 @@ export function effectiveOpticKind(note: GunNote | undefined): OpticKind {
   return note?.opticKind === "open" ? "open" : "scoped";
 }
 
+/** True when a field was left blank (the shown default is used); false when it holds a value. */
+function isBlank(v: string | undefined): boolean {
+  return !v || v.trim() === "";
+}
+
 /**
- * Returns the list of required optic/sight fields still missing for a My Safe firearm.
- * - Open sights requires: Sight height, Zero distance.
- * - Scoped / Optic requires: Scope, Sight height, Zero distance, Turret unit, Click size.
+ * Returns the list of optic/sight fields that block saving a rig to My Safe.
+ * Sight height, Zero distance, Click unit, and Click size all show a default and fall back to it when left blank,
+ * so a blank field never blocks saving. Only a scoped setup with no scope picked (there is no default scope),
+ * or a typed value that is not a positive number, is reported as missing.
+ * - Open sights: nothing is required.
+ * - Scoped: Scope is required.
  */
 export function opticMissingFields(note: GunNote | undefined): string[] {
   const kind = effectiveOpticKind(note);
@@ -121,12 +129,10 @@ export function opticMissingFields(note: GunNote | undefined): string[] {
     const hasScope = Boolean(note?.scopeId || note?.scopeName?.trim());
     if (!hasScope) missing.push("Scope");
   }
-  if (!hasPositiveNumber(note?.sightHeightIn)) missing.push("Sight height");
-  if (!hasPositiveNumber(note?.zeroYd)) missing.push("Zero distance");
-  if (kind === "scoped") {
-    if (note?.turretUnit !== "MOA" && note?.turretUnit !== "MIL") missing.push("Click unit");
-    if (!hasPositiveNumber(note?.clickValue)) missing.push("Click size");
-  }
+  const badNumber = (v: string | undefined) => !isBlank(v) && !hasPositiveNumber(v);
+  if (badNumber(note?.sightHeightIn)) missing.push("Sight height");
+  if (badNumber(note?.zeroYd)) missing.push("Zero distance");
+  if (kind === "scoped" && badNumber(note?.clickValue)) missing.push("Click size");
   return missing;
 }
 

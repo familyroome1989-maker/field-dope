@@ -75,10 +75,10 @@ describe("v1.5 pre-loaded 106-scope catalog", () => {
 });
 
 describe("v1.5 Open sights vs Scoped validation and manual defaults warning", () => {
-  it("requires Scope, Sight height, Zero, Click unit, and Click size for Scoped My Safe rigs", () => {
+  it("requires only Scope for Scoped My Safe rigs; blank sight height, zero, and click size use their shown defaults", () => {
     const blank = emptyNote();
     expect(isOpticComplete(blank)).toBe(false);
-    expect(opticMissingFields(blank)).toEqual(["Scope", "Sight height", "Zero distance", "Click unit", "Click size"]);
+    expect(opticMissingFields(blank)).toEqual(["Scope"]);
 
     const completeScoped: GunNote = {
       ...blank,
@@ -94,9 +94,9 @@ describe("v1.5 Open sights vs Scoped validation and manual defaults warning", ()
     expect(opticMissingFields(completeScoped)).toEqual([]);
   });
 
-  it("requires only Sight height and Zero distance for Open sights in My Safe", () => {
+  it("requires nothing for Open sights in My Safe, since sight height and zero have shown defaults", () => {
     const incompleteOpen: GunNote = { ...emptyNote(), opticKind: "open" };
-    expect(opticMissingFields(incompleteOpen)).toEqual(["Sight height", "Zero distance"]);
+    expect(opticMissingFields(incompleteOpen)).toEqual([]);
 
     const completeOpen: GunNote = { ...incompleteOpen, sightHeightIn: "0.8", zeroYd: "50" };
     expect(isOpticComplete(completeOpen)).toBe(true);

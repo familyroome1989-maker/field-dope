@@ -1563,13 +1563,13 @@ export function NoteFields({
 
       <div className="split">
         <label className="field">
-          <span>Sight height (in, required — default {defaultSh})</span>
+          <span>Sight height (in — default {defaultSh})</span>
           <InputRow label="sight height" show={draft.sightHeightIn !== ""} disabled={locked} onClear={() => patchDraft({ sightHeightIn: "" })}>
             <input inputMode="decimal" value={draft.sightHeightIn} disabled={locked} placeholder={String(defaultSh)} onChange={(e) => patchDraft({ sightHeightIn: e.target.value })} />
           </InputRow>
         </label>
         <label className="field">
-          <span>Zero distance (yd, required — default {catalogZero})</span>
+          <span>Zero distance (yd — default {catalogZero})</span>
           <InputRow label="zero" show={draft.zeroYd !== ""} disabled={locked} onClear={() => patchDraft({ zeroYd: "" })}>
             <input inputMode="decimal" value={draft.zeroYd} disabled={locked} placeholder={String(catalogZero)} onChange={(e) => patchDraft({ zeroYd: e.target.value })} />
           </InputRow>
@@ -1579,14 +1579,14 @@ export function NoteFields({
       {opticKind === "scoped" ? (
         <div className="split">
           <label className="field">
-            <span>Click unit (required)</span>
+            <span>Click unit</span>
             <select value={draft.turretUnit || catalogUnit} disabled={locked} onChange={(e) => patchDraft({ turretUnit: e.target.value === "MIL" ? "MIL" : "MOA" })}>
               <option value="MOA">MOA</option>
               <option value="MIL">MIL</option>
             </select>
           </label>
           <label className="field">
-            <span>Click size (required — default {catalogClick})</span>
+            <span>Click size (default {catalogClick})</span>
             <InputRow label="click size" show={draft.clickValue !== ""} disabled={locked} onClear={() => patchDraft({ clickValue: "" })}>
               <input inputMode="decimal" value={draft.clickValue} disabled={locked} placeholder={String(catalogClick)} onChange={(e) => patchDraft({ clickValue: e.target.value })} />
             </InputRow>

@@ -455,7 +455,8 @@ export function SaveToSafeCard() {
       scopeName: kind === "open" ? "" : (note?.scopeName ?? ""),
       sightHeightIn: parseFloat(note?.sightHeightIn ?? ""),
       zeroYd: parseFloat(note?.zeroYd ?? ""),
-      turretUnit: note?.turretUnit === "MIL" ? "MIL" : "MOA",
+      // Blank turret unit saves the unit shown in the selector (the firearm's catalog unit).
+      turretUnit: note?.turretUnit === "MIL" ? "MIL" : note?.turretUnit === "MOA" ? "MOA" : gun.unit,
       clickSize: parseFloat(note?.clickValue ?? ""),
       notes: rigNotes,
     };
