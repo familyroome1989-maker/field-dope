@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { LIMITS } from "./limits";
-import { useField } from "./model";
+import { selectGun, useField } from "./model";
 import { InputRow } from "./components/Clear";
 import { distLabel, displayDist, parseDist } from "./units";
 import { libraryGuns, libraryLoads } from "./ballistics/catalog";
@@ -12,6 +12,11 @@ import {
   gunPlatform,
   loadoutLabel,
   matchesSavedLoadout,
+  quickLoadChipLabels,
+  rigNameIncludesGun,
+  rigOpticText,
+  rigZeroText,
+  safeRigChoices,
   saveCurrentAsLoadout,
   suggestLoadoutName,
   type LoadoutDraft,
@@ -282,6 +287,7 @@ export function QuickLoadBar() {
   const locked = settings.lockFirearm;
   const validRigs = safe.loadouts.filter((lo) => checkLoadoutPair(safe, lo.gunId, lo.loadId).ok);
   if (validRigs.length === 0) return null;
+  const chipLabels = quickLoadChipLabels(safe, validRigs, settings.distUnit);
 
   const loadOne = (lo: SavedLoadout) => {
     if (locked) return;
@@ -306,6 +312,7 @@ export function QuickLoadBar() {
       <div className="quick-load-chips">
         {validRigs.map((lo) => {
           const active = field.activeLoadout?.id === lo.id;
+          const label = chipLabels.get(lo.id) ?? loadoutLabel(lo);
           return (
             <button
               key={lo.id}
@@ -315,13 +322,105 @@ export function QuickLoadBar() {
               disabled={locked}
               onClick={() => loadOne(lo)}
             >
-              {loadoutLabel(lo)}
+              {label}
             </button>
           );
         })}
       </div>
       {notice ? <p className="rule std" role="alert">{notice}</p> : null}
     </section>
+  );
+}
+
+/**
+ * Rig > Firearm with My Safe chosen: lists every matching saved rig as its own option (rig name, firearm, ammo,
+ * optic, and zero) so near matches can be told apart, then owned firearms that have no saved rig yet.
+ * Picking a saved rig loads the whole rig: firearm, ammo, optic, sight height, zero, turret unit, and click size.
+ */
+export function SafeRigPicker() {
+  const field = useField();
+  const { safe, session, settings } = field;
+  const [notice, setNotice] = useState<string | null>(null);
+  const locked = settings.lockFirearm;
+  const { rigs, firearmOnly } = safeRigChoices(safe, {
+    caliber: safe.caliber ?? "",
+    maker: session.makerFilter,
+    gunSearch: session.gunSearch,
+    loadSearch: session.loadSearch,
+  });
+  const filtered = !!(session.gunSearch.trim() || session.loadSearch.trim() || session.makerFilter !== "All" || safe.caliber);
+
+  const loadRig = (lo: SavedLoadout) => {
+    if (locked) return;
+    const res = applyLoadout(safe, session, lo.id);
+    if (!res.ok) {
+      setNotice(res.reason);
+      return;
+    }
+    field.setSafe(res.safe);
+    field.setSession({ ...res.session, gunSearch: "", loadSearch: "" });
+    setNotice(null);
+  };
+  const pickFirearmOnly = (gunId: string) => {
+    if (locked) return;
+    selectGun(field, gunId);
+    field.setSession({ gunSearch: "", activeLoadoutId: null });
+    setNotice(null);
+  };
+
+  return (
+    <div className="safe-rig-picker" role="group" aria-label="Saved rigs and firearms in My Safe">
+      <p className="safe-rig-picker-head">Saved rigs in My Safe</p>
+      {rigs.length === 0 ? (
+        <p className="hint">{filtered ? "No saved rigs match these filters." : "No saved rigs in My Safe yet."}</p>
+      ) : (
+        <div className="safe-rig-options">
+          {rigs.map(({ lo, gun, load }) => (
+            <button key={lo.id} type="button" className="safe-rig-option" disabled={locked} onClick={() => loadRig(lo)}>
+              <span className="safe-rig-title">{lo.name}</span>
+              {rigNameIncludesGun(lo.name, gun.name) ? null : <span className="safe-rig-detail">{(gun.custom ? "Custom · " : "") + gun.name}</span>}
+              <span className="safe-rig-detail">Ammo: {load.name}</span>
+              <span className="safe-rig-detail">
+                {rigOpticText(lo)} · {rigZeroText(lo.zeroYd, settings.distUnit)}
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
+      {firearmOnly.length > 0 ? (
+        <>
+          <p className="safe-rig-picker-head">Firearms without a saved rig</p>
+          <div className="safe-rig-options">
+            {firearmOnly.map((g) => {
+              const current = session.gunId === g.id;
+              return (
+                <button
+                  key={g.id}
+                  type="button"
+                  className={current ? "safe-rig-option firearm-only current" : "safe-rig-option firearm-only"}
+                  aria-pressed={current}
+                  disabled={locked}
+                  onClick={() => pickFirearmOnly(g.id)}
+                >
+                  <span className="safe-rig-title">{(g.custom ? "Custom · " : "") + g.name}</span>
+                  <span className="safe-rig-detail">Firearm only - no saved rig yet</span>
+                </button>
+              );
+            })}
+          </div>
+        </>
+      ) : null}
+      {rigs.length === 0 && firearmOnly.length === 0 && safe.loadouts.length === 0 && safe.ownedIds.length === 0 && !filtered ? (
+        <p className="hint">Check off firearms you own in My Safe, or switch to Full Firearm Library.</p>
+      ) : null}
+      {session.gunId && !field.activeLoadout ? (
+        <InputRow label="firearm" show disabled={locked} onClear={() => selectGun(field, "")}>
+          <p className="hint safe-rig-current">Selected firearm: {field.gun ? field.gun.name : ""}</p>
+        </InputRow>
+      ) : null}
+      {locked ? <p className="hint" role="note">Field lock is on. Unlock to load a saved rig or firearm.</p> : null}
+      {notice ? <p className="rule std" role="alert">{notice}</p> : null}
+    </div>
   );
 }
 

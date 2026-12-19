@@ -22,7 +22,7 @@ import { altLabel, displayAlt, displayDist, displayDrop, displayPressure, displa
 import { FieldError, loadFieldConditions } from "./weather";
 import { deleteCustomItemWithRigs, guidedCompare, guidedSetup, guidedSight, savedRigsUsing } from "./loadouts";
 import { ScopePicker } from "./components/ScopePicker";
-import { ActiveSavedRigCard, SaveToSafeCard, SavedRigsSection } from "./loadoutsPanel";
+import { ActiveSavedRigCard, SafeRigPicker, SaveToSafeCard, SavedRigsSection } from "./loadoutsPanel";
 import { AlternateRigCard, OutOfRegionNotice } from "./components/HuntingNotices";
 import { effectiveOpticKind, opticMissingFields } from "./scopes";
 
@@ -87,6 +87,10 @@ export function SetupPanel() {
       </div>
       {guns.length === 0 ? <p className="rule std">No firearms in this view. Choose All Calibers, or switch to the full library.</p> : null}
 
+      {settings.firearmList === "safe" ? (
+        <SafeRigPicker />
+      ) : (
+      <>
       <label className={guidedSetup(settings.guidedHighlights, !!gun, !!load) === "firearm" ? "field guided-next" : "field"}>
         <span>Firearm</span>
         <InputRow label="firearm" show={session.gunId !== ""} disabled={settings.lockFirearm} onClear={() => selectGun(field, "")}>
@@ -101,6 +105,8 @@ export function SetupPanel() {
         </InputRow>
       </label>
       {session.gunSearch.trim() || session.makerFilter !== "All" ? <p className="list-count">{filterGuns(guns, session.makerFilter, session.gunSearch).length} firearms match. Open the Firearm list to pick one.</p> : null}
+      </>
+      )}
       <label className={guidedSetup(settings.guidedHighlights, !!gun, !!load) === "ammo" ? "field guided-next" : "field"}>
         <span>Ammo</span>
         <InputRow label="ammo" show={session.loadId !== ""} disabled={settings.lockFirearm} onClear={() => field.setSession({ loadId: "" })}>
@@ -1341,9 +1347,9 @@ export function SafePanel() {
       {editing ? (
         <>
           <p className="editing-head">Editing: {editing.name}</p>
-          <p className="hint">Optic, zero, saved muzzle velocity, and notes are stored when you tap Save optic &amp; zero setup.</p>
+          <p className="hint">{safe.loadouts.some((lo) => lo.gunId === editing.id) ? "Saved muzzle velocity and notes are stored when you tap Save muzzle velocity & notes." : "Optic, zero, saved muzzle velocity, and notes are stored when you tap Save optic & zero setup."}</p>
           <button type="button" className="ghost reset" onClick={() => setEditingGunId(null)}>Done</button>
-          <NoteFields key={editing.id} gunId={editing.id} note={note} catalogZero={editing.zero} catalogSh={editing.sh} catalogClick={editing.click} catalogUnit={editing.unit} locked={field.settings.lockFirearm} />
+          <NoteFields key={editing.id} gunId={editing.id} note={note} catalogZero={editing.zero} catalogSh={editing.sh} catalogClick={editing.click} catalogUnit={editing.unit} locked={field.settings.lockFirearm} managedBySavedRigs={safe.loadouts.some((lo) => lo.gunId === editing.id)} />
           <LoadTuneFields key={editing.id} gunId={editing.id} loads={compatibleLoads(editing, field.allLoads)} />
           {editing.custom ? (
             <p className="hint">To remove a firearm you added, use Delete under "3. Your own firearms and loads".</p>
@@ -1406,7 +1412,7 @@ export function SafePanel() {
   );
 }
 
-function NoteFields({
+export function NoteFields({
   gunId,
   note,
   catalogZero,
@@ -1414,6 +1420,7 @@ function NoteFields({
   catalogClick,
   catalogUnit,
   locked = false,
+  managedBySavedRigs = false,
 }: {
   gunId: string;
   note: GunNote;
@@ -1422,6 +1429,8 @@ function NoteFields({
   catalogClick: number;
   catalogUnit: "MOA" | "MIL";
   locked?: boolean;
+  /** True when this firearm has saved rigs: optic, sight height, and zero are edited on those rigs instead. */
+  managedBySavedRigs?: boolean;
 }) {
   const field = useField();
   const base = note ?? emptyNote();
@@ -1455,7 +1464,7 @@ function NoteFields({
 
   const commitOptic = () => {
     if (locked) return;
-    const req = opticMissingFields(draft);
+    const req = managedBySavedRigs ? [] : opticMissingFields(draft);
     if (req.length > 0) {
       setSaveErr("Complete required fields before saving to My Safe: " + req.join(", ") + ".");
       setSavedMsg(null);
@@ -1467,10 +1476,46 @@ function NoteFields({
       setSavedMsg(null);
       return;
     }
-    field.updateNote(gunId, draft);
+    // When saved rigs manage the optic and zero, keep the stored optic values untouched and save only speed and notes.
+    if (managedBySavedRigs) field.updateNote(gunId, { customMv: draft.customMv, notes: draft.notes });
+    else field.updateNote(gunId, draft);
     setSaveErr(null);
-    setSavedMsg("Saved optic, zero, and speed setup.");
+    setSavedMsg(managedBySavedRigs ? "Saved muzzle velocity and notes." : "Saved optic, zero, and speed setup.");
   };
+
+  if (managedBySavedRigs) {
+    return (
+      <div className="safe-optic-form safe-optic-managed">
+        <p className="hint" role="note">Optic, sight height, and zero for this firearm are managed on its saved rigs above.</p>
+        <MeasureField
+          label="Saved muzzle velocity (fps at 59°F)"
+          internal={draft.customMv}
+          digits={0}
+          toDisplay={(n) => n}
+          toInternal={(n) => n}
+          disabled={locked}
+          onCommit={(customMv) => patchDraft({ customMv })}
+          check={(internal) => {
+            const g = field.allGuns.find((x) => x.id === gunId);
+            const v = parseFloat(internal);
+            if (!g || !(v > 0)) return null;
+            const checks = compatibleLoads(g, field.allLoads).map((l) => speedEntryCheck(g, l, v));
+            if (checks.length && checks.every((c) => c.block)) return { block: checks[0].block };
+            return { caution: checks.find((c) => c.caution)?.caution ?? null };
+          }}
+        />
+        <label className="field">
+          <span>Cold-bore / range notes</span>
+          <textarea rows={3} value={draft.notes} disabled={locked} onChange={(e) => patchDraft({ notes: e.target.value })} />
+        </label>
+        {saveErr ? <p className="banner error" role="alert">{saveErr}</p> : null}
+        {savedMsg ? <p className="banner info" role="status">{savedMsg}</p> : null}
+        <button type="button" className="primary reset" disabled={locked} onClick={commitOptic}>
+          Save muzzle velocity &amp; notes
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div className="safe-optic-form">

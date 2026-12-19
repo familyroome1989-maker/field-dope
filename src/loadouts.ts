@@ -1,7 +1,8 @@
-import { compatibleLoads, libraryGuns, libraryLoads, type Gun, type Load } from "./ballistics/catalog";
+import { calibersMatch, compatibleLoads, libraryGuns, libraryLoads, matchesSearch, type Gun, type Load } from "./ballistics/catalog";
 import { clampTo } from "./limits";
 import { applyNote, pairState, zeroFor } from "./model";
 import { newCustomId, writeGunNote, type GunNote, type OpticKind, type SafeData, type SavedLoadout, type Session } from "./storage";
+import { displayDist } from "./units";
 
 
 export const MAX_LOADOUTS = 60;
@@ -344,4 +345,95 @@ export function deleteCustomItemWithRigs(safe: SafeData, ref: { gunId?: string; 
     return { safe: { ...safe, customLoads: safe.customLoads.filter((x) => x.id !== id), minExp, loadouts }, removedRigIds };
   }
   return { safe, removedRigIds };
+}
+
+// ---------- My Safe rig choices and near-match labels ----------
+
+/** Optic text for a saved rig: the scope name, or "Open sights". */
+export function rigOpticText(lo: Pick<SavedLoadout, "opticKind" | "scopeName">): string {
+  if (lo.opticKind === "open") return "Open sights";
+  return (lo.scopeName ?? "").trim() || "Scope";
+}
+
+/** Zero text for a saved rig in the user's distance unit, e.g. "100 yd zero". */
+export function rigZeroText(zeroYd: number, distUnit: "yd" | "m"): string {
+  return String(Math.round(displayDist(zeroYd, distUnit) * 10) / 10) + " " + distUnit + " zero";
+}
+
+export type SafeRigFilters = { caliber: string; maker: string; gunSearch: string; loadSearch: string };
+export type SafeRigChoice = { lo: SavedLoadout; gun: Gun; load: Load };
+
+/**
+ * Everything Rig > Firearm lists when My Safe is chosen: every valid saved rig (passes the safety gate) that matches
+ * the caliber, maker, firearm search, and ammo search, plus owned firearms that have no saved rig yet and match the
+ * same filters. Each near-match saved rig is its own choice, so the right one can be picked.
+ */
+export function safeRigChoices(safe: SafeData, filters: SafeRigFilters): { rigs: SafeRigChoice[]; firearmOnly: Gun[] } {
+  const guns = libraryGuns(safe);
+  const makerOk = (g: Gun) => !filters.maker || filters.maker === "All" || g.maker === filters.maker;
+  const calOk = (g: Gun) => !filters.caliber || calibersMatch(g.cal, filters.caliber);
+  const rigs: SafeRigChoice[] = [];
+  for (const lo of safe.loadouts) {
+    const check = checkLoadoutPair(safe, lo.gunId, lo.loadId);
+    if (!check.ok) continue;
+    const { gun, load } = check;
+    if (!calOk(gun) || !makerOk(gun)) continue;
+    if (!matchesSearch(lo.name + " " + gun.name + " " + gun.maker + " " + gun.cal + " " + (lo.scopeName ?? ""), filters.gunSearch)) continue;
+    if (!matchesSearch(load.name + " " + load.cal + " " + load.type, filters.loadSearch)) continue;
+    rigs.push({ lo, gun, load });
+  }
+  // A firearm counts as having a saved rig when any of its rigs passes the safety gate.
+  const gunsWithRigs = new Set(safe.loadouts.filter((lo) => checkLoadoutPair(safe, lo.gunId, lo.loadId).ok).map((lo) => lo.gunId));
+  const firearmOnly = guns.filter(
+    (g) =>
+      (g.custom || safe.ownedIds.includes(g.id)) &&
+      !gunsWithRigs.has(g.id) &&
+      calOk(g) &&
+      makerOk(g) &&
+      matchesSearch(g.name + " " + g.maker + " " + g.cal, filters.gunSearch) &&
+      // An ammo search looks for saved ammo; firearms without a saved rig have none.
+      !filters.loadSearch.trim(),
+  );
+  return { rigs, firearmOnly };
+}
+
+/** True when the rig name already names the firearm, so repeating the firearm would be redundant. */
+export function rigNameIncludesGun(name: string, gunName: string): boolean {
+  const n = name.trim().toLowerCase();
+  const g = gunName.trim().toLowerCase();
+  return !!g && n.includes(g);
+}
+
+/**
+ * Labels for the Quick-load chips. When two or more valid rigs share the same firearm (or the same name), each label
+ * adds the ammo, plus the optic or zero when those differ among that firearm's rigs, plus the firearm when the same
+ * name is used on different firearms, so near matches can be told apart at a glance.
+ */
+export function quickLoadChipLabels(safe: SafeData, rigs: SavedLoadout[], distUnit: "yd" | "m"): Map<string, string> {
+  const guns = libraryGuns(safe);
+  const loads = libraryLoads(safe);
+  const out = new Map<string, string>();
+  const nameKey = (lo: SavedLoadout) => lo.name.trim().toLowerCase();
+  for (const lo of rigs) {
+    const base = loadoutLabel(lo);
+    const sameGun = rigs.filter((r) => r.gunId === lo.gunId);
+    const sameName = rigs.filter((r) => nameKey(r) === nameKey(lo));
+    if (sameGun.length < 2 && sameName.length < 2) {
+      out.set(lo.id, base);
+      continue;
+    }
+    const parts = [base];
+    const gun = guns.find((g) => g.id === lo.gunId);
+    if (sameName.some((r) => r.gunId !== lo.gunId) && gun && !rigNameIncludesGun(lo.name, gun.name)) parts.push(gun.name);
+    const load = loads.find((l) => l.id === lo.loadId);
+    if (load) parts.push(load.name);
+    if (sameGun.length >= 2) {
+      const optics = new Set(sameGun.map(rigOpticText));
+      const optic = rigOpticText(lo);
+      if (optics.size > 1 && !base.includes(optic)) parts.push(optic);
+      if (new Set(sameGun.map((r) => r.zeroYd)).size > 1) parts.push(rigZeroText(lo.zeroYd, distUnit));
+    }
+    out.set(lo.id, parts.join(" · "));
+  }
+  return out;
 }
