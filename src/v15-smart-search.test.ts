@@ -118,9 +118,9 @@ describe("live search suggestions", () => {
     expect(renderSetup()).not.toContain("search-suggestions");
   });
 
-  it("firearm suggestions stay hidden in My Safe mode", () => {
+  it("firearm suggestions work on Rig > Firearm even if legacy firearmList was safe", () => {
     seed({ gunId: "f-001", gunSearch: "350 leg" }, { firearmList: "safe" });
-    expect(renderSetup()).not.toContain('aria-label="Firearm suggestions"');
+    expect(renderSetup()).toContain('aria-label="Firearm suggestions"');
   });
 
   it("shows at most 8 suggestions plus a count hint", () => {

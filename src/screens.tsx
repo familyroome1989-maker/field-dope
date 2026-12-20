@@ -3,7 +3,7 @@ import { fmt, muzzleEnergy, nearZeroYd, relativeWindFrom, turretClicks } from ".
 import { isTargetOnlyLoad } from "./ballistics/expansion";
 import { rowsForGameList, todayWarning } from "./ballistics/suitability";
 import { useField, type CardView, type RigView } from "./model";
-import { LoadoutChip } from "./loadoutsPanel";
+import { LoadoutChip, requestSwitchRigOpen } from "./loadoutsPanel";
 import { effectiveOpticKind } from "./scopes";
 import {
   ChartTool,
@@ -93,6 +93,7 @@ function ConditionsSheet({ onClose }: { onClose: () => void }) {
         </div>
         <div className="sheet-body">
           <ConditionsFields />
+          <button type="button" className="primary reset sheet-done-bottom" onClick={onClose}>Done</button>
         </div>
       </div>
     </div>
@@ -128,10 +129,32 @@ function ConditionsPills() {
 // ---------- shared pieces ----------
 
 /** Firearm and load on one line, with a shortcut to change them. */
+/** Compact banner shown on Hold and Card when using standard sea-level conditions (59°F, 0 ft, 29.92 inHg). */
+function StandardConditionsBanner() {
+  const field = useField();
+  const sheet = useSheet();
+  if (!field.usingStandardConditions) return null;
+  const { settings } = field;
+  const t = fmt(displayTemp(field.tempF, settings.tempUnit), 0) + tempLabel(settings.tempUnit);
+  const a = fmt(displayAlt(field.altFt, settings.distUnit), 0) + " " + altLabel(settings.distUnit);
+  const p = fmt(displayPressure(field.pressure, settings.pressureUnit), settings.pressureUnit === "hPa" ? 0 : 2) + " " + pressureLabel(settings.pressureUnit);
+  return (
+    <button
+      type="button"
+      className="std-cond-banner"
+      onClick={sheet.openConditions}
+      aria-label={"Standard conditions: " + t + ", " + a + ", " + p + ". Tap to change."}
+    >
+      <span>Standard conditions ({t} · {a} · {p})</span>
+      <span className="std-cond-cta">Tap to change</span>
+    </button>
+  );
+}
+
 export function RigStrip({ showNearZero = false }: { showNearZero?: boolean }) {
   const field = useField();
   const { gun, load, settings } = field;
-  const near = showNearZero && gun && load && field.card && field.dopeOk ? nearZeroYd(field.card.sol.traj, field.zeroYd) : null;
+  void showNearZero;
   return (
     <div className="rig-strip">
       <div className="rig-text">
@@ -139,14 +162,20 @@ export function RigStrip({ showNearZero = false }: { showNearZero?: boolean }) {
         <span>
           {load ? load.name : gun ? "No load chosen" : "Pick a firearm and load to start"}
           {gun && load ? " · zero " + fmt(displayDist(field.zeroYd, settings.distUnit), 0) + " " + distLabel(settings.distUnit) : ""}
-          {near != null ? " (near ~" + fmt(displayDist(near, settings.distUnit), 0) + " " + distLabel(settings.distUnit) + ")" : ""}
           {field.card && field.dopeOk ? " · " + fmt(field.card.em.mv, 0) + " fps " + (field.card.em.source === "saved" ? "chrono" : "est.") : ""}
         </span>
       </div>
       {field.activeLoadout ? <span className="loadout-chip strip">{field.activeLoadout.scopeName ? field.activeLoadout.name + " · " + field.activeLoadout.scopeName : field.activeLoadout.name}</span> : null}
       {gun ? (
-        <button type="button" className="ghost small" onClick={() => field.setSession({ tab: "rig", rigView: "setup" })}>
-          Change
+        <button
+          type="button"
+          className="ghost small"
+          onClick={() => {
+            if (field.activeLoadout) requestSwitchRigOpen();
+            field.setSession({ tab: "rig", rigView: "setup" });
+          }}
+        >
+          Switch rig
         </button>
       ) : null}
     </div>
@@ -323,12 +352,12 @@ function DistanceHero() {
 
 export function HoldPanel() {
   const field = useField();
-  const { gun, load, settings } = field;
+  const { gun, load } = field;
   const state = useHoldState();
   return (
     <>
       <RigStrip />
-      {settings.appMode === "range" && gun && load ? (
+      {gun && load ? (
         <div className="hold-shortcuts">
           <button type="button" className="ghost small hold-sight-in" onClick={() => field.setSession({ tab: "rig", rigView: "sight" })}>
             Sight-in
@@ -386,6 +415,7 @@ function HoldSolution() {
 
   return (
     <>
+      <StandardConditionsBanner />
       {todayWarn ? <p className="rule std" role="alert">{todayWarn}</p> : null}
       {hunting ? <ExpansionNote impactFps={p.v} atYd={quickYd} /> : null}
       <DistanceHero />
@@ -505,6 +535,7 @@ export function CardPanel() {
       {state === "conditions" ? <NeedConditions /> : null}
       {state === "solution" ? (
         <>
+          <StandardConditionsBanner />
           <ConditionsPills />
           <Segmented<CardView>
             label="Card views"
@@ -518,13 +549,17 @@ export function CardPanel() {
           <section className="card" aria-label={view === "table" ? "DOPE table" : "Trajectory chart"}>
             {view === "table" ? <TableTool /> : null}
             {view === "chart" ? <ChartTool /> : null}
-            {gun ? (
-              <p className="hint">
-                {(field.activeLoadout ? field.activeLoadout.opticKind === "open" : effectiveOpticKind(field.noteFor(gun.id)) === "open")
-                  ? "Holds use " + settings.adjUnit + ". Open sights — holdover only (no turret clicks)."
-                  : "Holds use " + settings.adjUnit + ". Clicks use this firearm's " + gun.click + " " + gun.unit + " turret."}
-              </p>
-            ) : null}
+            {gun ? (() => {
+              const near = field.card && field.dopeOk ? nearZeroYd(field.card.sol.traj, field.zeroYd) : null;
+              return (
+                <p className="hint">
+                  {(field.activeLoadout ? field.activeLoadout.opticKind === "open" : effectiveOpticKind(field.noteFor(gun.id)) === "open")
+                    ? "Holds use " + settings.adjUnit + ". Open sights — holdover only (no turret clicks)."
+                    : "Holds use " + settings.adjUnit + ". Clicks use this firearm's " + gun.click + " " + gun.unit + " turret."}
+                  {near != null ? " Near zero is about " + fmt(displayDist(near, settings.distUnit), 0) + " " + distLabel(settings.distUnit) + "." : ""}
+                </p>
+              );
+            })() : null}
           </section>
         </>
       ) : null}
@@ -540,10 +575,10 @@ export function RigPanel() {
   const sheet = useSheet();
   const range = field.settings.appMode === "range";
   const rawView = field.session.rigView as string | undefined;
-  const savedView: RigView = rawView === "loadouts" ? "safe" : ((rawView as RigView) ?? "setup");
-  const view: RigView = !range && savedView === "sight" ? "setup" : savedView;
+  const view: RigView = rawView === "loadouts" ? "safe" : ((rawView as RigView) ?? "setup");
   const { gun, load } = field;
   const validPair = !!gun && !!load && field.dopeOk;
+  const inHuntingWizard = !range && field.huntingWizardStep === "rig";
   return (
     <>
       <Segmented<RigView>
@@ -552,30 +587,51 @@ export function RigPanel() {
         options={[
           ["setup", "Firearm"],
           ["safe", "My Safe"],
-          ...(range ? [["sight", "Sight-in"] as [RigView, string]] : []),
+          ["sight", "Sight-in"],
           ["compare", "Compare"],
         ]}
         onChange={(rigView) => field.setSession({ rigView })}
       />
       {view === "setup" ? (
         <>
+          {inHuntingWizard ? (
+            <section className="card hunting-wizard-bar" aria-label="Hunting setup progress">
+              <div className="hunting-wizard-head">
+                <div>
+                  <p className="wizard-step">Hunting Setup · Step 2 of 3: Build your rig</p>
+                  <p className="hint">Region: {field.session.region === "All" ? "All regions" : field.session.region}</p>
+                </div>
+                <button type="button" className="ghost small" onClick={() => field.setHuntingWizardStep(null)}>
+                  Dismiss
+                </button>
+              </div>
+              <button
+                type="button"
+                className="primary reset"
+                disabled={!validPair}
+                onClick={() => field.openHuntingGameStep()}
+              >
+                Next: Choose Game
+              </button>
+              {!validPair ? <p className="hint">Pick a firearm and compatible ammo below to continue to Step 3: Game.</p> : null}
+            </section>
+          ) : null}
           {field.activeLoadout ? null : <LoadoutChip />}
           <SetupPanel />
-          {validPair ? (
+          {!field.activeLoadout && validPair ? (
             <section className="card next-step-bar" aria-label="Next steps">
               <div className="split">
                 <button type="button" className="primary" onClick={() => field.setSession({ tab: "hold" })}>
                   Go to Hold
                 </button>
-                {range ? (
-                  <button type="button" className="ghost" onClick={() => field.setSession({ rigView: "sight" })}>
-                    Sight-in
-                  </button>
-                ) : (
+                <button type="button" className="ghost" onClick={() => field.setSession({ rigView: "sight" })}>
+                  Sight-in
+                </button>
+                {!range ? (
                   <button type="button" className="ghost" onClick={() => field.setSession({ tab: "game" })}>
                     Game
                   </button>
-                )}
+                ) : null}
                 <button type="button" className="ghost" onClick={() => field.setSession({ tab: "card", tool: "table" })}>
                   DOPE Card
                 </button>

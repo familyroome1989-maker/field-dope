@@ -2406,3 +2406,92 @@ strong.rig-diff {
 .switch-rig-picker h2 { margin-bottom: 0; }
 .switch-rig-picker .safe-rig-title { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .switch-rig-new, .switch-rig-keep { width: 100%; min-height: 44px; }
+
+/* ---------- v1.5 UX flow cleanup ---------- */
+.std-cond-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 10px 14px;
+  margin-bottom: 10px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface-2, var(--card));
+  color: var(--ink);
+  font-size: 0.9rem;
+  text-align: left;
+  cursor: pointer;
+}
+.std-cond-cta {
+  font-weight: 600;
+  color: var(--accent);
+  white-space: nowrap;
+}
+.hunting-wizard-bar {
+  border-left: 4px solid var(--accent);
+}
+.hunting-wizard-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.hunting-wizard-head .wizard-step {
+  margin: 0 0 2px;
+}
+.hunting-wizard-head .hint {
+  margin: 0;
+}
+.active-saved-rig-next {
+  margin: 12px 0;
+  flex-wrap: wrap;
+}
+.catalog-filters {
+  margin: 8px 0 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.filter-summary {
+  cursor: pointer;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+.filter-body {
+  margin-top: 10px;
+}
+.advanced-tuning {
+  margin: 12px 0;
+}
+.setup-footer-reset {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.cond-quick-actions {
+  margin-bottom: 10px;
+}
+.sheet-done-bottom {
+  margin-top: 16px;
+}
+.today-game-pinned {
+  margin: 10px 0 14px;
+}
+.today-card {
+  border-width: 2px;
+}
+.my-game-manage {
+  margin: 10px 0 14px;
+}
+.settings-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.backups-box {
+  margin-top: 8px;
+}

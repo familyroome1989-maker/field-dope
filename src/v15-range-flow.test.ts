@@ -117,7 +117,7 @@ describe("2. No three-way duplication on Rig", () => {
     expect(html).toContain("Loaded from My Safe");
     expect(html).toContain(">Edit in My Safe</button>");
     expect(html).toMatch(/<button type="button" class="ghost">Switch rig<\/button>/);
-    expect(html).toContain(">Try a manual change</button>");
+    expect(html).toContain(">Adjust for this session</button>");
     expect(loadoutsPanel).toMatch(/const switchRig = \(\) => \{\s*if \(locked\) return;\s*setSwitching\(true\);/);
   });
 
@@ -148,9 +148,9 @@ describe("4. Sight-in shortcut on Hold in Range mode", () => {
     expect(screens).toMatch(/className="ghost small hold-sight-in" onClick=\{\(\) => field\.setSession\(\{ tab: "rig", rigView: "sight" \}\)\}/);
   });
 
-  it("hides Sight-in on Hold in Hunting mode", () => {
+  it("shows Sight-in on Hold in Hunting mode too when a rig is loaded", () => {
     seed(safeWith(), { gunId: gunA.id, loadId: loadsA[0].id, tab: "hold" }, { appMode: "hunting" });
-    expect(render(HoldPanel)).not.toContain("hold-shortcuts");
+    expect(render(HoldPanel)).toContain("hold-shortcuts");
   });
 
   it("hides Sight-in on Hold in Range mode when no rig is loaded", () => {

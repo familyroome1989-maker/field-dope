@@ -202,6 +202,7 @@ function LoadoutForm({
 }
 
 let pendingFocusRigId: string | null = null;
+let pendingOpenSwitchRig = false;
 
 /** Asks Rig > My Safe to scroll to and highlight one saved rig the next time it opens. */
 export function requestSavedRigFocus(id: string) {
@@ -212,6 +213,17 @@ function takeSavedRigFocus(): string | null {
   const id = pendingFocusRigId;
   pendingFocusRigId = null;
   return id;
+}
+
+/** Asks ActiveSavedRigCard on Rig > Firearm to open SwitchRigPicker directly (e.g. from Hold's Switch rig button). */
+export function requestSwitchRigOpen() {
+  pendingOpenSwitchRig = true;
+}
+
+function takeSwitchRigOpen(): boolean {
+  const open = pendingOpenSwitchRig;
+  pendingOpenSwitchRig = false;
+  return open;
 }
 
 export function savedRigDomId(id: string): string {
@@ -226,7 +238,10 @@ export function ActiveSavedRigCard({ notices }: { notices?: ReactNode }) {
   const field = useField();
   const { safe, settings } = field;
   const lo = field.activeLoadout;
-  const [switching, setSwitching] = useState(false);
+  const [switching, setSwitching] = useState(() => takeSwitchRigOpen());
+  useEffect(() => {
+    if (takeSwitchRigOpen()) setSwitching(true);
+  }, [lo?.id]);
   if (!lo) return null;
   const locked = settings.lockFirearm;
   const gun = libraryGuns(safe).find((g) => g.id === lo.gunId);
@@ -283,19 +298,35 @@ export function ActiveSavedRigCard({ notices }: { notices?: ReactNode }) {
         ) : null}
       </dl>
       {notices}
-      <p className="hint">Saved rigs are edited only in My Safe. To test a variation without changing this saved rig, use Try a manual change.</p>
-      <div className="split active-saved-rig-actions">
-        <button type="button" className="primary" onClick={editInSafe}>
-          Edit in My Safe
+      <div className="split active-saved-rig-next" role="group" aria-label="Next steps">
+        <button type="button" className="primary" onClick={() => field.setSession({ tab: "hold" })}>
+          Go to Hold
         </button>
+        <button type="button" className="ghost" onClick={() => field.setSession({ tab: "rig", rigView: "sight" })}>
+          Sight-in
+        </button>
+        {settings.appMode === "hunting" ? (
+          <button type="button" className="ghost" onClick={() => field.setSession({ tab: "game" })}>
+            Game
+          </button>
+        ) : null}
+        <button type="button" className="ghost" onClick={() => field.setSession({ tab: "card", tool: "table" })}>
+          DOPE Card
+        </button>
+      </div>
+      <p className="hint">Saved rigs are edited only in My Safe. To test a variation without changing this saved rig, use Adjust for this session.</p>
+      <div className="split active-saved-rig-actions">
         <button type="button" className="ghost" onClick={switchRig} disabled={locked}>
           Switch rig
         </button>
+        <button type="button" className="ghost" onClick={editInSafe}>
+          Edit in My Safe
+        </button>
         <button type="button" className="ghost" onClick={tryManual} disabled={locked}>
-          Try a manual change
+          Adjust for this session
         </button>
       </div>
-      {locked ? <p className="hint" role="note">Field lock is on. Unlock to switch rigs or try a manual change.</p> : null}
+      {locked ? <p className="hint" role="note">Field lock is on. Unlock to switch rigs or adjust for this session.</p> : null}
     </section>
   );
 }

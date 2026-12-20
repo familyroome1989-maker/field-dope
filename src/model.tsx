@@ -119,6 +119,10 @@ type FieldValue = {
   compareLoad: Load | null;
   compareLoads: Load[];
   ready: boolean;
+  /** True when temperature, altitude, or pressure is using standard atmosphere defaults (59°F, 0 ft, 29.92 inHg). */
+  usingStandardConditions: boolean;
+  /** Reset atmosphere and wind to standard sea-level conditions (59°F, 0 ft, 29.92 inHg, 50% RH, 0 wind, level). */
+  useStandardConditions: () => void;
   tempF: number;
   altFt: number;
   pressure: number;
@@ -180,7 +184,13 @@ type FieldValue = {
   todayGame: typeof GAME;
   /** Start blank: true until the range-or-hunting question is answered this launch. */
   startPrompt: boolean;
+  startPromptInitialStep: "mode" | "game";
   answerStartPrompt: () => void;
+  /** When the hunter tapped "Build a new rig" in Hunting wizard Step 2, keeps Step 2/3 continuity on Rig > Firearm. */
+  huntingWizardStep: null | "rig";
+  setHuntingWizardStep: (step: null | "rig") => void;
+  /** Re-opens the Hunting launch wizard straight to Step 3 (Game) after building a new rig. */
+  openHuntingGameStep: () => void;
   dismissLaunchWeatherNote: () => void;
   allGuns: Gun[];
   allLoads: Load[];
@@ -297,6 +307,8 @@ export function FieldProvider({ children }: { children: ReactNode }) {
   const [weatherNote, setWeatherNote] = useState<string | null>(null);
   const [weatherTone, setWeatherTone] = useState<"info" | "error">("info");
   const [startPrompt, setStartPrompt] = useState(true);
+  const [startPromptInitialStep, setStartPromptInitialStep] = useState<"mode" | "game">("mode");
+  const [huntingWizardStep, setHuntingWizardStep] = useState<null | "rig">(null);
   const reportWeather = (note: string | null, tone: "info" | "error") => {
     setWeatherNote(note);
     setWeatherTone(tone);
@@ -343,12 +355,12 @@ export function FieldProvider({ children }: { children: ReactNode }) {
   }, [session]);
 
 
-  // Sight-in lives on Rig in Range mode only.
+  // Clear Hunting wizard Step 2 banner if the user switches to Range mode.
   useEffect(() => {
-    if (settings.appMode === "hunting" && session.rigView === "sight") {
-      setSessionState((prev) => (prev.rigView === "sight" ? { ...prev, rigView: "setup" } : prev));
+    if (settings.appMode === "range" && huntingWizardStep) {
+      setHuntingWizardStep(null);
     }
-  }, [settings.appMode, session.rigView]);
+  }, [settings.appMode, huntingWizardStep]);
 
   useEffect(() => {
     if (settings.appMode === "range" && session.tab === "game") {
@@ -542,7 +554,9 @@ export function FieldProvider({ children }: { children: ReactNode }) {
   const windN = clampField("wind", "windMph", parseOptional(session.wind));
   const inclineN = parseOptional(session.incline);
   const humidityN = parseOptional(session.humidity);
-  const ready = gun != null && load != null && dopeOk && tempN != null && altN != null && pressureN != null;
+  // Always solve immediately once firearm + ammo are valid, using standard atmosphere (59°F, 0 ft, 29.92 inHg) when weather is blank.
+  const usingStandardConditions = tempN == null || altN == null || pressureN == null;
+  const ready = gun != null && load != null && dopeOk;
   const tempF = tempN ?? 59;
   const altFt = altN ?? 0;
   const pressure = pressureN ?? 29.92;
@@ -682,6 +696,19 @@ export function FieldProvider({ children }: { children: ReactNode }) {
     compareLoad,
     compareLoads,
     ready,
+    usingStandardConditions,
+    useStandardConditions: () => {
+      setSessionState((prev) => ({
+        ...prev,
+        temp: "",
+        alt: "",
+        pressure: "",
+        humidity: "50",
+        wind: "0",
+        incline: "0",
+        weatherOverride: true,
+      }));
+    },
     tempF,
     altFt,
     pressure,
@@ -769,7 +796,18 @@ export function FieldProvider({ children }: { children: ReactNode }) {
     targetGame,
     todayGame,
     startPrompt,
-    answerStartPrompt: () => setStartPrompt(false),
+    startPromptInitialStep,
+    answerStartPrompt: () => {
+      setStartPrompt(false);
+      setStartPromptInitialStep("mode");
+    },
+    huntingWizardStep,
+    setHuntingWizardStep,
+    openHuntingGameStep: () => {
+      setHuntingWizardStep(null);
+      setStartPromptInitialStep("game");
+      setStartPrompt(true);
+    },
     allGuns,
     allLoads,
     comparePair,

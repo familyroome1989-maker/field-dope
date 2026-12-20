@@ -401,7 +401,7 @@ describe("1.5 read-only saved rig and conditional Save to My Safe", () => {
     expect(html).toContain("100 yd");
     expect(html).toContain("cold bore");
     expect(html).toContain(">Edit in My Safe</button>");
-    expect(html).toContain(">Try a manual change</button>");
+    expect(html).toContain(">Adjust for this session</button>");
     expect(html).not.toContain("Save to My Safe");
     expect(html).not.toContain('aria-label="Clear firearm"');
     expect(html).not.toContain("Optic &amp; sight setup");
@@ -419,7 +419,7 @@ describe("1.5 read-only saved rig and conditional Save to My Safe", () => {
     seed(saved.safe, { gunId: modernGun.id, loadId: modernLoad.id, tab: "rig", rigView: "setup", activeLoadoutId: saved.loadout.id }, { lockFirearm: true });
     const html = render(RigPanel);
     expect(html).toContain("Open sights (holdover only)");
-    expect(html).toMatch(/<button type="button" class="ghost" disabled="">Try a manual change<\/button>/);
+    expect(html).toMatch(/<button type="button" class="ghost" disabled="">Adjust for this session<\/button>/);
     expect(html).toContain(">Edit in My Safe</button>");
   });
 

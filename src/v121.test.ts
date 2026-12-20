@@ -111,7 +111,7 @@ describe("1.2.1 toggles and weather", () => {
     expect(html).not.toContain("Firearm list");
     expect(html).not.toContain("Default game list at startup");
     const rig = render(RigPanel);
-    expect(rig).toContain("Full Firearm Library");
+    expect(rig).toContain("Select a firearm…");
   });
 
   it("manual weather offers Update weather now", () => {
@@ -155,7 +155,7 @@ describe("1.2.1 simulator feedback", () => {
   it("keeps the Full/My game toggle on the Game tab only", () => {
     seed({}, pair);
     expect(render(SetupPanel)).not.toContain("Full Game Library");
-    expect(render(SetupPanel)).toContain("Full Firearm Library");
+    expect(render(SetupPanel)).toContain("Select a firearm…");
     expect(render(GamePanel)).toContain("Full Game Library");
   });
 
@@ -211,18 +211,18 @@ describe("1.2.1 shared launch weather status", () => {
 
 describe("1.2.1 Sight-in only in Range mode", () => {
   const todayPair = { gunId: "f-014", loadId: "a-029" };
-  it("hides Sight-in on Rig while hunting and shows it at the range", () => {
+  it("shows Sight-in on Rig in both Range and Hunting modes", () => {
     seed({}, todayPair, { appMode: "hunting" });
-    expect(render(RigPanel)).not.toContain("Sight-in");
+    expect(render(RigPanel)).toContain("Sight-in");
     seed({}, todayPair, { appMode: "range" });
     expect(render(RigPanel)).toContain("Sight-in");
   });
 
-  it("falls back to Firearm if Sight-in was open when hunting", () => {
+  it("keeps Sight-in open when hunting", () => {
     seed({}, { ...todayPair, rigView: "sight" }, { appMode: "hunting" });
     const html = render(RigPanel);
-    expect(html).not.toContain("sight-heading");
-    expect(html).toContain("Full Firearm Library");
+    expect(html).toContain("sight-heading");
+    expect(html).toContain("Bore-sighting");
   });
 });
 
@@ -335,7 +335,7 @@ describe("1.2.1 reticle on Hold, today's animal warnings, Hunting today list", (
     seed({ myGameIds: [deer.id], caliber: ".350Leg" }, pair, { startup: "blank", gameList: "all" });
     expect(loadSafe().myGameIds).toEqual([deer.id]);
     expect(startupSafe({ startup: "blank" }, loadSafe()).myGameIds).toEqual([deer.id]);
-    expect(readFileSync("src/App.tsx", "utf8")).toContain(`useState<"mode" | "range-rig" | "region" | "rig" | "game">("mode")`);
+    expect(readFileSync("src/App.tsx", "utf8")).toContain(`useState<"mode" | "range-rig" | "region" | "rig" | "game">(field.startPromptInitialStep)`);
   });
 });
 

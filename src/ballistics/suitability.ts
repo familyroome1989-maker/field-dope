@@ -104,7 +104,7 @@ export function evaluateSuitability(gun: Gun, load: Load, tempF: number, altFt: 
     let limit = "Beyond table max";
     if (firstFail > 0) {
       const fr = rows[firstFail - 1];
-      limit = fr.e < ke ? "Energy < Min KE" : fr.v < vmin ? "Velocity < Exp" : "Hit % < Req";
+      limit = fr.e < ke ? "Below min energy" : fr.v < vmin ? "Below expansion velocity" : "Below ethical hit probability";
     }
     let clean = 0;
     if (!(cap <= 0 || mv <= cap)) {
@@ -130,7 +130,7 @@ export function evaluateSuitability(gun: Gun, load: Load, tempF: number, altFt: 
     else if (verdict === "Not Recommended (Wrong Bullet)") note = wrongClass ?? "FMJ, varmint, or target bullet on game that needs at least 1,000 ft-lb";
     else if (verdict === "Not Recommended (Bullet Too Light)") note = "Bullet " + load.wt + " gr < " + minWt + " gr minimum";
     else if (verdict === "Underpowered") {
-      if (maxE <= 0) note = "Insufficient " + (limit === "Energy < Min KE" ? "energy" : limit === "Velocity < Exp" ? "expansion velocity" : "hit %") + " even at close range";
+      if (maxE <= 0) note = "Insufficient " + (limit === "Below min energy" ? "energy" : limit === "Below expansion velocity" ? "expansion velocity" : "hit probability") + " even at close range";
       else if (clean >= maxE) note = "Ethical 0–" + Math.round(maxE) + " yd, but >" + commas(cap) + " fps until " + (clean >= 1e9 ? "beyond table" : Math.round(clean) + " yd");
       else note = "Clean ethical window only " + Math.round(clean) + "–" + Math.round(maxE) + " yd";
     } else if (verdict === "Overkill") note = "Excessive energy (" + commas(muzzleE) + " ft-lb at muzzle)";

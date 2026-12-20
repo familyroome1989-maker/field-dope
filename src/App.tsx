@@ -45,7 +45,7 @@ function Shell() {
           </header>
           {field.saveError ? (
             <div className="banner error save-banner" role="alert">
-              Couldn't save to this phone's storage. Your changes work for now but may be lost when the app closes. Export a backup from More.{" "}
+              Couldn't save to this phone's storage. Your changes work for now but may be lost when the app closes. Export a backup from My Safe.{" "}
               <button type="button" className="ghost" onClick={() => field.dismissSaveError()}>Dismiss</button>
             </div>
           ) : null}
@@ -128,8 +128,12 @@ function SavedRigDetails({
  */
 export function StartPrompt() {
   const field = useField();
-  const [step, setStep] = useState<"mode" | "range-rig" | "region" | "rig" | "game">("mode");
-  const [regionChoice, setRegionChoice] = useState<string>(field.session.region || "North America");
+  const [step, setStep] = useState<"mode" | "range-rig" | "region" | "rig" | "game">(field.startPromptInitialStep);
+  const [regionChoice, setRegionChoice] = useState<string>(
+    field.startPromptInitialStep === "game"
+      ? (field.session.region || "North America")
+      : (field.session.region && field.session.region !== "All" ? field.session.region : "North America"),
+  );
   const [gpsStatus, setGpsStatus] = useState<string | null>(null);
   const [gpsBusy, setGpsBusy] = useState(false);
 
@@ -250,6 +254,7 @@ export function StartPrompt() {
                 className="primary start-continue"
                 onClick={() => {
                   // Pick up the restored session on Hold, or on Rig setup when the restored firearm has no ammo yet.
+                  field.setHuntingWizardStep(null);
                   field.setSession(field.gun && field.load ? { tab: "hold" } : { tab: "rig", rigView: "setup" });
                   field.answerStartPrompt();
                 }}
@@ -287,6 +292,8 @@ export function StartPrompt() {
                   // A new session starts blank: drop the restored firearm, ammo, active saved rig, and its working optic.
                   if (showContinue) field.clearAll();
                   field.setSettings({ appMode: "hunting" });
+                  setShowAllRegions(false);
+                  if (regionChoice === "All") setRegionChoice("North America");
                   setStep("region");
                 }}
               >
@@ -364,7 +371,8 @@ export function StartPrompt() {
                 type="button"
                 className="primary"
                 onClick={() => {
-                  field.setSession({ region: regionChoice || "All" });
+                  field.setSession({ region: regionChoice || "North America" });
+                  setShowAllRegions(false);
                   setStep("rig");
                 }}
               >
@@ -397,6 +405,7 @@ export function StartPrompt() {
                         field.setSession({ ...res.session, region: regionChoice || "All" });
                         setRigError(null);
                         setPickedGameId("");
+                        setShowAllRegions(false);
                         setStep("game");
                       }}
                     >
@@ -464,6 +473,7 @@ export function StartPrompt() {
                         region: regionChoice || "All",
                       });
                       setPickedGameId("");
+                      setShowAllRegions(false);
                       setStep("game");
                     }}
                   >
@@ -480,6 +490,7 @@ export function StartPrompt() {
                 className="ghost reset"
                 onClick={() => {
                   startFreshManual();
+                  field.setHuntingWizardStep("rig");
                   finishToApp("rig", "setup");
                 }}
               >

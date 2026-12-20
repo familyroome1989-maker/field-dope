@@ -5,7 +5,7 @@ import { expansionBand, expansionInfo, expansionSourceText, isTargetOnlyLoad, us
 import { atDist, angularFactor, nearZeroYd, effectiveMv, headwindFps, fmt, losDistance, muzzleEnergy, pointBlankAtZero, sightCorrection, solveCard, trueMuzzleVelocity, turretClicks, type DopeRow } from "./ballistics/solver";
 import { Reticle } from "./components/Reticle";
 import { HP_DISCLAIMER, checkPair, savedSpeedBlock, speedEntryCheck } from "./ballistics/safety";
-import { APP_BUILD, APP_VERSION } from "./version";
+import { APP_VERSION } from "./version";
 import { dopeCsv, dopeLegend, pointBlankText, shareText } from "./exporting";
 import { VERDICT_COUNT_KEYS, evaluateSuitability, topRecommendedNames, verdictCounts, verdictTone } from "./ballistics/suitability";
 import { TrajectoryChart } from "./components/TrajectoryChart";
@@ -25,7 +25,7 @@ import { FieldError, loadFieldConditions } from "./weather";
 import { deleteCustomItemWithRigs, guidedCompare, guidedSetup, guidedSight, savedRigsUsing } from "./loadouts";
 import { ScopePicker } from "./components/ScopePicker";
 import { SearchSuggestions, suggestionsActive } from "./components/SearchSuggestions";
-import { ActiveSavedRigCard, SafeRigPicker, SaveToSafeCard, SavedRigsSection } from "./loadoutsPanel";
+import { ActiveSavedRigCard, SaveToSafeCard, SavedRigsSection } from "./loadoutsPanel";
 import { AlternateRigCard, OutOfRegionNotice } from "./components/HuntingNotices";
 import { defaultSightHeightIn, effectiveOpticKind, opticMissingFields } from "./scopes";
 
@@ -49,8 +49,11 @@ function topLine(rows: SuitRow[]): string {
 
 export function SetupPanel() {
   const field = useField();
-  const { settings, session, gun, load, loads, guns, ammoBlocked } = field;
+  const { settings, session, gun, load, loads, ammoBlocked } = field;
   const zeros = [25, 50, 100, 200];
+  // Always browse the full firearm catalog on Rig > Firearm (My Safe lives in its own sibling sub-tab).
+  const catalogGuns = field.allGuns.filter((g) => !field.safe.caliber || calibersMatch(g.cal, field.safe.caliber));
+  const hasCatalogFilter = Boolean(field.safe.caliber || session.makerFilter !== "All");
 
   // A loaded saved rig is read-only here; it is edited only in My Safe.
   if (field.activeLoadout) {
@@ -70,27 +73,27 @@ export function SetupPanel() {
     );
   }
 
+  const tune = gun && load ? readLoadTune(field.safe, gun.id, load.id) : null;
+  const minExpUser = load ? Boolean(field.safe.minExp[load.id]) : false;
+  const hasAdvanced = Boolean(tune?.chronoMv || tune?.moa || minExpUser);
+
   return (
     <section className="card" aria-labelledby="setup-heading">
-      <h2 id="setup-heading">Firearm and load</h2>
-      <ClearAllButton />
-      <div className="lib-row" role="group" aria-label="Firearm library">
-        <button type="button" className={settings.firearmList === "library" ? "seg-on" : "ghost"} onClick={() => field.setSettings({ firearmList: "library" })} disabled={settings.lockFirearm}>
-          Full Firearm Library
-        </button>
-        <button type="button" className={settings.firearmList === "safe" ? "seg-on" : "ghost"} onClick={() => field.setSettings({ firearmList: "safe" })} disabled={settings.lockFirearm}>
-          My Safe
-        </button>
-      </div>
-      <CaliberSelect locked={settings.lockFirearm} />
-      <MakerSelect guns={guns} locked={settings.lockFirearm} />
-      <div className="search-row">
-        <TextField type="search" label="Search firearms" value={session.gunSearch} placeholder="e.g. Ruger or 700" disabled={settings.lockFirearm} onChange={(gunSearch) => field.setSession({ gunSearch })} complete={(t) => makerCompletion(t, makerCounts(guns).map((m) => m.maker))} />
-        <TextField type="search" label="Search ammo" value={session.loadSearch} placeholder="e.g. ELD-X" disabled={settings.lockFirearm} onChange={(loadSearch) => field.setSession({ loadSearch })} complete={(t) => makerCompletion(t, loadMakers(loads))} />
-      </div>
-      {settings.firearmList !== "safe" && suggestionsActive(session.gunSearch, settings.lockFirearm) ? (
+      <h2 id="setup-heading">Build a rig</h2>
+
+      <h3 className="section-head">1. Firearm</h3>
+      <TextField
+        type="search"
+        label="Search firearms"
+        value={session.gunSearch}
+        placeholder="e.g. Ruger or 700"
+        disabled={settings.lockFirearm}
+        onChange={(gunSearch) => field.setSession({ gunSearch })}
+        complete={(t) => makerCompletion(t, makerCounts(catalogGuns).map((m) => m.maker))}
+      />
+      {suggestionsActive(session.gunSearch, settings.lockFirearm) ? (
         <SearchSuggestions
-          items={filterGuns(guns, session.makerFilter, session.gunSearch)}
+          items={filterGuns(catalogGuns, session.makerFilter, session.gunSearch)}
           ariaLabel="Firearm suggestions"
           noun="firearms"
           labelOf={(g) => (g.custom ? "Custom · " : "") + g.name}
@@ -100,6 +103,50 @@ export function SetupPanel() {
           }}
         />
       ) : null}
+      <label className={guidedSetup(settings.guidedHighlights, !!gun, !!load) === "firearm" ? "field guided-next" : "field"}>
+        <span>Firearm</span>
+        <InputRow label="firearm" show={session.gunId !== ""} disabled={settings.lockFirearm} onClear={() => selectGun(field, "")}>
+          <select
+            value={session.gunId}
+            onChange={(e) => {
+              selectGun(field, e.target.value);
+              if (e.target.value) field.setSession({ gunSearch: "" });
+            }}
+            disabled={settings.lockFirearm}
+          >
+            <option value="">Select a firearm…</option>
+            {withCurrent(filterGuns(catalogGuns, session.makerFilter, session.gunSearch), gun ? catalogGuns.find((g) => g.id === gun.id) : undefined).map((g) => (
+              <option key={g.id} value={g.id}>
+                {g.custom ? "Custom · " : ""}{g.name}
+              </option>
+            ))}
+          </select>
+        </InputRow>
+      </label>
+      {session.gunSearch.trim() || session.makerFilter !== "All" ? (
+        <p className="list-count">{filterGuns(catalogGuns, session.makerFilter, session.gunSearch).length} firearms match. Open the Firearm list to pick one.</p>
+      ) : null}
+      {catalogGuns.length === 0 ? <p className="rule std">No firearms match the current caliber filter. Choose All Calibers below.</p> : null}
+      <details className="catalog-filters" open={hasCatalogFilter}>
+        <summary className="filter-summary">
+          Filter by caliber or manufacturer{hasCatalogFilter ? " (active)" : ""}
+        </summary>
+        <div className="filter-body">
+          <CaliberSelect locked={settings.lockFirearm} />
+          <MakerSelect guns={catalogGuns} locked={settings.lockFirearm} />
+        </div>
+      </details>
+
+      <h3 className="section-head">2. Ammo</h3>
+      <TextField
+        type="search"
+        label="Search ammo"
+        value={session.loadSearch}
+        placeholder="e.g. ELD-X"
+        disabled={!gun || settings.lockFirearm}
+        onChange={(loadSearch) => field.setSession({ loadSearch })}
+        complete={(t) => makerCompletion(t, loadMakers(loads))}
+      />
       {gun && !ammoBlocked && suggestionsActive(session.loadSearch, settings.lockFirearm) ? (
         <SearchSuggestions
           items={filterLoads(loads, session.loadSearch)}
@@ -109,42 +156,26 @@ export function SetupPanel() {
           onPick={(l) => field.setSession({ loadId: l.id, loadSearch: "" })}
         />
       ) : null}
-      {guns.length === 0 ? <p className="rule std">No firearms in this view. Choose All Calibers, or switch to the full library.</p> : null}
-
-      {settings.firearmList === "safe" ? (
-        <SafeRigPicker />
-      ) : (
-      <>
-      <label className={guidedSetup(settings.guidedHighlights, !!gun, !!load) === "firearm" ? "field guided-next" : "field"}>
-        <span>Firearm</span>
-        <InputRow label="firearm" show={session.gunId !== ""} disabled={settings.lockFirearm} onClear={() => selectGun(field, "")}>
-        <select value={session.gunId} onChange={(e) => { selectGun(field, e.target.value); if (e.target.value) field.setSession({ gunSearch: "" }); }} disabled={settings.lockFirearm}>
-          <option value="">Select a firearm…</option>
-          {withCurrent(filterGuns(guns, session.makerFilter, session.gunSearch), gun ? guns.find((g) => g.id === gun.id) : undefined).map((g) => (
-            <option key={g.id} value={g.id}>
-              {g.custom ? "Custom · " : ""}{g.name}
-            </option>
-          ))}
-        </select>
-        </InputRow>
-      </label>
-      {session.gunSearch.trim() || session.makerFilter !== "All" ? <p className="list-count">{filterGuns(guns, session.makerFilter, session.gunSearch).length} firearms match. Open the Firearm list to pick one.</p> : null}
-      </>
-      )}
       <label className={guidedSetup(settings.guidedHighlights, !!gun, !!load) === "ammo" ? "field guided-next" : "field"}>
         <span>Ammo</span>
         <InputRow label="ammo" show={session.loadId !== ""} disabled={settings.lockFirearm} onClear={() => field.setSession({ loadId: "" })}>
-        <select value={session.loadId === "" ? "" : session.loadId} onChange={(e) => field.setSession({ loadId: e.target.value || "", ...(e.target.value ? { loadSearch: "" } : {}) })} disabled={!gun || ammoBlocked || settings.lockFirearm}>
-          <option value="">Select ammo…</option>
-          {(ammoBlocked ? [] : withCurrent(filterLoads(loads, session.loadSearch), load ?? undefined)).map((l) => (
-            <option key={l.id} value={l.id}>
-              {l.name}{gun ? speedTag(field.safe, gun, l, field.tempF) : ""}
-            </option>
-          ))}
-        </select>
+          <select
+            value={session.loadId === "" ? "" : session.loadId}
+            onChange={(e) => field.setSession({ loadId: e.target.value || "", ...(e.target.value ? { loadSearch: "" } : {}) })}
+            disabled={!gun || ammoBlocked || settings.lockFirearm}
+          >
+            <option value="">Select ammo…</option>
+            {(ammoBlocked ? [] : withCurrent(filterLoads(loads, session.loadSearch), load ?? undefined)).map((l) => (
+              <option key={l.id} value={l.id}>
+                {l.name}{gun ? speedTag(field.safe, gun, l, field.tempF) : ""}
+              </option>
+            ))}
+          </select>
         </InputRow>
       </label>
-      <p className="hint">{!gun ? "Choose a firearm to see compatible loads." : ammoBlocked ? "No ammo in the current caliber filter." : filterLoads(loads, session.loadSearch).length + " of " + loads.length + " compatible loads shown"}</p>
+      <p className="hint">
+        {!gun ? "Choose a firearm to see compatible loads." : ammoBlocked ? "No ammo in the current caliber filter." : filterLoads(loads, session.loadSearch).length + " of " + loads.length + " compatible loads shown"}
+      </p>
       <PairNotice />
       {field.twistUnchecked ? <p className="hint" role="note">{STABILITY_UNKNOWN_NOTE}</p> : null}
       {gun ? (
@@ -157,9 +188,12 @@ export function SetupPanel() {
         const note = field.noteFor(gun.id);
         const opticKind = effectiveOpticKind(note);
         const defaultSh = defaultSightHeightIn(gun, opticKind);
+        // Before a scope is chosen, default turret unit/click cleanly to MOA / 0.25 so it does not flash MIL / 0.1 first.
+        const shownTurretUnit = note.turretUnit || (note.scopeId ? gun.unit : "MOA");
+        const shownDefaultClick = note.scopeId ? gun.click : shownTurretUnit === "MIL" ? 0.1 : 0.25;
         return (
           <div className="setup-optic-box">
-            <h3 className="section-head">Optic &amp; sight setup</h3>
+            <h3 className="section-head">3. Optic &amp; zero</h3>
             <ScopePicker
               opticKind={opticKind}
               scopeId={note.scopeId ?? ""}
@@ -228,7 +262,7 @@ export function SetupPanel() {
                 <label className="field">
                   <span>Turret unit</span>
                   <select
-                    value={note.turretUnit || gun.unit}
+                    value={shownTurretUnit}
                     disabled={settings.lockFirearm}
                     onChange={(e) => field.updateNote(gun.id, { turretUnit: e.target.value === "MIL" ? "MIL" : "MOA" })}
                   >
@@ -237,13 +271,13 @@ export function SetupPanel() {
                   </select>
                 </label>
                 <label className="field">
-                  <span>Click size (default {gun.click})</span>
+                  <span>Click size (default {shownDefaultClick})</span>
                   <InputRow label="click size" show={note.clickValue !== ""} disabled={settings.lockFirearm} onClear={() => field.updateNote(gun.id, { clickValue: "" })}>
                     <input
                       inputMode="decimal"
                       value={note.clickValue}
                       disabled={settings.lockFirearm}
-                      placeholder={String(gun.click)}
+                      placeholder={String(shownDefaultClick)}
                       onChange={(e) => field.updateNote(gun.id, { clickValue: e.target.value })}
                     />
                   </InputRow>
@@ -255,36 +289,42 @@ export function SetupPanel() {
       })() : null}
 
       {gun && load ? (
-      <>
-      <dl className="facts">
-        <div>
-          <dt>Firearm</dt>
-          <dd>
-            {gun.cal} · {gun.barrel} in barrel · 1:{gun.twist} twist · sight {fmt(gun.sh, 2)} in
-          </dd>
-        </div>
-        <div>
-          <dt>Optic</dt>
-          <dd>
-            {effectiveOpticKind(field.noteFor(gun.id)) === "open"
-              ? "Open sights (holdover only)"
-              : (field.noteFor(gun.id).scopeName ? field.noteFor(gun.id).scopeName + " · " : "") + gun.scope}
-          </dd>
-        </div>
-        <div>
-          <dt>Load</dt>
-          <dd>
-            {load.wt} gr · {load.drag} BC {fmt(load.drag === "G7" ? load.g7 : load.g1, 3)} · {load.type}
-            {field.card ? " · " + fmt(field.card.em.mv, 0) + " fps · " + (field.card.em.source === "saved" ? "Chrono" : "Est.") : ""}
-          </dd>
-        </div>
-      </dl>
-      {gun && load && !settings.lockFirearm ? (
-        <LoadTuneFields key={gun.id + "|" + load.id} gunId={gun.id} loadId={load.id} loads={loads} />
+        <>
+          <dl className="facts">
+            <div>
+              <dt>Firearm</dt>
+              <dd>
+                {gun.cal} · {gun.barrel} in barrel · 1:{gun.twist} twist · sight {fmt(gun.sh, 2)} in
+              </dd>
+            </div>
+            <div>
+              <dt>Optic</dt>
+              <dd>
+                {effectiveOpticKind(field.noteFor(gun.id)) === "open"
+                  ? "Open sights (holdover only)"
+                  : (field.noteFor(gun.id).scopeName ? field.noteFor(gun.id).scopeName + " · " : "") + gun.scope}
+              </dd>
+            </div>
+            <div>
+              <dt>Load</dt>
+              <dd>
+                {load.wt} gr · {load.drag} BC {fmt(load.drag === "G7" ? load.g7 : load.g1, 3)} · {load.type}
+                {field.card ? " · " + fmt(field.card.em.mv, 0) + " fps · " + (field.card.em.source === "saved" ? "Chrono" : "Est.") : ""}
+              </dd>
+            </div>
+          </dl>
+          {!settings.lockFirearm ? (
+            <details className="safe-secondary advanced-tuning" open={hasAdvanced}>
+              <summary className="section-head">Advanced tuning (chrono, accuracy, expansion)</summary>
+              <LoadTuneFields key={gun.id + "|" + load.id} gunId={gun.id} loadId={load.id} loads={loads} />
+            </details>
+          ) : null}
+          <SaveToSafeCard />
+        </>
       ) : null}
-      <SaveToSafeCard />
-      </>
-      ) : null}
+      <div className="setup-footer-reset">
+        <ClearAllButton />
+      </div>
     </section>
   );
 }
@@ -298,10 +338,77 @@ export function ConditionsFields() {
   return (
     <div className="conditions">
       {banner ? <p className={banner.tone === "error" ? "banner error" : "banner info"} role={banner.tone === "error" ? "alert" : "status"}>{banner.text}</p> : null}
-      <button type="button" className="ghost reset locate" onClick={() => void weather.run()} disabled={weather.locating || settings.lockWeather} aria-busy={weather.locating}>
-        {weather.locating ? "Reading GPS and weather…" : settings.weatherSource === "manual" ? "Update weather now" : "Use My Location & Weather"}
-      </button>
+      <div className="split cond-quick-actions">
+        <button type="button" className="primary locate" onClick={() => void weather.run()} disabled={weather.locating || settings.lockWeather} aria-busy={weather.locating}>
+          {weather.locating ? "Reading GPS and weather…" : settings.weatherSource === "manual" ? "Update weather now" : "Use My Location & Weather"}
+        </button>
+        <button
+          type="button"
+          className="ghost"
+          disabled={settings.lockWeather}
+          onClick={() => {
+            field.useStandardConditions();
+            setBanner({ tone: "info", text: "Using standard conditions (59°F, 0 ft, 29.92 inHg, 50% RH, 0 wind)." });
+          }}
+        >
+          Use standard conditions
+        </button>
+      </div>
       {weather.note ? <p className={weather.tone === "error" ? "banner error" : "banner info"} role={weather.tone === "error" ? "alert" : "status"}>{weather.note}</p> : null}
+
+      <h3 className="section-head">Atmosphere</h3>
+      <div className="split">
+        <div>
+          <MeasureField
+            label={"Temperature (" + tempLabel(settings.tempUnit) + ")"}
+            internal={session.temp}
+            digits={1}
+            toDisplay={(n) => displayTemp(n, settings.tempUnit)}
+            toInternal={(n) => parseTemp(n, settings.tempUnit)}
+            onCommit={(temp) => field.editWeather({ temp })}
+            disabled={settings.lockWeather}
+          />
+          <button type="button" className="ghost" disabled={settings.lockWeather} onClick={() => field.editWeather({ temp: session.temp.trim() === "" ? "-0" : String(-parseFloat(session.temp || "0")) })}>
+            ± below zero
+          </button>
+        </div>
+        <MeasureField
+          label={"Altitude (" + altLabel(settings.distUnit) + ")"}
+          internal={session.alt}
+          digits={0}
+          toDisplay={(n) => displayAlt(n, settings.distUnit)}
+          toInternal={(n) => parseAlt(n, settings.distUnit)}
+          onCommit={(alt) => field.editWeather({ alt })}
+          disabled={settings.lockWeather}
+        />
+      </div>
+      <div className="split">
+        <MeasureField
+          label={"Barometric pressure (" + pressureLabel(settings.pressureUnit) + ")"}
+          internal={session.pressure}
+          digits={settings.pressureUnit === "hPa" ? 0 : 2}
+          toDisplay={(n) => displayPressure(n, settings.pressureUnit)}
+          toInternal={(n) => parsePressure(n, settings.pressureUnit)}
+          onCommit={(pressure) => field.editWeather({ pressure })}
+          disabled={settings.lockWeather}
+        />
+        <MeasureField
+          label="Humidity (%)"
+          internal={session.humidity}
+          digits={0}
+          toDisplay={(n) => n}
+          toInternal={(n) => Math.max(0, Math.min(100, n))}
+          onCommit={(humidity) => field.editWeather({ humidity })}
+          disabled={settings.lockWeather}
+        />
+      </div>
+      <p className="hint">
+        Blank atmosphere fields default to standard sea-level conditions (59°F, 0 ft, 29.92 inHg).
+        {field.densityAlt != null && Number.isFinite(field.densityAlt) ? " Density altitude " + fmt(displayAlt(field.densityAlt, settings.distUnit), 0) + " " + altLabel(settings.distUnit) + "." : ""}
+      </p>
+      {field.clampedFields.length ? <p className="hint">Limited to a sane range: {field.clampedFields.join(", ")}.</p> : null}
+
+      <h3 className="section-head">Wind &amp; shot angle</h3>
       <div className="split">
         <MeasureField
           label={"Wind speed (" + windLabel(settings.windUnit) + ")"}
@@ -334,15 +441,15 @@ export function ConditionsFields() {
           <label className="field">
             <span>Angle 0–45°</span>
             <InputRow label="angle" show={field.incline !== 0} onClear={() => field.setSession({ incline: "0" })}>
-            <input
-              inputMode="decimal"
-              value={String(Math.min(45, Math.abs(field.incline) || 0))}
-              onChange={(e) => {
-                const mag = Math.max(0, Math.min(45, parseFloat(e.target.value) || 0));
-                const sign = field.incline < 0 ? -1 : field.incline > 0 ? 1 : 0;
-                field.setSession({ incline: String(sign * mag) });
-              }}
-            />
+              <input
+                inputMode="decimal"
+                value={String(Math.min(45, Math.abs(field.incline) || 0))}
+                onChange={(e) => {
+                  const mag = Math.max(0, Math.min(45, parseFloat(e.target.value) || 0));
+                  const sign = field.incline < 0 ? -1 : field.incline > 0 ? 1 : 0;
+                  field.setSession({ incline: String(sign * mag) });
+                }}
+              />
             </InputRow>
           </label>
         </div>
@@ -381,52 +488,6 @@ export function ConditionsFields() {
       <p className="hint">
         Relative wind {fmt(field.windDeg, 0)}° · drift {field.drift}.
       </p>
-
-      <div className="split">
-        <div>
-          <MeasureField
-            label={"Temperature (" + tempLabel(settings.tempUnit) + ")"}
-            internal={session.temp}
-            digits={1}
-            toDisplay={(n) => displayTemp(n, settings.tempUnit)}
-            toInternal={(n) => parseTemp(n, settings.tempUnit)}
-            onCommit={(temp) => field.editWeather({ temp })}
-            disabled={settings.lockWeather}
-          />
-          <button type="button" className="ghost" disabled={settings.lockWeather} onClick={() => field.editWeather({ temp: session.temp.trim() === "" ? "-0" : String(-parseFloat(session.temp || "0")) })}>
-            ± below zero
-          </button>
-        </div>
-        <MeasureField
-          label={"Altitude (" + altLabel(settings.distUnit) + ")"}
-          internal={session.alt}
-          digits={0}
-          toDisplay={(n) => displayAlt(n, settings.distUnit)}
-          toInternal={(n) => parseAlt(n, settings.distUnit)}
-          onCommit={(alt) => field.editWeather({ alt })}
-          disabled={settings.lockWeather}
-        />
-      </div>
-      <MeasureField
-        label={"Barometric pressure (" + pressureLabel(settings.pressureUnit) + ")"}
-        internal={session.pressure}
-        digits={settings.pressureUnit === "hPa" ? 0 : 2}
-        toDisplay={(n) => displayPressure(n, settings.pressureUnit)}
-        toInternal={(n) => parsePressure(n, settings.pressureUnit)}
-        onCommit={(pressure) => field.editWeather({ pressure })}
-        disabled={settings.lockWeather}
-      />
-      <p className="hint">29.92 inHg is standard sea-level pressure. Altitude still adjusts the air density.{field.densityAlt != null && Number.isFinite(field.densityAlt) ? " Density altitude " + fmt(displayAlt(field.densityAlt, settings.distUnit), 0) + " " + altLabel(settings.distUnit) + "." : ""}</p>
-      {field.clampedFields.length ? <p className="hint">Limited to a sane range: {field.clampedFields.join(", ")}.</p> : null}
-      <MeasureField
-        label="Humidity (%)"
-        internal={session.humidity}
-        digits={0}
-        toDisplay={(n) => n}
-        toInternal={(n) => Math.max(0, Math.min(100, n))}
-        onCommit={(humidity) => field.editWeather({ humidity })}
-        disabled={settings.lockWeather}
-      />
       <BasisToggle />
     </div>
   );
@@ -1119,6 +1180,11 @@ export function vitalZoneLabel(name: string): string {
   return row ? String(row[4]) + " in vital" : "";
 }
 
+function formatSpeciesRange(row: SuitRow): string {
+  if (row.band === "None" || row.maxEth === "—") return "Not ethical with this load";
+  return "Ethical range " + row.band + " · Max " + row.maxEth;
+}
+
 export function GamePanel() {
   const field = useField();
   const { suit, settings, session, safe } = field;
@@ -1148,15 +1214,18 @@ export function GamePanel() {
     );
   }
   const regionGame = session.region === "All" ? GAME : GAME.filter((animal) => animal.region === session.region);
-  const scoped = suit.filter((r) => {
-    if (session.region !== "All" && r.region !== session.region) return false;
-    if (settings.gameList === "mine") {
-      const id = GAME.find((g) => g.name === r.name)?.id;
-      if (!id || !mine.has(id)) return false;
-    }
-    if (session.recommendedOnly && !r.verdict.startsWith("Recommended")) return false;
-    return true;
-  }).sort((a, b) => a.name.localeCompare(b.name));
+  const todayRow = field.targetGame ? suit.find((r) => r.name === field.targetGame!.name) : undefined;
+  const scoped = suit
+    .filter((r) => {
+      if (session.region !== "All" && r.region !== session.region) return false;
+      if (settings.gameList === "mine") {
+        const id = GAME.find((g) => g.name === r.name)?.id;
+        if (!id || !mine.has(id)) return false;
+      }
+      if (session.recommendedOnly && !r.verdict.startsWith("Recommended")) return false;
+      return true;
+    })
+    .sort((a, b) => a.name.localeCompare(b.name));
   const summaryPool = suit.filter((r) => {
     if (session.region !== "All" && r.region !== session.region) return false;
     if (settings.gameList === "mine") {
@@ -1165,42 +1234,45 @@ export function GamePanel() {
     }
     return true;
   });
+  // Top ethical matches exclude Today's animal when it is already pinned right above.
+  const otherSummaryPool = field.targetGame ? summaryPool.filter((r) => r.name !== field.targetGame!.name) : summaryPool;
+
   return (
     <section className="card" aria-labelledby="game-heading">
       <h2 id="game-heading">Game</h2>
       <HuntingTodayPicker />
+      {!field.gun || !field.load ? (
+        <p className="hint">Pick a firearm and ammo on Rig to rate game.</p>
+      ) : null}
       {field.targetGame ? (
-        <>
+        <div className="today-game-pinned">
+          <p className="wizard-label">Today&apos;s animal</p>
+          {todayRow ? (
+            <article className={"species today-card " + verdictTone(todayRow.verdict)}>
+              <div className="species-top">
+                <strong>{todayRow.name}</strong>
+                <span className={"pill " + verdictTone(todayRow.verdict)}>{todayRow.verdict}</span>
+              </div>
+              <p>
+                {todayRow.region} · {formatSpeciesRange(todayRow)} · {vitalZoneLabel(todayRow.name)}
+              </p>
+              <p>{todayRow.verdict.startsWith("Recommended") ? todayRow.note + " · " + todayRow.limit : todayRow.note}</p>
+            </article>
+          ) : null}
           <OutOfRegionNotice selectedRegion={session.region} animalName={field.targetGame.name} animalRegion={field.targetGame.region} />
           <AlternateRigCard />
-        </>
+        </div>
       ) : null}
-      <div className="lib-row" role="group" aria-label="Game library">
-        <button type="button" className={settings.gameList === "all" ? "seg-on" : "ghost"} onClick={() => field.setSettings({ gameList: "all" })}>
-          Full Game Library
-        </button>
-        <button type="button" className={settings.gameList === "mine" ? "seg-on" : "ghost"} onClick={() => field.setSettings({ gameList: "mine" })}>
-          My Game
-        </button>
-      </div>
-      <div className="lib-row" role="group" aria-label="All regions">
-        <button type="button" className="ghost" onClick={() => field.setSafe({ myGameIds: GAME.map((animal) => animal.id) })}>
-          Select all game
-        </button>
-        <button type="button" className="ghost" onClick={() => field.setSafe({ myGameIds: [] })}>
-          Clear all game
-        </button>
-      </div>
-      {!field.ready ? <p className="rule std">Set wind and conditions to score game.</p> : null}
+
       <div className="split filters">
         <label className="field">
           <span>Region</span>
           <InputRow label="region" show={session.region !== "All"} onClear={() => field.setSession({ region: "All" })}>
-          <select value={session.region} onChange={(e) => field.setSession({ region: e.target.value })}>
-            {["All", "North America", "Europe / Asia / Exotic", "Africa — Plains Game", "Africa — Dangerous Game"].map((region) => (
-              <option key={region}>{region}</option>
-            ))}
-          </select>
+            <select value={session.region} onChange={(e) => field.setSession({ region: e.target.value })}>
+              {["All", "North America", "Europe / Asia / Exotic", "Africa — Plains Game", "Africa — Dangerous Game"].map((region) => (
+                <option key={region}>{region}</option>
+              ))}
+            </select>
           </InputRow>
         </label>
         <label className="switch">
@@ -1208,52 +1280,83 @@ export function GamePanel() {
           <span>Recommended only</span>
         </label>
       </div>
-      <p className="summary">{topLine(summaryPool)}</p>
-      <p className="counts">{VERDICT_COUNT_KEYS.map((k) => k + ": " + (verdictCounts(summaryPool)[k] ?? 0)).join(" · ")}</p>
-      <button type="button" className="primary list-toggle" aria-expanded={pickGame} onClick={() => setPickGame((v) => !v)}>
-        {pickGame
-          ? "Done choosing My Game"
-          : "Choose My Game animals (" + regionGame.filter((animal) => mine.has(animal.id)).length + " of " + regionGame.length + " checked" + (session.region !== "All" ? " in " + session.region : "") + ")"}
-      </button>
-      {pickGame ? (
-      <div className="game-picker">
-        <TextField type="search" label="Search game" value={gameSearch} placeholder="e.g. deer" onChange={setGameSearch} />
-        <div className="check-scroll">
-          {gameGroups(regionGame, gameSearch).map((group) => {
-            const ids = new Set(group.animals.map((animal) => animal.id));
-            return (
-              <div key={group.region} className="game-group" role="group" aria-label={group.region}>
-                <div className="game-group-head">
-                  <strong>{group.region}</strong>
-                  <span className="game-group-actions">
-                    <button type="button" className="ghost small" onClick={() => field.setSafe({ myGameIds: [...safe.myGameIds.filter((id) => !ids.has(id)), ...ids] })}>
-                      Select all
-                    </button>
-                    <button type="button" className="ghost small" onClick={() => field.setSafe({ myGameIds: safe.myGameIds.filter((id) => !ids.has(id)) })}>
-                      Clear all
-                    </button>
-                  </span>
-                </div>
-                {group.animals.map((animal) => (
-                  <label key={animal.id} className="check-row">
-                    <input
-                      type="checkbox"
-                      checked={mine.has(animal.id)}
-                      onChange={() => {
-                        const myGameIds = mine.has(animal.id) ? safe.myGameIds.filter((id) => id !== animal.id) : [...safe.myGameIds, animal.id];
-                        field.setSafe({ myGameIds });
-                      }}
-                    />
-                    <span>{animal.name}</span>
-                  </label>
-                ))}
-              </div>
-            );
-          })}
-          {gameGroups(regionGame, gameSearch).length === 0 ? <p className="hint check-row">No game matches "{gameSearch.trim()}".</p> : null}
-        </div>
-      </div>
+
+      {field.gun && field.load ? (
+        <>
+          <p className="summary">
+            {field.targetGame ? "Other ethical matches" + (session.region !== "All" ? " in " + session.region : "") + ": " : ""}
+            {topLine(otherSummaryPool)}
+          </p>
+          <p className="counts">{VERDICT_COUNT_KEYS.map((k) => k + ": " + (verdictCounts(summaryPool)[k] ?? 0)).join(" · ")}</p>
+        </>
       ) : null}
+
+      <details className="safe-secondary my-game-manage">
+        <summary className="section-head">
+          My Game list ({settings.gameList === "mine" ? "My Game · " + regionGame.filter((a) => mine.has(a.id)).length + " checked" : "Full library"})
+        </summary>
+        <div className="lib-row" role="group" aria-label="Game library">
+          <button type="button" className={settings.gameList === "all" ? "seg-on" : "ghost"} onClick={() => field.setSettings({ gameList: "all" })}>
+            Full Game Library
+          </button>
+          <button type="button" className={settings.gameList === "mine" ? "seg-on" : "ghost"} onClick={() => field.setSettings({ gameList: "mine" })}>
+            My Game
+          </button>
+        </div>
+        <div className="lib-row" role="group" aria-label="All regions">
+          <button type="button" className="ghost" onClick={() => field.setSafe({ myGameIds: GAME.map((animal) => animal.id) })}>
+            Select all game
+          </button>
+          <button type="button" className="ghost" onClick={() => field.setSafe({ myGameIds: [] })}>
+            Clear all game
+          </button>
+        </div>
+        <button type="button" className="primary list-toggle" aria-expanded={pickGame} onClick={() => setPickGame((v) => !v)}>
+          {pickGame
+            ? "Done choosing My Game"
+            : "Choose My Game animals (" + regionGame.filter((animal) => mine.has(animal.id)).length + " of " + regionGame.length + " checked" + (session.region !== "All" ? " in " + session.region : "") + ")"}
+        </button>
+        {pickGame ? (
+          <div className="game-picker">
+            <TextField type="search" label="Search game" value={gameSearch} placeholder="e.g. deer" onChange={setGameSearch} />
+            <div className="check-scroll">
+              {gameGroups(regionGame, gameSearch).map((group) => {
+                const ids = new Set(group.animals.map((animal) => animal.id));
+                return (
+                  <div key={group.region} className="game-group" role="group" aria-label={group.region}>
+                    <div className="game-group-head">
+                      <strong>{group.region}</strong>
+                      <span className="game-group-actions">
+                        <button type="button" className="ghost small" onClick={() => field.setSafe({ myGameIds: [...safe.myGameIds.filter((id) => !ids.has(id)), ...ids] })}>
+                          Select all
+                        </button>
+                        <button type="button" className="ghost small" onClick={() => field.setSafe({ myGameIds: safe.myGameIds.filter((id) => !ids.has(id)) })}>
+                          Clear all
+                        </button>
+                      </span>
+                    </div>
+                    {group.animals.map((animal) => (
+                      <label key={animal.id} className="check-row">
+                        <input
+                          type="checkbox"
+                          checked={mine.has(animal.id)}
+                          onChange={() => {
+                            const myGameIds = mine.has(animal.id) ? safe.myGameIds.filter((id) => id !== animal.id) : [...safe.myGameIds, animal.id];
+                            field.setSafe({ myGameIds });
+                          }}
+                        />
+                        <span>{animal.name}</span>
+                      </label>
+                    ))}
+                  </div>
+                );
+              })}
+              {gameGroups(regionGame, gameSearch).length === 0 ? <p className="hint check-row">No game matches "{gameSearch.trim()}".</p> : null}
+            </div>
+          </div>
+        ) : null}
+      </details>
+
       <div className="game-cards">
         {scoped.map((row) => (
           <article key={row.name} className={"species " + verdictTone(row.verdict)}>
@@ -1262,8 +1365,7 @@ export function GamePanel() {
               <span className={"pill " + verdictTone(row.verdict)}>{row.verdict}</span>
             </div>
             <p>
-              {row.region} · prime {row.band} · max ethical {row.maxEth}{" · "}
-              {vitalZoneLabel(row.name)}
+              {row.region} · {formatSpeciesRange(row)} · {vitalZoneLabel(row.name)}
             </p>
             <p>{row.verdict.startsWith("Recommended") ? row.note + " · " + row.limit : row.note}</p>
           </article>
@@ -1293,7 +1395,9 @@ export function SafePanel() {
   const visible = filterGuns(inCal, field.session.makerFilter, field.session.gunSearch);
   // The library list stays hidden until the user types a search or taps Browse (or picks a caliber or maker).
   const listOpen = browse || field.session.gunSearch.trim() !== "";
-  const ownedGuns = [...safe.ownedIds.map((id) => GUNS.find((g) => g.id === id)).filter((g): g is (typeof GUNS)[number] => g != null), ...field.allGuns.filter((g) => g.custom)];
+  // Include firearms from Saved Rigs so the owned count never contradicts Saved Rigs above.
+  const ownedIdSet = new Set<string>([...safe.ownedIds, ...safe.loadouts.map((lo) => lo.gunId)]);
+  const ownedGuns = [...Array.from(ownedIdSet).map((id) => GUNS.find((g) => g.id === id)).filter((g): g is (typeof GUNS)[number] => g != null), ...field.allGuns.filter((g) => g.custom)];
   const matrix = useMemo(() => {
     if (!ready) return [];
     return ownedGuns.map((g) => g.id).map((id) => {
@@ -1323,7 +1427,6 @@ export function SafePanel() {
       <details className="safe-secondary">
         <summary className="section-head">Owned firearms &amp; quick checklist ({ownedGuns.length})</summary>
         <p className="step-hint">Find and check firearms you own, or edit per-firearm defaults and chrono speeds.</p>
-        <ClearAllButton onClear={() => { setEditingGunId(null); setConfirmRemove(false); setBrowse(false); }} />
         <h3 className="section-head">1. Find firearms you own</h3>
       <p className="hint">{GUNS.length} firearms in the library. Pick a caliber or manufacturer, or type a name, then check the ones you own.</p>
       <CaliberSelect locked={field.settings.lockFirearm} onClear={() => setEditingGunId(null)} onPick={() => setBrowse(true)} />
@@ -1415,6 +1518,11 @@ export function SafePanel() {
       <details className="safe-secondary">
         <summary className="section-head">Custom firearms &amp; handloads</summary>
         <CustomSection />
+      </details>
+      <hr className="safe-divider" />
+      <details className="safe-secondary">
+        <summary className="section-head">Backups (Export &amp; Import)</summary>
+        <BackupsSection />
       </details>
       {field.settings.appMode === "hunting" ? (
       <>
@@ -1652,139 +1760,18 @@ export function NoteFields({
   );
 }
 
-export function SettingsPanel() {
+/** Export and import backups (lives in My Safe alongside Saved Rigs, Owned firearms, and Custom items). */
+function BackupsSection() {
   const field = useField();
-  const { settings } = field;
   const [message, setMessage] = useState<string | null>(null);
-  const weather = useWeatherFetch();
 
-  // Same path as the CSV export: the iPhone share sheet in the app (save to Files, iCloud Drive, Mail), a download on the web.
   async function download() {
     const outcome = await shareText(JSON.stringify(exportBackup(field.settings, field.safe, field.session), null, 2), BACKUP_FILE_NAME, "application/json");
     setMessage(outcome === "copied" ? "Copied the backup text. Paste it into a note or file to keep it." : outcome === "failed" ? "Couldn't export the backup. Try again." : null);
   }
 
   return (
-    <section className="card" aria-labelledby="settings-heading">
-      <h2 id="settings-heading">Settings</h2>
-      <Choice
-        label="Startup"
-        value={settings.startup}
-        options={[
-          ["last", "Remember last used"],
-          ["blank", "Blank fields"],
-        ]}
-        onChange={(startup) => field.setSettings({ startup: startup as SettingsChoice })}
-      />
-      <Choice
-        label="Mode"
-        value={settings.appMode}
-        options={[
-          ["hunting", "Hunting"],
-          ["range", "At the Range"],
-        ]}
-        onChange={(appMode) => field.setSettings({ appMode })}
-      />
-      <Choice
-        label="Theme"
-        value={settings.theme}
-        options={[
-          ["auto", "Auto"],
-          ["light", "Sun"],
-          ["dark", "Dark"],
-          ["dawn", "Red-night"],
-        ]}
-        onChange={(theme) => field.setSettings({ theme: theme as ThemeChoice })}
-      />
-      <p className="hint">Auto follows your iPhone's light or dark setting. Sun is high contrast for bright daylight. Red-night keeps your night vision.</p>
-      <Choice
-        label="Shooting direction"
-        value={settings.compassMode}
-        options={[
-          ["live", "Use iPhone Compass (Live)"],
-          ["manual", "Manual"],
-        ]}
-        onChange={(compassMode) => {
-          if (compassMode === "manual") {
-            field.setSettings({ compassMode: "manual" });
-            return;
-          }
-          field.enableLiveCompass().then((message) => {
-            if (message) setMessage(message);
-          });
-        }}
-      />
-      <label className="switch">
-        <input type="checkbox" checked={settings.keepAwake} onChange={(e) => field.setSettings({ keepAwake: e.target.checked })} />
-        <span>Keep screen awake while the app is open</span>
-      </label>
-      {settings.keepAwake && field.wakeNote ? <p className="hint">{field.wakeNote}</p> : null}
-      <Choice
-        label="Guided highlights"
-        value={settings.guidedHighlights ? "on" : "off"}
-        options={[
-          ["on", "On"],
-          ["off", "Off"],
-        ]}
-        onChange={(v) => field.setSettings({ guidedHighlights: v === "on" })}
-      />
-      <p className="hint">Highlight the next required field on Rig, Compare, and Sight-in.</p>
-      <h2>Field lock</h2>
-      <p className="hint">Stop cold-glove taps from changing the card. Live weather and live compass still update when those modes are on.</p>
-      <button
-        type="button"
-        className="ghost reset"
-        onClick={() => {
-          const lock = !(settings.lockFirearm && settings.lockWeather && settings.lockCompass);
-          field.setSettings({ lockFirearm: lock, lockWeather: lock, lockCompass: lock });
-        }}
-      >
-        {settings.lockFirearm && settings.lockWeather && settings.lockCompass ? "Unlock all" : "Lock all"}
-      </button>
-      <label className="switch">
-        <input type="checkbox" checked={settings.lockFirearm} onChange={(e) => field.setSettings({ lockFirearm: e.target.checked })} />
-        <span>Firearm and zero</span>
-      </label>
-      <label className="switch">
-        <input type="checkbox" checked={settings.lockWeather} onChange={(e) => field.setSettings({ lockWeather: e.target.checked })} />
-        <span>Weather and wind</span>
-      </label>
-      <label className="switch">
-        <input type="checkbox" checked={settings.lockCompass} onChange={(e) => field.setSettings({ lockCompass: e.target.checked })} />
-        <span>Compass and shooting direction</span>
-      </label>
-      <Choice label="Temperature" value={settings.tempUnit} options={[["F", "°F"], ["C", "°C"]]} onChange={(tempUnit) => field.setSettings({ tempUnit: tempUnit as "F" | "C" })} />
-      <Choice label="Distance" value={settings.distUnit} options={[["yd", "Yards"], ["m", "Meters"]]} onChange={(distUnit) => field.setSettings({ distUnit: distUnit as "yd" | "m" })} />
-      <Choice label="Adjustments" value={settings.adjUnit} options={[["MOA", "MOA"], ["MIL", "MIL"]]} onChange={(adjUnit) => field.setSettings({ adjUnit: adjUnit as "MOA" | "MIL" })} />
-      <Choice label="Wind" value={settings.windUnit} options={[["mph", "mph"], ["kmh", "km/h"]]} onChange={(windUnit) => field.setSettings({ windUnit: windUnit as "mph" | "kmh" })} />
-      <Choice label="Pressure" value={settings.pressureUnit} options={[["inHg", "inHg"], ["hPa", "hPa"]]} onChange={(pressureUnit) => field.setSettings({ pressureUnit: pressureUnit as "inHg" | "hPa" })} />
-      <Choice
-        label="Default weather source"
-        value={settings.weatherSource}
-        options={[
-          ["auto", "Auto-fetch via location"],
-          ["manual", "Manual input"],
-        ]}
-        onChange={(weatherSource) => field.setSettings({ weatherSource: weatherSource as "auto" | "manual" })}
-      />
-      <Choice
-        label="Weather refresh"
-        value={String(settings.weatherRefreshMin)}
-        options={[
-          ["5", "5 min"],
-          ["10", "10 min"],
-          ["15", "15 min"],
-          ["30", "30 min"],
-          ["60", "60 min"],
-          ["0", "Launch only"],
-        ]}
-        onChange={(value) => field.setSettings({ weatherRefreshMin: Number(value) as 0 | 5 | 10 | 15 | 30 | 60 })}
-      />
-      <button type="button" className="primary locate" onClick={() => void weather.run()} disabled={weather.locating || settings.lockWeather} aria-busy={weather.locating}>
-        {weather.locating ? "Reading GPS and weather…" : settings.weatherSource === "manual" ? "Update weather now" : "Use My Location & Weather"}
-      </button>
-      <p className="hint">Location is only used while the app is open. Location sent to the weather service is rounded to about a mile. Altitude stays from your GPS. Every field still works offline.</p>
-      {weather.note ? <p className={weather.tone === "error" ? "banner error" : "banner info"} role={weather.tone === "error" ? "alert" : "status"}>{weather.note}</p> : null}
+    <div className="backups-box">
       <div className="split">
         <button type="button" className="primary" onClick={() => void download()}>
           Export backup
@@ -1811,16 +1798,164 @@ export function SettingsPanel() {
         </label>
       </div>
       {message ? <p className="hint">{message}</p> : null}
-      <p className="hint">The backup holds My Safe, notes, My Game, caliber filters, and these settings. It stays on this phone until you export it.</p>
-      <h2 className="section-gap">About</h2>
-      <p className="version">Field DOPE {APP_VERSION} ({APP_BUILD})</p>
-      <p className="hint">One purchase unlocks every feature. No account, no ads, and it works offline.</p>
-      <p className="hint">Numbers are set in Barlow Condensed by The Barlow Project Authors, used under the SIL Open Font License 1.1. The font is built into the app.</p>
-      <p className="legal-links">
-        <a href="/privacy.html">Privacy Policy</a>
-        <a href="/support.html">Support</a>
-      </p>
-    </section>
+      <p className="hint">The backup holds My Safe, saved rigs, notes, My Game, caliber filters, and your settings. It stays on this phone until you export it.</p>
+    </div>
+  );
+}
+
+export function SettingsPanel() {
+  const field = useField();
+  const { settings } = field;
+  const [message, setMessage] = useState<string | null>(null);
+  const weather = useWeatherFetch();
+
+  return (
+    <div className="settings-groups">
+      <section className="card" aria-labelledby="settings-session-heading">
+        <h2 id="settings-session-heading">Session &amp; Startup</h2>
+        <Choice
+          label="Startup"
+          value={settings.startup}
+          options={[
+            ["last", "Remember last used"],
+            ["blank", "Blank fields"],
+          ]}
+          onChange={(startup) => field.setSettings({ startup: startup as SettingsChoice })}
+        />
+        <Choice
+          label="Mode"
+          value={settings.appMode}
+          options={[
+            ["hunting", "Hunting"],
+            ["range", "At the Range"],
+          ]}
+          onChange={(appMode) => field.setSettings({ appMode })}
+        />
+      </section>
+
+      <section className="card" aria-labelledby="settings-units-heading">
+        <h2 id="settings-units-heading">Units &amp; Display</h2>
+        <Choice
+          label="Theme"
+          value={settings.theme}
+          options={[
+            ["auto", "Auto"],
+            ["light", "Sun"],
+            ["dark", "Dark"],
+            ["dawn", "Red-night"],
+          ]}
+          onChange={(theme) => field.setSettings({ theme: theme as ThemeChoice })}
+        />
+        <p className="hint">Auto follows your iPhone&apos;s light or dark setting. Sun is high contrast for bright daylight. Red-night keeps your night vision.</p>
+        <Choice label="Distance" value={settings.distUnit} options={[["yd", "Yards"], ["m", "Meters"]]} onChange={(distUnit) => field.setSettings({ distUnit: distUnit as "yd" | "m" })} />
+        <Choice label="Temperature" value={settings.tempUnit} options={[["F", "°F"], ["C", "°C"]]} onChange={(tempUnit) => field.setSettings({ tempUnit: tempUnit as "F" | "C" })} />
+        <Choice label="Adjustments" value={settings.adjUnit} options={[["MOA", "MOA"], ["MIL", "MIL"]]} onChange={(adjUnit) => field.setSettings({ adjUnit: adjUnit as "MOA" | "MIL" })} />
+        <Choice label="Wind" value={settings.windUnit} options={[["mph", "mph"], ["kmh", "km/h"]]} onChange={(windUnit) => field.setSettings({ windUnit: windUnit as "mph" | "kmh" })} />
+        <Choice label="Pressure" value={settings.pressureUnit} options={[["inHg", "inHg"], ["hPa", "hPa"]]} onChange={(pressureUnit) => field.setSettings({ pressureUnit: pressureUnit as "inHg" | "hPa" })} />
+        <label className="switch">
+          <input type="checkbox" checked={settings.keepAwake} onChange={(e) => field.setSettings({ keepAwake: e.target.checked })} />
+          <span>Keep screen awake while the app is open</span>
+        </label>
+        {settings.keepAwake && field.wakeNote ? <p className="hint">{field.wakeNote}</p> : null}
+        <Choice
+          label="Guided highlights"
+          value={settings.guidedHighlights ? "on" : "off"}
+          options={[
+            ["on", "On"],
+            ["off", "Off"],
+          ]}
+          onChange={(v) => field.setSettings({ guidedHighlights: v === "on" })}
+        />
+        <p className="hint">Highlight the next required field on Rig, Compare, and Sight-in.</p>
+      </section>
+
+      <section className="card" aria-labelledby="settings-weather-heading">
+        <h2 id="settings-weather-heading">Weather &amp; Compass</h2>
+        <Choice
+          label="Default weather source"
+          value={settings.weatherSource}
+          options={[
+            ["auto", "Auto-fetch via location"],
+            ["manual", "Manual input"],
+          ]}
+          onChange={(weatherSource) => field.setSettings({ weatherSource: weatherSource as "auto" | "manual" })}
+        />
+        <Choice
+          label="Weather refresh"
+          value={String(settings.weatherRefreshMin)}
+          options={[
+            ["5", "5 min"],
+            ["10", "10 min"],
+            ["15", "15 min"],
+            ["30", "30 min"],
+            ["60", "60 min"],
+            ["0", "Launch only"],
+          ]}
+          onChange={(value) => field.setSettings({ weatherRefreshMin: Number(value) as 0 | 5 | 10 | 15 | 30 | 60 })}
+        />
+        <button type="button" className="primary locate" onClick={() => void weather.run()} disabled={weather.locating || settings.lockWeather} aria-busy={weather.locating}>
+          {weather.locating ? "Reading GPS and weather…" : settings.weatherSource === "manual" ? "Update weather now" : "Use My Location & Weather"}
+        </button>
+        <p className="hint">Location is only used while the app is open. Location sent to the weather service is rounded to about a mile. Altitude stays from your GPS. Every field still works offline.</p>
+        {weather.note ? <p className={weather.tone === "error" ? "banner error" : "banner info"} role={weather.tone === "error" ? "alert" : "status"}>{weather.note}</p> : null}
+        <Choice
+          label="Shooting direction"
+          value={settings.compassMode}
+          options={[
+            ["live", "Use iPhone Compass (Live)"],
+            ["manual", "Manual"],
+          ]}
+          onChange={(compassMode) => {
+            if (compassMode === "manual") {
+              field.setSettings({ compassMode: "manual" });
+              return;
+            }
+            field.enableLiveCompass().then((msg) => {
+              if (msg) setMessage(msg);
+            });
+          }}
+        />
+        {message ? <p className="hint">{message}</p> : null}
+      </section>
+
+      <section className="card" aria-labelledby="settings-lock-heading">
+        <h2 id="settings-lock-heading">Field Lock</h2>
+        <p className="hint">Stop cold-glove taps from changing the card. Live weather and live compass still update when those modes are on.</p>
+        <button
+          type="button"
+          className="ghost reset"
+          onClick={() => {
+            const lock = !(settings.lockFirearm && settings.lockWeather && settings.lockCompass);
+            field.setSettings({ lockFirearm: lock, lockWeather: lock, lockCompass: lock });
+          }}
+        >
+          {settings.lockFirearm && settings.lockWeather && settings.lockCompass ? "Unlock all" : "Lock all"}
+        </button>
+        <label className="switch">
+          <input type="checkbox" checked={settings.lockFirearm} onChange={(e) => field.setSettings({ lockFirearm: e.target.checked })} />
+          <span>Firearm and zero</span>
+        </label>
+        <label className="switch">
+          <input type="checkbox" checked={settings.lockWeather} onChange={(e) => field.setSettings({ lockWeather: e.target.checked })} />
+          <span>Weather and wind</span>
+        </label>
+        <label className="switch">
+          <input type="checkbox" checked={settings.lockCompass} onChange={(e) => field.setSettings({ lockCompass: e.target.checked })} />
+          <span>Compass and shooting direction</span>
+        </label>
+      </section>
+
+      <section className="card" aria-labelledby="settings-about-heading">
+        <h2 id="settings-about-heading">About</h2>
+        <p className="version">Field DOPE {APP_VERSION}</p>
+        <p className="hint">One purchase unlocks every feature. No account, no ads, and it works offline.</p>
+        <p className="hint">Numbers are set in Barlow Condensed by The Barlow Project Authors, used under the SIL Open Font License 1.1. The font is built into the app.</p>
+        <p className="legal-links">
+          <a href="/privacy.html">Privacy Policy</a>
+          <a href="/support.html">Support</a>
+        </p>
+      </section>
+    </div>
   );
 }
 

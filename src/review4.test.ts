@@ -116,8 +116,9 @@ describe("smaller review fixes", () => {
     expect(src).toContain('<LoadTuneFields key={gun.id + "|" + load.id}');
     expect(src).toContain('placeholder="e.g. Ruger or 742" disabled={field.settings.lockFirearm}');
   });
-  it("coverage uses every compatible hunting load, and Clear all in My Safe closes the editor", () => {
+  it("coverage uses every compatible hunting load, and My Safe no longer places Clear all selections inside Owned firearms", () => {
     expect(src).not.toContain(".slice(0, 8)");
-    expect(src).toContain("<ClearAllButton onClear={() => { setEditingGunId(null);");
+    const safeSec = src.slice(src.indexOf("export function SafePanel()"), src.indexOf("export function NoteFields("));
+    expect(safeSec).not.toContain("<ClearAllButton");
   });
 });

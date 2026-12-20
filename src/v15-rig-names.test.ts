@@ -7,7 +7,8 @@ import { GUNS, compatibleLoads } from "./ballistics/catalog";
 import { deleteLoadout, nextDefaultRigName, rigDiffsFromPrimary, saveCurrentAsLoadout, type LoadoutDraft } from "./loadouts";
 import { FieldProvider } from "./model";
 import { SheetProvider } from "./screens";
-import { SafePanel, SetupPanel } from "./panels";
+import { SafePanel } from "./panels";
+import { SafeRigPicker } from "./loadoutsPanel";
 
 const data = new Map<string, string>();
 function stub() {
@@ -173,9 +174,9 @@ function comboSafe(): SafeData {
 const D = '<strong class="rig-diff">';
 
 describe("Primary tag and bold differences on saved rig cards", () => {
-  it("marks the primary and bolds differences on Rig > Firearm with My Safe", () => {
+  it("marks the primary and bolds differences on SafeRigPicker", () => {
     seed(comboSafe(), { gunId: "", loadId: "" });
-    const html = render(SetupPanel);
+    const html = render(SafeRigPicker);
     expect(html.match(/class="rig-primary-tag">Primary/g)).toHaveLength(1);
     expect(html).toContain(">" + baseA + " #1<span class=\"rig-primary-tag\">Primary");
     expect(html).toContain(D + "Ammo: " + loadsA[1].name + "</strong>");
@@ -202,7 +203,7 @@ describe("Primary tag and bold differences on saved rig cards", () => {
     safe = save(safe, gunA.id, loadsA[0].id);
     safe = save(safe, gunB.id, compatibleLoads(gunB)[0].id);
     seed(safe, { gunId: "", loadId: "" });
-    expect(render(SetupPanel)).not.toContain("rig-primary-tag");
+    expect(render(SafeRigPicker)).not.toContain("rig-primary-tag");
   });
 
   it("uses the same Primary tag and bold differences in the Range and Hunting launch pickers", () => {

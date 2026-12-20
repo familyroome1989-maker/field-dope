@@ -7,6 +7,7 @@ import { applyLoadout, quickLoadChipLabels, safeRigChoices, saveCurrentAsLoadout
 import { FieldProvider } from "./model";
 import { SheetProvider } from "./screens";
 import { NoteFields, SafePanel, SetupPanel } from "./panels";
+import { SafeRigPicker } from "./loadoutsPanel";
 
 const data = new Map<string, string>();
 function stub() {
@@ -66,7 +67,7 @@ describe("My Safe rig picker on Rig > Firearm", () => {
     expect(choices.firearmOnly.map((g) => g.id).sort()).toEqual([gunB.id, gunC.id].sort());
 
     seed(safe, { gunId: "", loadId: "" });
-    const html = render(SetupPanel);
+    const html = render(SafeRigPicker);
     expect(html).toContain('aria-label="Saved rigs and firearms in My Safe"');
     expect(html).not.toContain("Select a firearm");
     for (let i = 1; i <= 5; i++) expect(html).toContain(">Rig " + i);
@@ -118,7 +119,7 @@ describe("My Safe rig picker on Rig > Firearm", () => {
   it("disables the My Safe choices under Field lock", () => {
     const { safe } = nearMatchSafe();
     seed(safe, { gunId: "", loadId: "" }, { lockFirearm: true });
-    const html = render(SetupPanel);
+    const html = render(SafeRigPicker);
     expect(html).toMatch(/<button type="button" class="safe-rig-option" disabled="">/);
     expect(html).toContain("Field lock is on");
   });

@@ -111,7 +111,7 @@ describe("firearm wording", () => {
     expect(read("public/support.html")).not.toContain("Rig &gt; Rifle");
   });
   it("shows one button when no firearm is chosen", () => {
-    expect(read("src/screens.tsx")).toContain("{gun ? (\n        <button type=\"button\" className=\"ghost small\"");
+    expect(read("src/screens.tsx")).toMatch(/\{gun \? \(\s*<button[\s\S]*?className="ghost small"/);
   });
 });
 

@@ -110,7 +110,7 @@ describe("Switch rig offers saved rigs and Build a new rig", () => {
     seed(after, { ...session, tab: "rig", rigView: "setup" }, { appMode: "range", firearmList: "library" });
     const html = render(createElement(RigPanel));
     expect(html).not.toContain("Loaded from My Safe");
-    expect(html).toContain("Full Firearm Library");
+    expect(html).toContain("Build a rig");
     expect(html).toContain("Select a firearm…");
     expect(html).not.toContain('aria-label="Saved rigs and firearms in My Safe"');
   });
@@ -137,6 +137,6 @@ describe("Switch rig offers saved rigs and Build a new rig", () => {
     const html = render(createElement(SetupPanel));
     expect(html).toContain(">Edit in My Safe</button>");
     expect(html).toContain(">Switch rig</button>");
-    expect(html).toContain(">Try a manual change</button>");
+    expect(html).toContain(">Adjust for this session</button>");
   });
 });
