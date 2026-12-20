@@ -744,7 +744,7 @@ export function SavedRigsSection() {
                 const load = loads.find((l) => l.id === lo.loadId);
                 const check = checkLoadoutPair(safe, lo.gunId, lo.loadId);
                 const isActive = active?.id === lo.id;
-                const zeroShown = Math.round(displayDist(lo.zeroYd, settings.distUnit));
+                const zeroShown = Math.round(displayDist(lo.zeroYd, settings.distUnit) * 10) / 10;
                 const diffs = rigDiffsFromPrimary(lo, safe.loadouts);
                 const opticText = lo.opticKind === "open" ? "Open sights" : lo.scopeName ? lo.scopeName : "";
                 return (

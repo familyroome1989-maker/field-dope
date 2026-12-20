@@ -1964,14 +1964,24 @@ function renderPocketPng(): Promise<Blob | null> {
 function PocketModal({ onClose }: { onClose: () => void }) {
   const [image, setImage] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
+  // Frees the previous preview's blob URL when it is replaced or the modal closes (avoids leaks on repeated saves).
+  useEffect(() => () => {
+    if (image) URL.revokeObjectURL(image);
+  }, [image]);
   async function saveImage() {
     const blob = await renderPocketPng();
-    if (!blob) return;
+    if (!blob) {
+      setNote("Couldn't create the card image. Take a screenshot or try Print.");
+      return;
+    }
     const url = URL.createObjectURL(blob);
     setImage(url);
     if (isNativeApp()) {
       const outcome = await shareNativeCard(blob, pocketLines().join("\n"));
       if (outcome === "shared" || outcome === "cancelled") return;
+      // The <a download> below does nothing in the iPhone app's web view, so never fall through to it there.
+      setNote("Sharing isn't available on this device. Take a screenshot or try Print.");
+      return;
     }
     const link = document.createElement("a");
     link.href = url;
@@ -2411,13 +2421,10 @@ function CustomSection() {
   function deleteCustomGun(id: string) {
     if (locked) return;
     if (editGunId === id) closeForms();
-    let removed: string[] = [];
-    field.setSafe((prev) => {
-      const res = deleteCustomItemWithRigs(prev, { gunId: id });
-      removed = res.removedRigIds;
-      return res.safe;
-    });
-    clearActiveIfRemoved(removed);
+    // Compute the removal from the current safe up front so the active-rig cleanup never reads a deferred updater result.
+    const res = deleteCustomItemWithRigs(safe, { gunId: id });
+    field.setSafe(res.safe);
+    clearActiveIfRemoved(res.removedRigIds);
     if (field.session.gunId === id) field.setSession({ gunId: "", loadId: "" });
     if (field.session.compareGunId === id) field.setSession({ compareGunId: "", compareLoadId: "" });
     setConfirmDelete(null);
@@ -2425,13 +2432,10 @@ function CustomSection() {
   function deleteCustomLoad(id: string) {
     if (locked) return;
     if (editLoadId === id) closeForms();
-    let removed: string[] = [];
-    field.setSafe((prev) => {
-      const res = deleteCustomItemWithRigs(prev, { loadId: id });
-      removed = res.removedRigIds;
-      return res.safe;
-    });
-    clearActiveIfRemoved(removed);
+    // Compute the removal from the current safe up front so the active-rig cleanup never reads a deferred updater result.
+    const res = deleteCustomItemWithRigs(safe, { loadId: id });
+    field.setSafe(res.safe);
+    clearActiveIfRemoved(res.removedRigIds);
     if (field.session.loadId === id) field.setSession({ loadId: "" });
     if (field.session.compareLoadId === id) field.setSession({ compareLoadId: "" });
     setConfirmDelete(null);

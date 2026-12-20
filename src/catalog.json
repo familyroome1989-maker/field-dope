@@ -6108,7 +6108,7 @@
       "g7Published": false,
       "highPressure": false,
       "bulletType": "solid",
-      "hunting": true,
+      "hunting": false,
       "leadBullet": true,
       "modernLeverOnly": false,
       "minExpansionFps": 0
