@@ -509,6 +509,16 @@ export function safeRigChoices(safe: SafeData, filters: SafeRigFilters): { rigs:
   return { rigs, firearmOnly };
 }
 
+/**
+ * Hunting launch "Other firearms in My Safe": owned firearms that have no valid saved rig yet.
+ * A firearm with a saved rig is already offered above as a Saved Rig (with its scope, sight height, and zero),
+ * so listing it again would duplicate it and load it with default optic values.
+ */
+export function otherSafeFirearms<T extends { id: string }>(guns: T[], ownedIds: readonly string[], rigGunIds: readonly string[]): T[] {
+  const withRigs = new Set(rigGunIds);
+  return guns.filter((g) => ownedIds.includes(g.id) && !withRigs.has(g.id));
+}
+
 /** True when the rig name already names the firearm, so repeating the firearm would be redundant. */
 export function rigNameIncludesGun(name: string, gunName: string): boolean {
   const n = name.trim().toLowerCase();

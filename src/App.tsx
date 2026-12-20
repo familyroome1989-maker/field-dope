@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 import { CardPanel, GameScreen, HoldPanel, MorePanel, RigPanel, SheetProvider } from "./screens";
 import { CardIcon, GameIcon, HoldIcon, MoreIcon, RigIcon } from "./components/Icons";
 import { FieldProvider, pairState, useField, type TabId } from "./model";
-import { applyLoadout, checkLoadoutPair, clearGunOpticNote, rigDiffsFromPrimary, rigNameIncludesGun, rigOpticText, rigZeroText } from "./loadouts";
+import { applyLoadout, checkLoadoutPair, clearGunOpticNote, rigDiffsFromPrimary, otherSafeFirearms, rigNameIncludesGun, rigOpticText, rigZeroText } from "./loadouts";
 import { PrimaryRigTag, RigPiece } from "./loadoutsPanel";
 import type { SafeData, SavedLoadout } from "./storage";
 import { HUNTING_REGIONS, detectOfflineRegion, isOutOfRegion } from "./regionDetect";
@@ -145,10 +145,16 @@ export function StartPrompt() {
 
   const allGuns = useMemo(() => libraryGuns(field.safe), [field.safe]);
   const allLoads = useMemo(() => libraryLoads(field.safe), [field.safe]);
-  const safeGuns = useMemo(() => allGuns.filter((g) => field.safe.ownedIds.includes(g.id)), [allGuns, field.safe.ownedIds]);
   const validLoadouts = useMemo(
     () => field.safe.loadouts.filter((lo) => checkLoadoutPair(field.safe, lo.gunId, lo.loadId).ok),
     [field.safe],
+  );
+  // "Other firearms in My Safe" lists only owned firearms that have no saved rig yet; firearms with a saved rig
+  // are already offered above as Saved Rigs (with their scope, sight height, and zero), so listing them again as
+  // "Optic specs incomplete" duplicated them and loaded them with default optic values.
+  const safeGuns = useMemo(
+    () => otherSafeFirearms(allGuns, field.safe.ownedIds, validLoadouts.map((lo) => lo.gunId)),
+    [allGuns, field.safe.ownedIds, validLoadouts],
   );
 
   const selectedSafeGun = safeGuns.find((g) => g.id === safeGunId) ?? null;
