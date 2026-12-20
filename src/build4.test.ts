@@ -139,7 +139,7 @@ describe("FMJ, target, and match loads on the Game tab", () => {
   });
   it("the Game tab shows targets and one not-for-hunting line instead of the animal list", () => {
     const src = readFileSync("src/panels.tsx", "utf8");
-    const game = src.slice(src.indexOf("export function GamePanel()"), src.indexOf("const summaryPool"));
+    const game = src.slice(src.indexOf("export function GamePanel("), src.indexOf("const summaryPool"));
     expect(game).toContain("isTargetOnlyLoad(field.load)");
     expect(game).toContain("Paper and steel targets");
     expect(game).toContain("Not for hunting");

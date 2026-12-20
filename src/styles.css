@@ -2613,3 +2613,8 @@ details.bore-card .bore-summary-text h2 { margin: 0; }
 details.bore-card .bore-summary-text .hint { margin: 0; }
 details.bore-card[open] { padding-bottom: 14px; }
 details.bore-card[open] > summary { margin-bottom: 6px; }
+
+/* v1.5: live Search game on the Game tab with 1-tap matching animals */
+.game-quick-pick { margin: 4px 0 8px; }
+.game-quick-pick-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.game-quick-pick-btn { min-height: 44px; max-width: 100%; white-space: normal; text-align: left; }

@@ -574,10 +574,9 @@ export function FieldProvider({ children }: { children: ReactNode }) {
   const stepYd = TABLE_STEPS.includes(parseInt(session.tableStep, 10)) ? parseInt(session.tableStep, 10) : defaultTableStepForGun(gun);
   const distBasis = session.distBasis === "horizontal" ? "horizontal" : "los";
   const storedQuickYd = parseOptional(session.quickRange);
-  const todayGame = settings.gameList === "mine" && safe.myGameIds.length > 0 ? GAME.filter((g) => safe.myGameIds.includes(g.id)) : GAME;
-  // With My Game holding exactly one animal, that animal is today's game unless another was picked.
-  const soleId = settings.gameList === "mine" && safe.myGameIds.length === 1 ? safe.myGameIds[0] : "";
-  const targetGame = settings.appMode === "hunting" ? (GAME.find((g) => g.id === session.targetGameId) ?? GAME.find((g) => g.id === soleId) ?? null) : null;
+  // Hunting today always lists the full game catalog; a saved My Game shortlist no longer narrows it or picks today's animal.
+  const todayGame = GAME;
+  const targetGame = settings.appMode === "hunting" ? (GAME.find((g) => g.id === session.targetGameId) ?? null) : null;
   // Hunting with today's animal picked: the vital zone is that animal's built-in size, with no manual override.
   const vital = targetGame ? targetGame.vitalZoneIn : clampTo("vitalIn", parseOptional(session.vitalIn) ?? 6);
   const windDeg = relativeWindFrom(session.shootingDeg || 0, session.windFromDeg || 0);

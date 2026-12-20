@@ -90,7 +90,7 @@ describe("Game tab withholds ratings like Hold and Card", () => {
   it("allowed pair still shows the game list", () => {
     seed({}, { gunId: "f-014", loadId: "a-029", tab: "game" });
     const html = render(GameScreen);
-    expect(text(html)).toContain("Full Game Library");
+    expect(text(html)).toContain("Hunting today");
     expect(html).not.toContain("No solution");
   });
 });

@@ -216,11 +216,11 @@ describe("Gemini build 6 review", () => {
   });
 });
 
-describe("Game region filter also scopes the My Game checklist", () => {
-  it("counts and lists only animals in the chosen region", async () => {
+describe("Game region filter scopes Hunting today", () => {
+  it("lists only animals in the chosen region, keeping today's animal from another region", async () => {
     const { readFileSync } = await import("node:fs");
     const src = readFileSync("src/panels.tsx", "utf8");
-    expect(src).toContain('group.animals.map((animal)');
-    expect(src).toContain('" in " + session.region');
+    expect(src).toContain('region === "All" ? field.todayGame : field.todayGame.filter((g) => g.region === region)');
+    expect(src).not.toContain("my-game-manage");
   });
 });

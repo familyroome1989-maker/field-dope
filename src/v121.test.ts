@@ -56,12 +56,11 @@ describe("1.2.1 game search and region groups", () => {
     expect(gameGroups(GAME, "zzzz")).toEqual([]);
   });
 
-  it("highlights the My Game button and gives each region Select all and Clear all", () => {
+  it("puts a live Search game box on the Game tab instead of the old My Game picker", () => {
     const src = readFileSync("src/panels.tsx", "utf8");
-    expect(src).toContain('className="primary list-toggle" aria-expanded={pickGame}');
+    expect(src).not.toContain("my-game-manage");
     expect(src).toContain('label="Search game"');
-    expect(src).toContain("Select all");
-    expect(src).toContain("Clear all");
+    expect(src).not.toContain("Choose My Game animals");
   });
 });
 
@@ -152,18 +151,18 @@ describe("1.2.1 simulator feedback", () => {
     expect([...huntBar.matchAll(/<span>([^<]+)<\/span>/g)].map((m) => m[1])).toEqual(["Rig", "Game", "Hold", "Card", "More"]);
   });
 
-  it("keeps the Full/My game toggle on the Game tab only", () => {
+  it("no longer shows the Full/My game toggle on the Game tab", () => {
     seed({}, pair);
     expect(render(SetupPanel)).not.toContain("Full Game Library");
     expect(render(SetupPanel)).toContain("Select a firearm…");
-    expect(render(GamePanel)).toContain("Full Game Library");
+    expect(render(GamePanel)).not.toContain("Full Game Library");
   });
 
-  it("offers global Select all game and Clear all game instead of Reset to All Game", () => {
+  it("no longer offers Select all game or Clear all game on the Game tab", () => {
     seed({}, pair);
     const html = render(GamePanel);
-    expect(html).toContain("Select all game");
-    expect(html).toContain("Clear all game");
+    expect(html).not.toContain("Select all game");
+    expect(html).not.toContain("Clear all game");
     expect(html).not.toContain("Reset to All Game");
   });
 
@@ -270,9 +269,10 @@ describe("1.2.1 Hunting today and locked vital zone", () => {
     expect(render(ChartTool)).toContain("Vital zone size (in)");
   });
 
-  it("uses the only My Game animal as today's game", () => {
+  it("no longer picks today's game from a saved one-animal My Game list", () => {
     seed({ myGameIds: [deer.id] }, todayPair, { appMode: "hunting", gameList: "mine" });
-    expect(render(ChartTool)).toContain("(Whitetail Deer)");
+    expect(render(ChartTool)).not.toContain("(Whitetail Deer)");
+    expect(render(ChartTool)).toContain("Vital zone size (in)");
   });
 
   it("does not lock the vital zone in Range mode", () => {
@@ -325,7 +325,7 @@ describe("1.2.1 reticle on Hold, today's animal warnings, Hunting today list", (
     expect(render(HoldPanel)).not.toContain("Below ethical energy");
   });
 
-  it("keeps today's animal in the Hunting today list when it is outside My Game", () => {
+  it("keeps today's animal in the Hunting today list when a saved My Game list leaves it out", () => {
     seed({ myGameIds: [deer.id] }, { ...pair, targetGameId: moose.id }, { appMode: "hunting", gameList: "mine" });
     const html = render(HuntingTodayPicker);
     expect(html).toContain('<option value="' + moose.id + '" selected="">Moose</option>');

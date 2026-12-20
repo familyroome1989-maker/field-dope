@@ -542,8 +542,10 @@ export function LockedVitalZone() {
 /** "Hunting today": pick the one animal hunted today. Its vital zone is used on Hold and Chart. */
 export function HuntingTodayPicker() {
   const field = useField();
-  // Today's animal stays listed even when it is outside My Game, so the select never falls back to another animal.
-  const pool = field.targetGame && !field.todayGame.some((g) => g.id === field.targetGame!.id) ? [...field.todayGame, field.targetGame] : field.todayGame;
+  const region = field.session.region;
+  // Only animals in the chosen region are listed; today's animal stays listed even when it is from another region.
+  const inRegion = region === "All" ? field.todayGame : field.todayGame.filter((g) => g.region === region);
+  const pool = field.targetGame && !inRegion.some((g) => g.id === field.targetGame!.id) ? [...inRegion, field.targetGame] : inRegion;
   const choices = [...pool].sort((a, b) => a.name.localeCompare(b.name));
   const value = field.targetGame?.id ?? "";
   return (
@@ -1183,12 +1185,18 @@ function formatSpeciesRange(row: SuitRow): string {
   return "Ethical range " + row.band + " · Max " + row.maxEth;
 }
 
-export function GamePanel() {
+/** Live Game tab search: matching animals in the chosen region, plus matches in other regions. */
+export function gameSearchMatches<T extends { name: string; region: string }>(animals: T[], region: string, query: string): { inRegion: T[]; otherRegions: T[] } {
+  const hits = animals.filter((g) => gameMatchesSearch(g.name, query)).sort((a, b) => a.name.localeCompare(b.name));
+  if (region === "All") return { inRegion: hits, otherRegions: [] };
+  return { inRegion: hits.filter((g) => g.region === region), otherRegions: hits.filter((g) => g.region !== region) };
+}
+
+export function GamePanel({ initialSearch = "" }: { initialSearch?: string } = {}) {
   const field = useField();
-  const { suit, settings, session, safe } = field;
-  const [pickGame, setPickGame] = useState(false);
-  const [gameSearch, setGameSearch] = useState("");
-  const mine = new Set(safe.myGameIds);
+  const { suit, session } = field;
+  const [gameSearch, setGameSearch] = useState(initialSearch);
+  const searching = gameSearch.trim() !== "";
   if (field.dopeOk && field.load && isTargetOnlyLoad(field.load)) {
     return (
       <section className="card" aria-labelledby="game-heading">
@@ -1211,33 +1219,58 @@ export function GamePanel() {
       </section>
     );
   }
-  const regionGame = session.region === "All" ? GAME : GAME.filter((animal) => animal.region === session.region);
   const todayRow = field.targetGame ? suit.find((r) => r.name === field.targetGame!.name) : undefined;
+  // Always the full catalog for the chosen region; a saved My Game shortlist no longer narrows the Game tab.
   const scoped = suit
     .filter((r) => {
       if (session.region !== "All" && r.region !== session.region) return false;
-      if (settings.gameList === "mine") {
-        const id = GAME.find((g) => g.name === r.name)?.id;
-        if (!id || !mine.has(id)) return false;
-      }
       if (session.recommendedOnly && !r.verdict.startsWith("Recommended")) return false;
+      if (searching && !gameMatchesSearch(r.name, gameSearch)) return false;
       return true;
     })
     .sort((a, b) => a.name.localeCompare(b.name));
   const summaryPool = suit.filter((r) => {
     if (session.region !== "All" && r.region !== session.region) return false;
-    if (settings.gameList === "mine") {
-      const id = GAME.find((g) => g.name === r.name)?.id;
-      return !!id && mine.has(id);
-    }
+    if (searching && !gameMatchesSearch(r.name, gameSearch)) return false;
     return true;
   });
   // Top ethical matches exclude Today's animal when it is already pinned right above.
   const otherSummaryPool = field.targetGame ? summaryPool.filter((r) => r.name !== field.targetGame!.name) : summaryPool;
+  const matches = gameSearchMatches(GAME, session.region, gameSearch);
+  const pickToday = (id: string) => {
+    field.setSession({ targetGameId: id });
+    setGameSearch("");
+  };
 
   return (
     <section className="card" aria-labelledby="game-heading">
       <h2 id="game-heading">Game</h2>
+      <TextField type="search" label="Search game" value={gameSearch} placeholder="e.g. deer, bear" onChange={setGameSearch} />
+      {searching ? (
+        <div className="game-quick-pick" role="group" aria-label="Matching game">
+          {matches.inRegion.length > 0 ? (
+            <>
+              <p className="hint">Tap an animal to make it today&apos;s animal.</p>
+              <div className="game-quick-pick-list">
+                {matches.inRegion.map((g) => (
+                  <button key={g.id} type="button" className={"chip game-quick-pick-btn" + (field.targetGame?.id === g.id ? " seg-on" : "")} aria-pressed={field.targetGame?.id === g.id} onClick={() => pickToday(g.id)}>
+                    {g.name}
+                  </button>
+                ))}
+              </div>
+            </>
+          ) : (
+            <>
+              <p className="hint">No game matches &quot;{gameSearch.trim()}&quot;{session.region !== "All" ? " in " + session.region : ""}.</p>
+              {matches.otherRegions.length > 0 ? (
+                <button type="button" className="ghost" onClick={() => field.setSession({ region: "All" })}>
+                  Search all regions ({matches.otherRegions.length} {matches.otherRegions.length === 1 ? "match" : "matches"})
+                </button>
+              ) : null}
+            </>
+          )}
+        </div>
+      ) : null}
       <HuntingTodayPicker />
       {!field.gun || !field.load ? (
         <p className="hint">Pick a firearm and ammo on Rig to rate game.</p>
@@ -1286,7 +1319,7 @@ export function GamePanel() {
               {field.targetGame ? "Other ethical matches" + (session.region !== "All" ? " in " + session.region : "") : "Top ethical matches"}
             </p>
             {topMatches(otherSummaryPool).length === 0 ? (
-              <p className="hint">No recommended species for this load.</p>
+              <p className="hint">No recommended species for this load{searching ? " matching \"" + gameSearch.trim() + "\"" : ""}.</p>
             ) : (
               <ul className="ethical-match-list">
                 {topMatches(otherSummaryPool).map((r) => (
@@ -1301,72 +1334,6 @@ export function GamePanel() {
         </>
       ) : null}
 
-      <details className="safe-secondary my-game-manage">
-        <summary className="section-head">
-          My Game list ({settings.gameList === "mine" ? "My Game · " + regionGame.filter((a) => mine.has(a.id)).length + " checked" : "Full library"})
-        </summary>
-        <div className="lib-row" role="group" aria-label="Game library">
-          <button type="button" className={settings.gameList === "all" ? "seg-on" : "ghost"} onClick={() => field.setSettings({ gameList: "all" })}>
-            Full Game Library
-          </button>
-          <button type="button" className={settings.gameList === "mine" ? "seg-on" : "ghost"} onClick={() => field.setSettings({ gameList: "mine" })}>
-            My Game
-          </button>
-        </div>
-        <div className="lib-row" role="group" aria-label="All regions">
-          <button type="button" className="ghost" onClick={() => field.setSafe({ myGameIds: GAME.map((animal) => animal.id) })}>
-            Select all game
-          </button>
-          <button type="button" className="ghost" onClick={() => field.setSafe({ myGameIds: [] })}>
-            Clear all game
-          </button>
-        </div>
-        <button type="button" className="primary list-toggle" aria-expanded={pickGame} onClick={() => setPickGame((v) => !v)}>
-          {pickGame
-            ? "Done choosing My Game"
-            : "Choose My Game animals (" + regionGame.filter((animal) => mine.has(animal.id)).length + " of " + regionGame.length + " checked" + (session.region !== "All" ? " in " + session.region : "") + ")"}
-        </button>
-        {pickGame ? (
-          <div className="game-picker">
-            <TextField type="search" label="Search game" value={gameSearch} placeholder="e.g. deer" onChange={setGameSearch} />
-            <div className="check-scroll">
-              {gameGroups(regionGame, gameSearch).map((group) => {
-                const ids = new Set(group.animals.map((animal) => animal.id));
-                return (
-                  <div key={group.region} className="game-group" role="group" aria-label={group.region}>
-                    <div className="game-group-head">
-                      <strong>{group.region}</strong>
-                      <span className="game-group-actions">
-                        <button type="button" className="ghost small" onClick={() => field.setSafe({ myGameIds: [...safe.myGameIds.filter((id) => !ids.has(id)), ...ids] })}>
-                          Select all
-                        </button>
-                        <button type="button" className="ghost small" onClick={() => field.setSafe({ myGameIds: safe.myGameIds.filter((id) => !ids.has(id)) })}>
-                          Clear all
-                        </button>
-                      </span>
-                    </div>
-                    {group.animals.map((animal) => (
-                      <label key={animal.id} className="check-row">
-                        <input
-                          type="checkbox"
-                          checked={mine.has(animal.id)}
-                          onChange={() => {
-                            const myGameIds = mine.has(animal.id) ? safe.myGameIds.filter((id) => id !== animal.id) : [...safe.myGameIds, animal.id];
-                            field.setSafe({ myGameIds });
-                          }}
-                        />
-                        <span>{animal.name}</span>
-                      </label>
-                    ))}
-                  </div>
-                );
-              })}
-              {gameGroups(regionGame, gameSearch).length === 0 ? <p className="hint check-row">No game matches "{gameSearch.trim()}".</p> : null}
-            </div>
-          </div>
-        ) : null}
-      </details>
-
       <div className="game-cards">
         {scoped.map((row) => (
           <article key={row.name} className={"species " + verdictTone(row.verdict)}>
@@ -1380,6 +1347,9 @@ export function GamePanel() {
             <p>{row.verdict.startsWith("Recommended") ? row.note + " · " + row.limit : row.note}</p>
           </article>
         ))}
+        {searching && scoped.length === 0 && matches.inRegion.length > 0 ? (
+          <p className="hint">No matching game is rated here with the current filters.</p>
+        ) : null}
       </div>
     </section>
   );
