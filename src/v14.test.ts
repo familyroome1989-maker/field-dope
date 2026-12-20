@@ -46,7 +46,7 @@ function holdDistance(html: string): number {
 }
 
 describe("1.4 version", () => {
-  it("is 1.4 build 11 everywhere", () => {
+  it("is 1.5 build 12 everywhere", () => {
     expect(APP_VERSION).toBe("1.5");
     expect(APP_BUILD).toBe(12);
     expect(JSON.parse(readFileSync("package.json", "utf8")).version).toBe("1.5");

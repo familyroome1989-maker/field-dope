@@ -11,7 +11,7 @@ You need an Apple Developer Program membership. Apple can open these public page
 - https://hrroutdoors.com/privacy.html
 - https://hrroutdoors.com/support.html
 
-They are published by `.github/workflows/pages.yml` on every push to `main`. In the GitHub repo, set Settings, then Pages, then Build and deployment, to GitHub Actions once. After the first green Pages run, those two addresses stay up.
+These privacy and support pages are hosted on the HRR Outdoors website at hrroutdoors.com. If either page changes, redeploy the website so the updated page is live at its address above.
 
 ## 1. Register the app at Apple
 

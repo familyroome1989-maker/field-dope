@@ -64,7 +64,7 @@ describe("1.2.2 modern-lever-only .45-70 loads on older firearms", () => {
 });
 
 describe("1.2.2 version", () => {
-  it("is version 1.4 build 11 everywhere", () => {
+  it("is version 1.5 build 12 everywhere", () => {
     expect(APP_VERSION).toBe("1.5");
     expect(APP_BUILD).toBe(12);
     const pbx = readFileSync("ios/App/App.xcodeproj/project.pbxproj", "utf8");

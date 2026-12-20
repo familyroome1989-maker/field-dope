@@ -166,7 +166,7 @@ describe("v1.2 Hold: a blocked pair shows No solution and no numbers", () => {
 });
 
 describe("v1.2 release hygiene", () => {
-  it("is version 1.4 build 11 everywhere", () => {
+  it("is version 1.5 build 12 everywhere", () => {
     expect(APP_VERSION).toBe("1.5");
     expect(APP_BUILD).toBe(12);
     const pbx = readFileSync("ios/App/App.xcodeproj/project.pbxproj", "utf8");

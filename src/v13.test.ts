@@ -128,7 +128,7 @@ describe("1.3 libraries", () => {
     expect(compatibleLoads(g).length).toBe(6);
   });
 
-  it("is version 1.4 build 11 everywhere", () => {
+  it("is version 1.5 build 12 everywhere", () => {
     expect(APP_VERSION).toBe("1.5");
     expect(APP_BUILD).toBe(12);
     expect(JSON.parse(readFileSync("package.json", "utf8")).version).toBe("1.5");
