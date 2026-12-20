@@ -185,7 +185,9 @@ type FieldValue = {
   todayGame: typeof GAME;
   /** Start blank: true until the range-or-hunting question is answered this launch. */
   startPrompt: boolean;
-  startPromptInitialStep: "mode" | "game";
+  startPromptInitialStep: "mode" | "region" | "game";
+  /** Switches Range/Hunting from the top bar or More and lands on the right screen for that mode. */
+  switchAppMode: (mode: Settings["appMode"]) => void;
   answerStartPrompt: () => void;
   /** When the hunter tapped "Build a new rig" in Hunting wizard Step 2, keeps Step 2/3 continuity on Rig > Firearm. */
   huntingWizardStep: null | "rig";
@@ -308,7 +310,7 @@ export function FieldProvider({ children }: { children: ReactNode }) {
   const [weatherNote, setWeatherNote] = useState<string | null>(null);
   const [weatherTone, setWeatherTone] = useState<"info" | "error">("info");
   const [startPrompt, setStartPrompt] = useState(true);
-  const [startPromptInitialStep, setStartPromptInitialStep] = useState<"mode" | "game">("mode");
+  const [startPromptInitialStep, setStartPromptInitialStep] = useState<"mode" | "region" | "game">("mode");
   const [huntingWizardStep, setHuntingWizardStep] = useState<null | "rig">(null);
   const reportWeather = (note: string | null, tone: "info" | "error") => {
     setWeatherNote(note);
@@ -805,6 +807,24 @@ export function FieldProvider({ children }: { children: ReactNode }) {
       setStartPromptInitialStep("mode");
     },
     huntingWizardStep,
+    switchAppMode: (mode) => {
+      if (mode === settings.appMode) return;
+      const hasRig = Boolean(gun && load);
+      setSettingsState((prev) => ({ ...prev, appMode: mode }));
+      setHuntingWizardStep(null);
+      if (mode === "hunting") {
+        if (hasRig) {
+          // Keep the rig just used and go straight to picking today's animal.
+          setSessionState((prev) => ({ ...prev, tab: "game" }));
+        } else {
+          // No rig yet: open the 3-step Hunting setup (Region, Rig, Game).
+          setStartPromptInitialStep("region");
+          setStartPrompt(true);
+        }
+        return;
+      }
+      setSessionState((prev) => (hasRig ? { ...prev, tab: "hold" } : { ...prev, tab: "rig", rigView: "setup" }));
+    },
     setHuntingWizardStep,
     openHuntingGameStep: () => {
       setHuntingWizardStep(null);

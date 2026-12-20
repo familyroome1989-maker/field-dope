@@ -24,7 +24,6 @@ export const TABS: [TabId, string, () => ReactNode][] = [
   ["more", "More", MoreIcon],
 ];
 
-const TITLES: Record<TabId, string> = { hold: "Hold", card: "DOPE card", rig: "Rig", game: "Game", more: "More" };
 
 function Shell() {
   const field = useField();
@@ -41,7 +40,18 @@ function Shell() {
                 Field <span>DOPE</span>
               </h1>
             </div>
-            <p className="top-title">{TITLES[tab]}</p>
+            <div className="mode-toggle" role="group" aria-label="App mode">
+              {(["range", "hunting"] as const).map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  aria-pressed={field.settings.appMode === mode}
+                  onClick={() => field.switchAppMode(mode)}
+                >
+                  {mode === "range" ? "Range" : "Hunting"}
+                </button>
+              ))}
+            </div>
           </header>
           {field.saveError ? (
             <div className="banner error save-banner" role="alert">
@@ -365,7 +375,22 @@ export function StartPrompt() {
               ))}
             </div>
             <div className="wizard-actions">
-              <button type="button" className="ghost" onClick={() => setStep("mode")}>Back</button>
+              <button
+                type="button"
+                className="ghost"
+                onClick={() => {
+                  if (field.startPromptInitialStep === "region") {
+                    // Opened by switching to Hunting with no rig: go back to Range setup instead of the launch question.
+                    field.setSettings({ appMode: "range" });
+                    field.setSession({ tab: "rig", rigView: "setup" });
+                    field.answerStartPrompt();
+                    return;
+                  }
+                  setStep("mode");
+                }}
+              >
+                Back
+              </button>
               <button type="button" className="ghost" onClick={() => finishToApp("rig", "setup")}>Skip</button>
               <button
                 type="button"

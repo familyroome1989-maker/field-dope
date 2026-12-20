@@ -54,7 +54,7 @@ export function dopeCsv(f: CsvSource): string {
     const elevTurret = (r.elev * angularFactor(gun.unit)) / angularFactor(unit);
     const b = expansionBand(info, r.velocity, userMin);
     const expands = f.settings.appMode === "range" || b.band === "na" ? "" : b.band === "notExpected" ? "not expected" : b.band === "marginal" ? "marginal" : info.estimate ? "within estimated range" : "within maker's range";
-    lines.push([Math.round(displayDist(r.yards, du)), displayDist(r.losYd, du).toFixed(1), r.velocity.toFixed(0), r.energy.toFixed(0), displayDrop(r.dropIn, du).toFixed(2), r.elev.toFixed(2), ...(open ? [] : [turretClicks(elevTurret, gun.click).toFixed(1)]), displayDrop(r.driftIn, du).toFixed(2), r.windHold.toFixed(2), r.time.toFixed(3), expands].map(cell).join(","));
+    lines.push([Math.round(displayDist(r.yards, du)), displayDist(r.losYd, du).toFixed(1), r.velocity.toFixed(0), r.energy.toFixed(0), displayDrop(r.dropIn, du).toFixed(2), r.elev.toFixed(2), ...(open ? [] : [String(Math.round(turretClicks(elevTurret, gun.click)) || 0)]), displayDrop(r.driftIn, du).toFixed(2), r.windHold.toFixed(2), r.time.toFixed(3), expands].map(cell).join(","));
   }
   lines.push(cell("Key: " + dopeLegend({ distUnit: du, adjUnit: unit, click: gun.click, turretUnit: gun.unit, energy: true, openSights: open }).replace("TOF = time of flight", "Time s = time of flight")));
   return lines.join("\n") + "\n";

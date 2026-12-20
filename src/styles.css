@@ -221,6 +221,35 @@ button {
 .brand h1 span {
   color: var(--accent);
 }
+.mode-toggle {
+  display: inline-flex;
+  flex: none;
+  padding: 3px;
+  gap: 2px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--header-ink) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--header-ink) 22%, transparent);
+}
+.mode-toggle button {
+  min-height: 32px;
+  padding: 4px 11px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--header-ink);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  cursor: pointer;
+  opacity: 0.75;
+}
+.mode-toggle button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--accent-ink);
+  opacity: 1;
+}
 .top-title {
   margin: 0;
   font-size: 0.82rem;

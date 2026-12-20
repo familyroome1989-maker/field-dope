@@ -606,7 +606,7 @@ export function TableTool() {
                   <tr key={row.yards} className={[beyond(row) ? "beyond-exp" : "", zero ? "zero-row" : ""].join(" ").trim() || undefined}>
                     <td>{fmt(displayDist(row.yards, settings.distUnit), 0)}</td>
                     <td className="num-elev">{fmt(row.elev, 2)}</td>
-                    {!isOpenSights ? <td>{fmt(turretClicks(elevTurret, gun.click), 1)}</td> : null}
+                    {!isOpenSights ? <td>{fmt(turretClicks(elevTurret, gun.click), 0)}</td> : null}
                     <td className="num-wind">{fmt(row.windHold, 2)}</td>
                     <td>{fmt(row.velocity, 0)}</td>
                   </tr>
@@ -641,7 +641,7 @@ export function TableTool() {
                   <td>{fmt(row.energy, 0)}</td>
                   <td>{fmt(displayDrop(row.dropIn, settings.distUnit), 2)}</td>
                   <td>{fmt(row.elev, 2)}</td>
-                  {!isOpenSights ? <td>{fmt(turretClicks(elevTurret, gun.click), 1)}</td> : null}
+                  {!isOpenSights ? <td>{fmt(turretClicks(elevTurret, gun.click), 0)}</td> : null}
                   <td>{fmt(displayDrop(row.driftIn, settings.distUnit), 2)}</td>
                   <td>{fmt(row.windHold, 2)}</td>
                   <td>{fmt(row.time, 3)}</td>
@@ -1026,11 +1026,11 @@ export function SightTool() {
       ) : (
       <div className="hero-holds">
         <article>
-          <p>{fmt(up.clicks, 1)}</p>
+          <p>{fmt(up.clicks, 0)}</p>
           <h3>Dial {up.dial} · {gun.click} {gun.unit}</h3>
         </article>
         <article>
-          <p>{fmt(side.clicks, 1)}</p>
+          <p>{fmt(side.clicks, 0)}</p>
           <h3>Dial {side.dial} · {gun.click} {gun.unit}</h3>
         </article>
       </div>
@@ -1839,7 +1839,7 @@ export function SettingsPanel() {
             ["hunting", "Hunting"],
             ["range", "At the Range"],
           ]}
-          onChange={(appMode) => field.setSettings({ appMode })}
+          onChange={(appMode) => field.switchAppMode(appMode)}
         />
       </section>
 
@@ -2249,7 +2249,7 @@ export function PocketCard({ labelled = true }: { labelled?: boolean }) {
                 <td>{fmt(displayDist(row.yards, settings.distUnit), 0)}</td>
                 <td>{fmt(row.velocity, 0)}</td>
                 <td>{fmt(row.elev, 2)}</td>
-                {!isOpenSights ? <td>{fmt(turretClicks(elevTurret, gun.click), 1)}</td> : null}
+                {!isOpenSights ? <td>{fmt(turretClicks(elevTurret, gun.click), 0)}</td> : null}
                 <td>{fmt(displayDrop(row.driftIn, settings.distUnit), 1)}</td>
                 <td>{fmt(row.time, 2)}</td>
               </tr>

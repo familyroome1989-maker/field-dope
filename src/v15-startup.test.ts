@@ -145,8 +145,11 @@ describe("Starting a new session from the launch prompt", () => {
   });
 
   it("Back from the Range rig picker or Hunting Region returns to the mode step, where Continue hides once the session is cleared", () => {
+    // Range rig picker Back is unchanged; Hunting Region Back still falls through to setStep("mode") at launch
+    // (it only returns to Range setup when the Region step was opened by the in-app switch to Hunting).
     const backs = app.match(/<button type="button" className="ghost" onClick=\{\(\) => setStep\("mode"\)\}>/g) ?? [];
-    expect(backs.length).toBeGreaterThanOrEqual(2);
+    expect(backs.length).toBeGreaterThanOrEqual(1);
+    expect(app).toMatch(/field\.startPromptInitialStep === "region"[\s\S]*?return;\s*\}\s*setStep\("mode"\);/);
     expect(app).toContain('const showContinue = field.settings.startup === "last" && field.gun != null;');
   });
 });
