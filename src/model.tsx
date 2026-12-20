@@ -21,7 +21,7 @@ import { checkPair, savedSpeedBlock, speedCaution, withSpeedCaution, type PairCh
 import { stabilityCaution, stabilityUnknown } from "./ballistics/stability";
 import { expansionInfo, userMinCaution, type ExpansionInfo } from "./ballistics/expansion";
 import { clampReport, clampTo } from "./limits";
-import { firearmClass, huntingDefaultYd, rangeDefaultYd } from "./holdDefault";
+import { defaultTableRangeForGun, defaultTableStepForGun, firearmClass, huntingDefaultYd, rangeDefaultYd } from "./holdDefault";
 import { refreshNativeBar, setKeepAwake } from "./native";
 import { evaluateSuitability, verdictCounts, type SuitRow } from "./ballistics/suitability";
 import { FieldError, describeConditions, loadFieldConditions, sessionFromWeather, type FieldConditions } from "./weather";
@@ -47,6 +47,7 @@ import {
   type TabId,
   TABLE_RANGES,
   TABLE_STEPS,
+  tableResetOnSwitch,
   type SavedLoadout,
 } from "./storage";
 import { activeLoadout as findActiveLoadout, clearGunOpticNote } from "./loadouts";
@@ -563,8 +564,9 @@ export function FieldProvider({ children }: { children: ReactNode }) {
   const windMph = windN ?? 0;
   const incline = Math.max(-45, Math.min(45, inclineN ?? 0));
   const humidity = humidityN == null ? 50 : Math.max(0, Math.min(100, humidityN));
-  const maxYd = TABLE_RANGES.includes(parseInt(session.maxRange, 10)) ? parseInt(session.maxRange, 10) : 300;
-  const stepYd = TABLE_STEPS.includes(parseInt(session.tableStep, 10)) ? parseInt(session.tableStep, 10) : 25;
+  // Empty (auto) Table options follow the active firearm: 50 yd / 10 yd handgun, 100 yd / 25 yd rimfire, 200 yd / 25 yd rifle.
+  const maxYd = TABLE_RANGES.includes(parseInt(session.maxRange, 10)) ? parseInt(session.maxRange, 10) : defaultTableRangeForGun(gun);
+  const stepYd = TABLE_STEPS.includes(parseInt(session.tableStep, 10)) ? parseInt(session.tableStep, 10) : defaultTableStepForGun(gun);
   const distBasis = session.distBasis === "horizontal" ? "horizontal" : "los";
   const storedQuickYd = parseOptional(session.quickRange);
   const todayGame = settings.gameList === "mine" && safe.myGameIds.length > 0 ? GAME.filter((g) => safe.myGameIds.includes(g.id)) : GAME;
@@ -683,7 +685,8 @@ export function FieldProvider({ children }: { children: ReactNode }) {
     session,
     setSettings: (patch) => setSettingsState((prev) => ({ ...prev, ...patch })),
     setSafe: (patch) => setSafeState((prev) => (typeof patch === "function" ? patch(prev) : { ...prev, ...patch })),
-    setSession: (patch) => setSessionState((prev) => ({ ...prev, ...patch })),
+    setSession: (patch) =>
+      setSessionState((prev) => ({ ...prev, ...tableResetOnSwitch(prev, patch) })),
     noteFor,
     updateNote: (id, patch) =>
       setSafeState((prev) => ({ ...prev, notes: writeGunNote(prev.notes, id, patch) })),

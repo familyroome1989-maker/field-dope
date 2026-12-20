@@ -172,8 +172,20 @@ export function writeGunNote(notes: Record<string, GunNote>, id: string, patch: 
 
 export const DEFAULT_SAFE: SafeData = { ownedIds: [], caliber: null, notes: {}, myGameIds: [], loadData: {}, minExp: {}, hpAccepted: [], customGuns: [], customLoads: [], loadouts: [] };
 
-export const TABLE_RANGES = [100, 200, 300, 500, 600, 800, 1000];
+export const TABLE_RANGES = [50, 100, 200, 300, 500, 600, 800, 1000];
 export const TABLE_STEPS = [10, 25, 50, 100];
+
+/**
+ * A DOPE Card table choice made in Table options stays until the firearm changes or a different saved rig is loaded;
+ * then the card goes back to auto ("") so the new firearm's smart default (50 / 100 / 200 yd) shows.
+ */
+export function tableResetOnSwitch(prev: Pick<Session, "gunId" | "activeLoadoutId">, patch: Partial<Session>): Partial<Session> {
+  if ("maxRange" in patch || "tableStep" in patch) return patch;
+  const gunSwitched = "gunId" in patch && patch.gunId !== prev.gunId;
+  // A loaded saved rig always carries its firearm and ammo; saving the current rig only sets its id and keeps the table choice.
+  const rigLoaded = typeof patch.activeLoadoutId === "string" && patch.activeLoadoutId !== prev.activeLoadoutId && ("gunId" in patch || "loadId" in patch);
+  return gunSwitched || rigLoaded ? { ...patch, maxRange: "", tableStep: "" } : patch;
+}
 
 function sessionShape(gunId: string, loadId: string): Session {
   return {
@@ -190,7 +202,8 @@ function sessionShape(gunId: string, loadId: string): Session {
     temp: gunId ? "59" : "",
     alt: gunId ? "0" : "",
     pressure: gunId ? "29.92" : "",
-    maxRange: "300",
+    // Empty = auto: the DOPE Card uses the active firearm's smart default (50 / 100 / 200 yd).
+    maxRange: "",
     region: "All",
     recommendedOnly: false,
     // Empty: no distance chosen yet, so Hold shows the smart default for the mode and firearm.
@@ -207,7 +220,8 @@ function sessionShape(gunId: string, loadId: string): Session {
     tab: gunId ? "hold" : "rig",
     tool: "table",
     rigView: "setup",
-    tableStep: "25",
+    // Empty = auto: 10 yd rows for handguns, 25 yd rows otherwise.
+    tableStep: "",
     distBasis: "los",
     makerFilter: "All",
     gunSearch: "",
@@ -500,8 +514,8 @@ export function resolveStartupSession(settings: Settings, input: Partial<Session
     temp: str(stored.temp) ?? "59",
     alt: str(stored.alt) ?? "0",
     pressure: str(stored.pressure) ?? "29.92",
-    maxRange: TABLE_RANGES.includes(Number(stored.maxRange)) ? String(Number(stored.maxRange)) : "300",
-    tableStep: TABLE_STEPS.includes(Number(stored.tableStep)) ? String(Number(stored.tableStep)) : "25",
+    maxRange: TABLE_RANGES.includes(Number(stored.maxRange)) ? String(Number(stored.maxRange)) : "",
+    tableStep: TABLE_STEPS.includes(Number(stored.tableStep)) ? String(Number(stored.tableStep)) : "",
     distBasis: stored.distBasis === "horizontal" ? "horizontal" : "los",
     makerFilter: typeof stored.makerFilter === "string" ? stored.makerFilter : "All",
     gunSearch: typeof stored.gunSearch === "string" ? stored.gunSearch : "",

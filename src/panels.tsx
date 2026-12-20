@@ -575,7 +575,7 @@ export function PointBlankLine() {
 
 export function TableTool() {
   const field = useField();
-  const { rows, gun, settings, session } = field;
+  const { rows, gun, settings } = field;
   const [open, setOpen] = useState(false);
   const [full, setFull] = useState(false);
   const [opts, setOpts] = useState(false);
@@ -653,7 +653,7 @@ export function TableTool() {
       </div>
       <div className="table-bar">
         <span className="table-summary">
-          {"Out to " + fmt(displayDist(parseFloat(session.maxRange) || 0, settings.distUnit), 0) + " " + distLabel(settings.distUnit) + " · every " + fmt(displayDist(field.stepYd, settings.distUnit), 0) + " " + distLabel(settings.distUnit)}
+          {"Out to " + fmt(displayDist(field.maxYd, settings.distUnit), 0) + " " + distLabel(settings.distUnit) + " · every " + fmt(displayDist(field.stepYd, settings.distUnit), 0) + " " + distLabel(settings.distUnit)}
         </span>
         <span className="table-bar-actions">
           <button type="button" className="ghost small" aria-expanded={opts} aria-controls="table-options" onClick={() => setOpts((v) => !v)}>{opts ? "Done" : "Table options"}</button>
@@ -666,7 +666,7 @@ export function TableTool() {
           <legend>Table out to ({distLabel(settings.distUnit)})</legend>
           <div className="seg wrap" role="group" aria-label="Table length">
             {TABLE_RANGES.map((r) => (
-              <button key={r} type="button" aria-pressed={session.maxRange === String(r)} onClick={() => field.setSession({ maxRange: String(r) })}>
+              <button key={r} type="button" aria-pressed={field.maxYd === r} onClick={() => field.setSession({ maxRange: String(r) })}>
                 {settings.distUnit === "m" ? Math.round(displayDist(r, "m")) : r}
               </button>
             ))}
@@ -676,7 +676,7 @@ export function TableTool() {
           <legend>Step</legend>
           <div className="seg" role="group" aria-label="Table step">
             {TABLE_STEPS.map((s) => (
-              <button key={s} type="button" aria-pressed={session.tableStep === String(s)} onClick={() => field.setSession({ tableStep: String(s) })}>
+              <button key={s} type="button" aria-pressed={field.stepYd === s} onClick={() => field.setSession({ tableStep: String(s) })}>
                 {settings.distUnit === "m" ? fmt(displayDist(s, "m"), 0) : s}
               </button>
             ))}

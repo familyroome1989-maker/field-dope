@@ -165,8 +165,9 @@ describe("backup restore", () => {
     const odd = parseBackup(JSON.stringify({ kind: "field-dope", settings: { theme: 7, keepAwake: "yes" }, session: { gunId: "f-014", maxRange: "9999", tableStep: "7", temp: 40 } }))!;
     expect(odd.settings.theme).toBe("auto");
     expect(odd.settings.keepAwake).toBe(false);
-    expect(odd.session.maxRange).toBe("300");
-    expect(odd.session.tableStep).toBe("25");
+    // Junk table settings fall back to auto (""), so the DOPE Card uses the firearm's smart default (50 / 100 / 200 yd).
+    expect(odd.session.maxRange).toBe("");
+    expect(odd.session.tableStep).toBe("");
     expect(odd.session.temp).toBe("40");
   });
 });

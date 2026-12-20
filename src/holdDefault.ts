@@ -24,6 +24,21 @@ export function firearmClass(gun: Pick<Gun, "cal" | "barrel" | "gasPistol">): Fi
 }
 
 /** Range-mode berm distance for a firearm class: 100 yd centerfire rifle, 50 yd rimfire, 25 yd handgun. */
+/**
+ * Smart DOPE Card defaults, about twice the firearm's usual zero:
+ * handgun 50 yd out in 10 yd rows, rimfire 100 yd in 25 yd rows, centerfire rifle (incl. straight-wall) 200 yd in 25 yd rows.
+ * No firearm selected yet: 200 yd in 25 yd rows.
+ */
+export function defaultTableRangeForGun(gun: Pick<Gun, "cal" | "barrel" | "gasPistol"> | null | undefined): number {
+  if (!gun) return 200;
+  const c = firearmClass(gun);
+  return c === "handgun" ? 50 : c === "rimfire" ? 100 : 200;
+}
+
+export function defaultTableStepForGun(gun: Pick<Gun, "cal" | "barrel" | "gasPistol"> | null | undefined): number {
+  return gun && firearmClass(gun) === "handgun" ? 10 : 25;
+}
+
 export function rangeDefaultYd(gun: Pick<Gun, "cal" | "barrel" | "gasPistol"> | null): number {
   if (!gun) return 100;
   const c = firearmClass(gun);
