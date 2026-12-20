@@ -17,6 +17,8 @@ import { STABILITY_UNKNOWN_NOTE } from "./ballistics/stability";
 import { BORE_MAX_YD, BORE_MIN_YD, boreDistanceYd, boreSightOffset, type BoreUnit } from "./boreSight";
 import { applyNote, minExpFor, pairBaseMv, pairChrono, pairMoa, pairState, pairTrueMv, selectGun, useField, zeroFor, type SuitRow } from "./model";
 import { isNativeApp, shareNativeCard } from "./native";
+import { boreTargetPdf, pocketCardPdf, readPocketCard } from "./printPdf";
+import { printPdfDocument } from "./printing";
 import { TABLE_RANGES, TABLE_STEPS, type ThemeChoice, newCustomId, sanitizeCustomGuns, sanitizeCustomLoads, emptyNote, exportBackup, parseBackup, readLoadTune, writeLoadTune, type GunNote, type SafeData } from "./storage";
 import { altLabel, displayAlt, displayDist, displayDrop, displayPressure, displayTemp, displayWind, distLabel, dropLabel, parseDrop, parseAlt, parseDist, parsePressure, parseTemp, parseWind, pressureLabel, tempLabel, windLabel } from "./units";
 import { FieldError, loadFieldConditions } from "./weather";
@@ -989,6 +991,7 @@ export function BoreSightAssistant() {
   const [dist, setDist] = useState(metric ? "5" : "15");
   const [unit, setUnit] = useState<BoreUnit>(metric ? "m" : "ft");
   const [printing, setPrinting] = useState(false);
+  const [printNote, setPrintNote] = useState<string | null>(null);
   useEffect(() => {
     if (!printing) return;
     document.body.classList.add("print-bore");
@@ -1046,7 +1049,23 @@ export function BoreSightAssistant() {
               ? "At " + distText + " the bullet is already above the line of sight for your " + zeroText + " zero. Put your bore laser/dot on the top mark, then set your scope crosshair " + offText.replace("-", "") + " directly below it (bottom mark)."
               : "Put your bore laser/dot on the bottom mark, then dial your scope crosshair " + offText + " directly above it (top mark). That gets you on paper for your " + zeroText + " zero."}
           </p>
-          <button type="button" className="ghost reset" onClick={() => setPrinting(true)}>Print / Save PDF 1:1 Bore-Sight Target</button>
+          <button
+            type="button"
+            className="ghost reset"
+            onClick={() => {
+              setPrintNote(null);
+              // iPhone app: window.print() does nothing in WKWebView, so build a 1:1 PDF and open the native print sheet.
+              if (isNativeApp()) {
+                const pdf = boreTargetPdf({ summary, offsetIn: res.offsetIn, below, offText, cm });
+                void printPdfDocument(pdf, "field-dope-bore-sight-target.pdf", "Bore-sight target").then((r) => setPrintNote(r === "failed" ? "Couldn't open Print / Save PDF. Try again." : null));
+                return;
+              }
+              setPrinting(true);
+            }}
+          >
+            Print / Save PDF 1:1 Bore-Sight Target
+          </button>
+          {printNote ? <p className="hint">{printNote}</p> : null}
           {printing ? createPortal(
             <div className="bore-print" aria-hidden="true">
               <h2>Bore-sight target (1:1)</h2>
@@ -1989,7 +2008,24 @@ function PocketModal({ onClose }: { onClose: () => void }) {
         <h2 id="pocket-title">Pocket card</h2>
         <PocketCard labelled={false} />
         <div className="split no-print">
-          <button type="button" className="primary" onClick={() => window.print()}>Print</button>
+          <button
+            type="button"
+            className="primary"
+            onClick={() => {
+              // iPhone app: window.print() does nothing in WKWebView, so build a PDF of the pocket card and open the native print sheet.
+              if (isNativeApp()) {
+                const content = readPocketCard(document.getElementById("pocket-card"));
+                if (content) {
+                  setNote(null);
+                  void printPdfDocument(pocketCardPdf(content), "field-dope-card.pdf", "Field DOPE card").then((r) => setNote(r === "failed" ? "Couldn't open Print. Try Share / AirPrint (iOS) instead." : null));
+                  return;
+                }
+              }
+              window.print();
+            }}
+          >
+            Print
+          </button>
           <button type="button" className="ghost" onClick={() => void share()}>Share / AirPrint (iOS)</button>
         </div>
         <button type="button" className="ghost reset no-print" onClick={() => void saveImage()}>Save Image (PNG)</button>
