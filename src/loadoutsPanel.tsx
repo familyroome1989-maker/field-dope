@@ -304,7 +304,8 @@ export function ActiveSavedRigCard({ notices }: { notices?: ReactNode }) {
  * Switch rig: pick another saved rig from My Safe, or build a new rig from scratch in the full firearm catalog.
  * Picking a saved rig loads it as the Active Saved Rig. Build a new rig clears the active saved rig, firearm, ammo,
  * and the working optic (saved rigs in My Safe, saved muzzle velocity, and plain notes stay) and opens
- * Rig > Firearm on Full Firearm Library. Use selected rig returns to the loaded rig unchanged.
+ * Rig > Firearm on Full Firearm Library. Tapping a saved rig loads it and closes the picker in one tap.
+ * Cancel returns to the loaded rig unchanged.
  */
 export function SwitchRigPicker({ currentId, onDone }: { currentId: string; onDone: () => void }) {
   const field = useField();
@@ -326,6 +327,8 @@ export function SwitchRigPicker({ currentId, onDone }: { currentId: string; onDo
     }
     field.setSafe(res.safe);
     field.setSession({ ...res.session, tab: "rig", rigView: "setup", gunSearch: "", loadSearch: "" });
+    // One tap loads the rig and closes the picker.
+    onDone();
   };
   const buildNew = () => {
     if (locked) return;
@@ -333,6 +336,7 @@ export function SwitchRigPicker({ currentId, onDone }: { currentId: string; onDo
     field.clearAll();
     field.setSettings({ firearmList: "library" });
     field.setSession({ tab: "rig", rigView: "setup" });
+    onDone();
   };
 
   return (
@@ -382,7 +386,7 @@ export function SwitchRigPicker({ currentId, onDone }: { currentId: string; onDo
         </div>
       )}
       <button type="button" className="ghost switch-rig-keep" onClick={onDone}>
-        Use selected rig
+        Cancel
       </button>
       {notice ? <p className="rule std" role="alert">{notice}</p> : null}
     </section>

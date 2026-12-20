@@ -62,7 +62,7 @@ describe("Switch rig offers saved rigs and Build a new rig", () => {
     expect(card).not.toMatch(/switchRig[\s\S]{0,80}rigView: "safe"/);
   });
 
-  it("lists every valid saved rig in My Safe, marks the current one, and shows Build a new rig and Use selected rig", () => {
+  it("lists every valid saved rig in My Safe, marks the current one, and shows Build a new rig and Cancel", () => {
     const { safe, session, ids } = rigsSafe();
     seed(safe, { ...session, tab: "rig", rigView: "setup" }, { appMode: "range" });
     const html = render(createElement(SwitchRigPicker, { currentId: ids[0], onDone: () => {} }));
@@ -72,14 +72,15 @@ describe("Switch rig offers saved rigs and Build a new rig", () => {
     for (const name of ["Rig 1", "Rig 2", "Rig 3"]) expect(html).toContain(name);
     expect(html).toContain(">Current</span>");
     expect(html).toMatch(/<button type="button" class="primary switch-rig-new">Build a new rig<\/button>/);
-    expect(html).toContain(">Use selected rig</button>");
+    expect(html).toContain(">Cancel</button>");
+    expect(html).not.toContain("Use selected rig");
   });
 
   it("still offers Build a new rig when the only saved rig was deleted or none are valid", () => {
     seed({ ...DEFAULT_SAFE }, { tab: "rig", rigView: "setup" });
     const html = render(createElement(SwitchRigPicker, { currentId: "none", onDone: () => {} }));
     expect(html).toContain("Build a new rig");
-    expect(html).toContain("Use selected rig");
+    expect(html).toContain(">Cancel</button>");
   });
 
   it("hides saved rigs whose firearm and ammo pair is hard-blocked", () => {
@@ -118,6 +119,16 @@ describe("Switch rig offers saved rigs and Build a new rig", () => {
     expect(app.match(/Build a new rig/g)?.length).toBe(2);
     expect(app).not.toContain("Build a manual setup");
     expect(app).not.toContain("Manual setup on Rig &gt; Firearm");
+  });
+
+  it("loads a tapped saved rig and closes the picker in one tap, and closes after Build a new rig; Cancel keeps the current rig", () => {
+    const load = pickerSrc.slice(pickerSrc.indexOf("const loadRig ="), pickerSrc.indexOf("const buildNew ="));
+    expect(load).toMatch(/field\.setSafe\(res\.safe\);\s*field\.setSession\(\{ \.\.\.res\.session, tab: "rig", rigView: "setup", gunSearch: "", loadSearch: "" \}\);\s*(\/\/[^\n]*\n\s*)?onDone\(\);\s*\};/);
+    const build = pickerSrc.slice(pickerSrc.indexOf("const buildNew ="), pickerSrc.indexOf("return ("));
+    expect(build).toMatch(/field\.setSession\(\{ tab: "rig", rigView: "setup" \}\);\s*onDone\(\);\s*\};/);
+    expect(pickerSrc).toMatch(/<button type="button" className="ghost switch-rig-keep" onClick=\{onDone\}>\s*Cancel\s*<\/button>/);
+    const card = panel.slice(panel.indexOf("export function ActiveSavedRigCard"), panel.indexOf("export function SwitchRigPicker"));
+    expect(card).toContain("onDone={() => setSwitching(false)}");
   });
 
   it("keeps the Active Saved Rig card actions", () => {
