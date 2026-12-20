@@ -2575,3 +2575,12 @@ strong.rig-diff {
 .backups-box {
   margin-top: 8px;
 }
+
+/* v1.5: Sight-in tab order is Bore-sighting (collapsed), Sight-in, True your speed */
+details.bore-card { padding-top: 8px; padding-bottom: 8px; }
+details.bore-card > summary { min-height: 44px; gap: 10px; }
+details.bore-card .bore-summary-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+details.bore-card .bore-summary-text h2 { margin: 0; }
+details.bore-card .bore-summary-text .hint { margin: 0; }
+details.bore-card[open] { padding-bottom: 14px; }
+details.bore-card[open] > summary { margin-bottom: 6px; }
