@@ -3,6 +3,7 @@ import { fmt, muzzleEnergy, nearZeroYd, relativeWindFrom, turretClicks } from ".
 import { isTargetOnlyLoad } from "./ballistics/expansion";
 import { ethicalMaxText, minEthicalEnergy, todayWarning } from "./ballistics/suitability";
 import { useField, type CardView, type RigView } from "./model";
+import { firearmClass, holdDistancePresets } from "./holdDefault";
 import { LoadoutChip, requestSwitchRigOpen } from "./loadoutsPanel";
 import { effectiveOpticKind } from "./scopes";
 import {
@@ -270,7 +271,8 @@ function DistanceHero() {
   const field = useField();
   const { settings, quickYd } = field;
   const unit = settings.distUnit;
-  const lo = unit === "m" ? 10 : 25;
+  // Handguns can use the 10 yd preset, so their tape starts at 10 yd.
+  const lo = unit === "m" || (field.gun && firearmClass(field.gun) === "handgun") ? 10 : 25;
   const hi = unit === "m" ? 900 : 1000;
   const shown = Math.round(displayDist(quickYd, unit));
   const [draft, setDraft] = useState<string | null>(null);
@@ -300,7 +302,8 @@ function DistanceHero() {
   };
   const labels: number[] = [];
   for (let v = Math.ceil((shown - 160) / 50) * 50; v <= shown + 160; v += 50) if (v >= 0) labels.push(v);
-  const presets = [100, 200, 300, 400, 500];
+  // Presets follow the firearm class (same classes as the smart DOPE Card defaults).
+  const presets = holdDistancePresets(field.gun);
 
   return (
     <section className="dist-hero" aria-label="Distance">
@@ -427,9 +430,9 @@ function HoldSolution() {
 
   return (
     <>
-      <StandardConditionsBanner />
+      {/* Only real alerts stay above the distance, so the Elevation and Wind holds sit above the fold. */}
       {todayWarn ? <p className="rule std" role="alert">{todayWarn}</p> : null}
-      {hunting ? <ExpansionNote impactFps={p.v} atYd={quickYd} /> : null}
+      {hunting ? <ExpansionNote impactFps={p.v} atYd={quickYd} part="alert" /> : null}
       <DistanceHero />
       <article className="hold-card elev" aria-label={"Elevation " + elevDir + " " + fmt(Math.abs(elev), 1) + " " + settings.adjUnit}>
         <div className="hold-top">
@@ -478,11 +481,13 @@ function HoldSolution() {
           <div className="stat"><b>{fmt(displayDrop(dropIn, settings.distUnit), 1)}</b><span>drop {dropLabel(settings.distUnit)}</span></div>
         )}
       </div>
+      {hunting ? <ExpansionNote impactFps={p.v} atYd={quickYd} part="info" /> : null}
+      <StandardConditionsBanner />
+      {field.usingStandardConditions ? null : <ConditionsPills />}
       <section className="card" aria-labelledby="reticle-heading">
         <h2 id="reticle-heading">Reticle</h2>
         <ReticleTool showDistance={false} />
       </section>
-      {field.usingStandardConditions ? null : <ConditionsPills />}
       <p className="stat-sub">
         Drop {fmt(displayDrop(dropIn, settings.distUnit), 1)} {dropLabel(settings.distUnit)} · Drift {fmt(displayDrop(driftIn, settings.distUnit), 1)} {dropLabel(settings.distUnit)} · {field.drift}
       </p>
@@ -505,7 +510,21 @@ function HoldSolution() {
             <>
               <OutOfRegionNotice selectedRegion={field.session.region} animalName={field.targetGame.name} animalRegion={field.targetGame.region} />
               <p className="summary">{todayText}</p>
-              {todayMaxText ? <p className="hint ethical-max">{todayMaxText}</p> : null}
+              {todayMaxText ? (
+                todayRow?.ethical && todayRow.ethical.maxYd > 0 && !todayRow.verdict.startsWith("Not") && !todayRow.verdict.startsWith("Uns") ? (
+                  <button
+                    type="button"
+                    className="hint ethical-max ethical-max-jump"
+                    aria-label={todayMaxText + ". Tap to set the Hold distance to the max ethical distance."}
+                    onClick={() => field.setSession({ quickRange: String(todayRow.ethical!.maxYd) })}
+                  >
+                    <span>{todayMaxText}</span>
+                    <span className="ethical-max-cta">Tap to go there</span>
+                  </button>
+                ) : (
+                  <p className="hint ethical-max">{todayMaxText}</p>
+                )
+              ) : null}
               <AlternateRigCard />
             </>
           ) : null}

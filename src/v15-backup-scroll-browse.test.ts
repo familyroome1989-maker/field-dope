@@ -94,7 +94,7 @@ describe("Game tab: other game collapses once today's animal is picked", () => {
   const pair = { gunId: "f-014", loadId: "a-029" };
   const renderGame = (initialSearch = "") =>
     renderToStaticMarkup(createElement(FieldProvider, null, createElement(SheetProvider, null, createElement(GamePanel as (p: { initialSearch?: string }) => React.ReactElement, { initialSearch }))));
-  const cardNames = (html: string) => [...html.matchAll(/<article class="species [^"]*"><div class="species-top"><strong>([^<]+)<\/strong>/g)].map((m) => m[1]);
+  const cardNames = (html: string) => [...html.matchAll(/<(?:article|button)[^>]*class="species [^"]*"[^>]*><div class="species-top"><strong>([^<]+)<\/strong>/g)].map((m) => m[1]);
 
   it("with today's animal picked and no search, the other game sits in a collapsed + section", () => {
     seed({}, { ...pair, region: "North America", targetGameId: deer.id });

@@ -19,26 +19,18 @@ export function OpticDefaultsNotice() {
     [field.gun, note, field.activeLoadout, field.settings.distUnit],
   );
   if (!check.usingDefaults || !field.gun) return null;
+  const detail = check.items.join(", ");
   return (
-    <div className="banner info optic-defaults-banner" role="status">
-      <strong>Using default optic values:</strong> {check.items.join(", ")}. DOPE may be inaccurate until you enter your actual sight height, zero, and optic specs in{" "}
-      <button
-        type="button"
-        className="link-btn"
-        onClick={() => field.setSession({ tab: "rig", rigView: "setup" })}
-      >
-        Rig &gt; Firearm
-      </button>{" "}
-      or{" "}
-      <button
-        type="button"
-        className="link-btn"
-        onClick={() => field.setSession({ tab: "rig", rigView: "safe" })}
-      >
-        My Safe
-      </button>
-      .
-    </div>
+    <button
+      type="button"
+      className="optic-defaults-chip"
+      title={"Using default optic values: " + detail + ". DOPE may be inaccurate until you enter your actual sight height, zero, and optic specs."}
+      aria-label={"Using default optic values: " + detail + ". Tap to edit in Rig > Firearm."}
+      onClick={() => field.setSession({ tab: "rig", rigView: "setup" })}
+    >
+      <span className="optic-defaults-chip-text">{"Default optic specs: " + detail}</span>
+      <span className="optic-defaults-chip-edit">Edit</span>
+    </button>
   );
 }
 

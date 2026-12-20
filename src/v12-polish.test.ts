@@ -36,7 +36,7 @@ describe("v1.2 polish: Red-night controls", () => {
 });
 
 describe("v1.2 polish: Card table comes first", () => {
-  it("puts the table above the options row, and the options in a closed panel", () => {
+  it("puts the options row above the table so long tables don't bury it, and the options in a closed panel", () => {
     const src = readFileSync("src/panels.tsx", "utf8");
     const a = src.indexOf("export function TableTool() {");
     const b = src.indexOf("export function CompareTool(");
@@ -45,7 +45,7 @@ describe("v1.2 polish: Card table comes first", () => {
     const bar = t.indexOf('className="table-bar"');
     const opts = t.indexOf('id="table-options"');
     expect(table).toBeGreaterThan(0);
-    expect(bar).toBeGreaterThan(table);
+    expect(bar).toBeLessThan(table);
     expect(opts).toBeGreaterThan(bar);
     expect(t).toContain("const [opts, setOpts] = useState(false);");
     expect(t).toContain("{opts ? (");

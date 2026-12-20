@@ -81,7 +81,7 @@ describe("Metric max distances are floored so the displayed max never passes the
   it("the metric default optic notice uses cm and m", () => {
     seed(DEFAULT_SAFE, { gunId: XPR, loadId: POWER_SHOK_350, tab: "hold", quickRange: "80" }, { distUnit: "m" });
     const t = text(render(createElement(HoldPanel)));
-    expect(t).toContain("Using default optic values:");
+    expect(t).toContain("Default optic specs:");
     expect(t).toContain("sight height (3.8 cm)");
     expect(t).not.toContain("sight height (1.5 in)");
     expect(activeOpticDefaults(gun(XPR), emptyNote(), null, "m").items.join(", ")).toContain("zero (" + Math.round(gun(XPR).zero * 0.9144) + " m)");

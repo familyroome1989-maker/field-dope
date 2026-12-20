@@ -23,6 +23,14 @@ export function firearmClass(gun: Pick<Gun, "cal" | "barrel" | "gasPistol">): Fi
   return "centerfire";
 }
 
+/** Hold distance preset chips by firearm class (display units: yards, or meters in Metric). */
+export function holdDistancePresets(gun: Pick<Gun, "cal" | "barrel" | "gasPistol"> | null | undefined): number[] {
+  const c = gun ? firearmClass(gun) : "centerfire";
+  if (c === "handgun") return [10, 25, 50, 75, 100];
+  if (c === "rimfire") return [25, 50, 75, 100, 150];
+  return [100, 200, 300, 400, 500];
+}
+
 /** Range-mode berm distance for a firearm class: 100 yd centerfire rifle, 50 yd rimfire, 25 yd handgun. */
 /**
  * Smart DOPE Card defaults, about twice the firearm's usual zero:

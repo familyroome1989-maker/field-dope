@@ -175,6 +175,11 @@ export function SetupPanel() {
         {!gun ? "Choose a firearm to see compatible loads." : ammoBlocked ? "No ammo in the current caliber filter." : filterLoads(loads, session.loadSearch).length + " of " + loads.length + " compatible loads shown"}
       </p>
       <PairNotice />
+      {gun && load && field.dopeOk ? (
+        <button type="button" className="ghost small setup-go-hold" onClick={() => field.setSession({ tab: "hold" })}>
+          Go to Hold
+        </button>
+      ) : null}
       {field.twistUnchecked ? <p className="hint" role="note">{STABILITY_UNKNOWN_NOTE}</p> : null}
       {gun ? (
         <div className={gun.std ? "rule std" : "rule modern"} role="note">
@@ -186,9 +191,11 @@ export function SetupPanel() {
         const note = field.noteFor(gun.id);
         const opticKind = effectiveOpticKind(note);
         const defaultSh = defaultSightHeightIn(gun, opticKind);
-        // Before a scope is chosen, default turret unit/click cleanly to MOA / 0.25 so it does not flash MIL / 0.1 first.
-        const shownTurretUnit = note.turretUnit || (note.scopeId ? gun.unit : "MOA");
-        const shownDefaultClick = note.scopeId ? gun.click : shownTurretUnit === "MIL" ? 0.1 : 0.25;
+        // Before a scope is chosen, show the firearm's own turret unit and click, which is what the solver uses
+        // (applyNote falls back to gun.unit / gun.click), e.g. 0.125 MOA, 0.1 MIL, or 1.0 MOA on a handgun.
+        const rawGun = field.allGuns.find((g) => g.id === gun.id) ?? gun;
+        const shownTurretUnit = note.turretUnit === "MOA" || note.turretUnit === "MIL" ? note.turretUnit : rawGun.unit;
+        const shownDefaultClick = rawGun.click;
         return (
           <div className="setup-optic-box">
             <h3 className="section-head">3. Optic &amp; zero</h3>
@@ -516,7 +523,11 @@ export function ChartTool() {
 }
 
 /** Expansion verdict at the impact speed. Never promises expansion. */
-export function ExpansionNote({ impactFps, atYd }: { impactFps: number; atYd?: number }) {
+/**
+ * part "alert": render only the marginal / not-expected cautions (pinned above the Hold distance).
+ * part "info": render only the non-warning notes (within range, not applicable, small game not required), shown lower on Hold.
+ */
+export function ExpansionNote({ impactFps, atYd, part = "all" }: { impactFps: number; atYd?: number; part?: "all" | "alert" | "info" }) {
   const field = useField();
   const info = field.expInfo;
   const du = field.settings.distUnit;
@@ -530,8 +541,12 @@ export function ExpansionNote({ impactFps, atYd }: { impactFps: number; atYd?: n
   const today = field.settings.appMode === "hunting" ? field.targetGame : null;
   const todaySp = today ? SPECIES_ROWS.find((r) => r[0] === today.name) : undefined;
   if (today && todaySp && todaySp[3] === 0 && b.band !== "na") {
+    if (part === "alert") return null;
     return <p className="hint"><strong>Expansion:</strong> not required for {today.name}.</p>;
   }
+  const alert = b.band === "notExpected" || b.band === "marginal";
+  if (part === "alert" && !alert) return null;
+  if (part === "info" && alert) return null;
   if (b.band === "na") return <p className="hint"><strong>Expansion:</strong> not an expanding bullet, so expansion does not apply.</p>;
   const limit = field.minExp && field.minExp.fps > 0 ? (Number.isFinite(field.expLimitYd) ? " Expansion limit about " + fmt(displayMaxDist(field.expLimitYd, du), 0) + " " + distLabel(du) + "." : " Above the expansion speed for the whole table.") : "";
   const who = info.estimate ? "conservative estimate (no maker figure)" : "maker's minimum";
@@ -597,6 +612,57 @@ export function TableTool() {
   const beyond = (row: DopeRow) => settings.appMode === "hunting" && shadeFps > 0 && row.velocity < shadeFps;
   return (
     <div>
+      <div className="table-bar table-bar-top">
+        <span className="table-summary">
+          {"Out to " + fmt(displayDist(field.maxYd, settings.distUnit), 0) + " " + distLabel(settings.distUnit) + " · every " + fmt(displayDist(field.stepYd, settings.distUnit), 0) + " " + distLabel(settings.distUnit)}
+        </span>
+        <span className="table-bar-actions">
+          <button type="button" className="ghost small" aria-expanded={opts} aria-controls="table-options" onClick={() => setOpts((v) => !v)}>{opts ? "Done" : "Table options"}</button>
+          <button type="button" className="ghost small" aria-pressed={full} onClick={() => setFull((v) => !v)}>{full ? "Fewer columns" : "All columns"}</button>
+        </span>
+      </div>
+      {opts ? (
+        <div className="table-options" id="table-options">
+        <fieldset className="choice">
+          <legend>Table out to ({distLabel(settings.distUnit)})</legend>
+          <div className="seg wrap" role="group" aria-label="Table length">
+            {TABLE_RANGES.map((r) => (
+              <button key={r} type="button" aria-pressed={field.maxYd === r} onClick={() => field.setSession({ maxRange: String(r) })}>
+                {settings.distUnit === "m" ? Math.round(displayDist(r, "m")) : r}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+        <fieldset className="choice">
+          <legend>Step</legend>
+          <div className="seg" role="group" aria-label="Table step">
+            {TABLE_STEPS.map((s) => (
+              <button key={s} type="button" aria-pressed={field.stepYd === s} onClick={() => field.setSession({ tableStep: String(s) })}>
+                {settings.distUnit === "m" ? fmt(displayDist(s, "m"), 0) : s}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+        <BasisToggle />
+        <div className="split">
+          <button type="button" className="ghost" onClick={() => setOpen(true)}>
+            Print / Save PDF
+          </button>
+          <button
+            type="button"
+            className="ghost"
+            onClick={() => {
+              const csv = dopeCsv({ ...field, openSights: isOpenSights });
+              void shareText(csv, "field-dope-table.csv", "text/csv").then((r) => setNote(r === "copied" ? "Copied the table as CSV." : r === "failed" ? "Couldn't export. Try Print / Save PDF." : null));
+            }}
+          >
+            Export CSV
+          </button>
+        </div>
+        {note ? <p className="hint">{note}</p> : null}
+        {open ? <PocketModal onClose={() => setOpen(false)} /> : null}
+        </div>
+      ) : null}
       {!full ? (
         <div className="table-scroll compact-table">
           <table>
@@ -662,57 +728,6 @@ export function TableTool() {
           </tbody>
         </table>
       </div>
-      <div className="table-bar">
-        <span className="table-summary">
-          {"Out to " + fmt(displayDist(field.maxYd, settings.distUnit), 0) + " " + distLabel(settings.distUnit) + " · every " + fmt(displayDist(field.stepYd, settings.distUnit), 0) + " " + distLabel(settings.distUnit)}
-        </span>
-        <span className="table-bar-actions">
-          <button type="button" className="ghost small" aria-expanded={opts} aria-controls="table-options" onClick={() => setOpts((v) => !v)}>{opts ? "Done" : "Table options"}</button>
-          <button type="button" className="ghost small" aria-pressed={full} onClick={() => setFull((v) => !v)}>{full ? "Fewer columns" : "All columns"}</button>
-        </span>
-      </div>
-      {opts ? (
-        <div className="table-options" id="table-options">
-        <fieldset className="choice">
-          <legend>Table out to ({distLabel(settings.distUnit)})</legend>
-          <div className="seg wrap" role="group" aria-label="Table length">
-            {TABLE_RANGES.map((r) => (
-              <button key={r} type="button" aria-pressed={field.maxYd === r} onClick={() => field.setSession({ maxRange: String(r) })}>
-                {settings.distUnit === "m" ? Math.round(displayDist(r, "m")) : r}
-              </button>
-            ))}
-          </div>
-        </fieldset>
-        <fieldset className="choice">
-          <legend>Step</legend>
-          <div className="seg" role="group" aria-label="Table step">
-            {TABLE_STEPS.map((s) => (
-              <button key={s} type="button" aria-pressed={field.stepYd === s} onClick={() => field.setSession({ tableStep: String(s) })}>
-                {settings.distUnit === "m" ? fmt(displayDist(s, "m"), 0) : s}
-              </button>
-            ))}
-          </div>
-        </fieldset>
-        <BasisToggle />
-        <div className="split">
-          <button type="button" className="ghost" onClick={() => setOpen(true)}>
-            Print / Save PDF
-          </button>
-          <button
-            type="button"
-            className="ghost"
-            onClick={() => {
-              const csv = dopeCsv({ ...field, openSights: isOpenSights });
-              void shareText(csv, "field-dope-table.csv", "text/csv").then((r) => setNote(r === "copied" ? "Copied the table as CSV." : r === "failed" ? "Couldn't export. Try Print / Save PDF." : null));
-            }}
-          >
-            Export CSV
-          </button>
-        </div>
-        {note ? <p className="hint">{note}</p> : null}
-        {open ? <PocketModal onClose={() => setOpen(false)} /> : null}
-        </div>
-      ) : null}
       {settings.appMode === "hunting" && field.minExp && field.minExp.fps > 0 ? <p className="hint"><strong>Expansion limit {Number.isFinite(field.expLimitYd) ? "about " + fmt(displayMaxDist(field.expLimitYd, settings.distUnit), 0) + " " + distLabel(settings.distUnit) : "beyond the table"}.</strong> Shaded rows are below {fmt(shadeFps, 0)} fps, {field.minExp.user && field.expInfo && field.minExp.fps > field.expInfo.appMin ? "the minimum expansion speed you set" : field.expInfo?.estimate ? "a conservative estimate plus a safety margin (no maker figure)" : "the bullet maker's minimum plus a safety margin"}.</p> : null}
       <p className="hint">{dopeLegend({ distUnit: settings.distUnit, adjUnit: settings.adjUnit, click: gun.click, turretUnit: gun.unit, energy: true, shaded: settings.appMode === "hunting" && field.minExp != null && field.minExp.fps > 0, openSights: isOpenSights })}</p>
     </div>
@@ -974,7 +989,9 @@ export function SightTool() {
   const horizontal = parseDrop(Math.abs(parseFloat(session.sightRight) || 0), settings.distUnit);
   // No click advice until all three fields are filled in (they start blank, with gray examples only).
   const filled = (v: string) => v.trim() !== "" && Number.isFinite(parseFloat(v));
-  const sightReady = filled(session.sightRange) && parseFloat(session.sightRange) > 0 && filled(session.sightLow) && filled(session.sightRight);
+  // A blank offset counts as 0 once the group distance and at least one offset (vertical or horizontal) are entered,
+  // so a single-axis miss does not need a typed 0 on the other axis.
+  const sightReady = filled(session.sightRange) && parseFloat(session.sightRange) > 0 && (filled(session.sightLow) || filled(session.sightRight));
   const cm = dropLabel(settings.distUnit) === "cm";
   const nextSight = guidedSight(settings.guidedHighlights, true, session.sightRange, session.sightLow, session.sightRight);
   const up = sightCorrection(session.sightVert, vertical, rangeYd, gun.click, gun.unit);
@@ -1000,7 +1017,7 @@ export function SightTool() {
         placeholder="e.g. 100"
       />
       </div>
-      <div className="split">
+      <div className="split sight-offset-row">
         <label className={nextSight === "sight-vertical" ? "field guided-next" : "field"}>
           <span>Vertical offset ({dropLabel(settings.distUnit)})</span>
           <InputRow label="vertical miss" show={session.sightLow !== ""} onClear={() => field.setSession({ sightLow: "" })}><input inputMode="decimal" value={session.sightLow} placeholder={cm ? "e.g. 6" : "e.g. 2.5"} onChange={(e) => field.setSession({ sightLow: e.target.value.replace("-", "") })} /></InputRow>
@@ -1010,7 +1027,7 @@ export function SightTool() {
           <button type="button" aria-pressed={session.sightVert === "low"} onClick={() => field.setSession({ sightVert: "low" })}>Low</button>
         </div>
       </div>
-      <div className="split">
+      <div className="split sight-offset-row">
         <label className={nextSight === "sight-horizontal" ? "field guided-next" : "field"}>
           <span>Horizontal offset ({dropLabel(settings.distUnit)})</span>
           <InputRow label="horizontal miss" show={session.sightRight !== ""} onClear={() => field.setSession({ sightRight: "" })}><input inputMode="decimal" value={session.sightRight} placeholder={cm ? "e.g. 2.5" : "e.g. 1"} onChange={(e) => field.setSession({ sightRight: e.target.value.replace("-", "") })} /></InputRow>
@@ -1020,7 +1037,7 @@ export function SightTool() {
           <button type="button" aria-pressed={session.sightHoriz === "left"} onClick={() => field.setSession({ sightHoriz: "left" })}>Left</button>
         </div>
       </div>
-      {!sightReady ? <p className="hint">{isOpenSights ? "Fill in the group distance and both offsets to see your sight adjustment." : "Fill in the group distance and both offsets to see your clicks."}</p> : isOpenSights ? (
+      {!sightReady ? <p className="hint">{isOpenSights ? "Fill in the group distance and at least one offset to see your sight adjustment." : "Fill in the group distance and at least one offset to see your clicks."} A blank offset counts as 0.</p> : isOpenSights ? (
       <div className="open-sight-adjust">
         <div className="hero-holds">
           <article>
@@ -1268,21 +1285,26 @@ export function GamePanel({ initialSearch = "" }: { initialSearch?: string } = {
   const collapseOthers = Boolean(field.targetGame) && !searching;
   const otherCards = field.targetGame ? scoped.filter((r) => r.name !== field.targetGame!.name) : scoped;
 
-  // The Region / Recommended only filters, ethical matches, verdict counts, and game cards render the same
+  // Region sits above the other-game list (and above the collapsed "Browse other game" section) so hunters can
+  // switch regions without expanding the list.
+  const regionSelect = (
+    <label className="field game-region-field">
+      <span>Region</span>
+      <InputRow label="region" show={session.region !== "All"} onClear={() => field.setSession({ region: "All" })}>
+        <select value={session.region} onChange={(e) => field.setSession({ region: e.target.value })}>
+          {["All", "North America", "Europe / Asia / Exotic", "Africa — Plains Game", "Africa — Dangerous Game"].map((region) => (
+            <option key={region}>{region}</option>
+          ))}
+        </select>
+      </InputRow>
+    </label>
+  );
+
+  // The Recommended only filter, ethical matches, verdict counts, and game cards render the same
   // whether the other-game list is open or tucked inside the collapsed "Browse other game" section.
   const otherGameBody = (
     <>
-      <div className="split filters">
-        <label className="field">
-          <span>Region</span>
-          <InputRow label="region" show={session.region !== "All"} onClear={() => field.setSession({ region: "All" })}>
-            <select value={session.region} onChange={(e) => field.setSession({ region: e.target.value })}>
-              {["All", "North America", "Europe / Asia / Exotic", "Africa — Plains Game", "Africa — Dangerous Game"].map((region) => (
-                <option key={region}>{region}</option>
-              ))}
-            </select>
-          </InputRow>
-        </label>
+      <div className="split filters game-filter-row">
         <label className="switch">
           <input type="checkbox" checked={session.recommendedOnly} onChange={(e) => field.setSession({ recommendedOnly: e.target.checked })} />
           <span>Recommended only</span>
@@ -1312,18 +1334,29 @@ export function GamePanel({ initialSearch = "" }: { initialSearch?: string } = {
       ) : null}
 
       <div className="game-cards">
-        {otherCards.map((row) => (
-          <article key={row.name} className={"species " + verdictTone(row.verdict)}>
-            <div className="species-top">
-              <strong>{row.name}</strong>
-              <span className={"pill " + verdictTone(row.verdict)}>{row.verdict}</span>
-            </div>
-            <p>
-              {row.region} · {formatSpeciesRange(row, field.settings.distUnit)} · {vitalZoneLabel(row.name)}
-            </p>
-            <p>{speciesDetail(row)}</p>
-          </article>
-        ))}
+        {otherCards.map((row) => {
+          const species = GAME.find((g) => g.name === row.name);
+          const body = (
+            <>
+              <div className="species-top">
+                <strong>{row.name}</strong>
+                <span className={"pill " + verdictTone(row.verdict)}>{row.verdict}</span>
+              </div>
+              <p>
+                {row.region} · {formatSpeciesRange(row, field.settings.distUnit)} · {vitalZoneLabel(row.name)}
+              </p>
+              <p>{speciesDetail(row)}</p>
+            </>
+          );
+          // Tapping a species card makes it today's animal.
+          return species ? (
+            <button key={row.name} type="button" className={"species game-card-pick " + verdictTone(row.verdict)} aria-label={"Hunt " + row.name + " today"} aria-pressed={field.targetGame?.id === species.id} onClick={() => pickToday(species.id)}>
+              {body}
+            </button>
+          ) : (
+            <article key={row.name} className={"species " + verdictTone(row.verdict)}>{body}</article>
+          );
+        })}
         {searching && otherCards.length === 0 && matches.inRegion.length > 0 ? (
           <p className="hint">No matching game is rated here with the current filters.</p>
         ) : null}
@@ -1383,6 +1416,8 @@ export function GamePanel({ initialSearch = "" }: { initialSearch?: string } = {
           <AlternateRigCard />
         </div>
       ) : null}
+
+      {regionSelect}
 
       {collapseOthers ? (
         <details className="safe-secondary browse-other-game">
@@ -1799,7 +1834,7 @@ function BackupsSection() {
             Export backup
           </button>
         ) : null}
-        <label className="primary file-button">
+        <label className={(hasSafeBackupData(field.safe) ? "ghost" : "primary") + " file-button"}>
           Import backup
           <input
             type="file"
@@ -2487,6 +2522,21 @@ export function TruingTool() {
       <h3>Truing</h3>
       <p className="hint">Shoot at a known distance past your zero, then enter what it really took. The app adjusts this firearm and load's muzzle speed (stored as a 59°F value) to match. About 1.5 times your zero is a good start, and farther past your zero gives a cleaner speed read.</p>
       <MeasureField label={"Known distance (" + distLabel(settings.distUnit) + ")"} internal={session.trueRange} digits={0} toDisplay={(n) => displayDist(n, settings.distUnit)} toInternal={(n) => parseDist(n, settings.distUnit)} onCommit={(trueRange) => field.setSession({ trueRange })} disabled={settings.lockFirearm} placeholder={"e.g. " + suggested} />
+      {(() => {
+        // Model prediction at the known distance, so a wrong unit or typo shows up before truing.
+        if (!(rangeYd > 0) || !field.card || !field.dopeOk) return null;
+        const pred = holdAt(field, rangeYd);
+        if (!pred) return null;
+        const at = fmt(displayDist(rangeYd, settings.distUnit), 0) + " " + distLabel(settings.distUnit);
+        const drop = fmt(displayDrop(Math.abs(pred.dropIn), settings.distUnit), 1) + " " + dropLabel(settings.distUnit);
+        const dir = Math.abs(pred.elev) < 0.005 ? "on zero" : pred.elev > 0 ? "come-up" : "hold-under";
+        return (
+          <p className="hint truing-prediction" role="status">
+            {"Model predicts at " + at + ": " + fmt(Math.abs(pred.elev), 2) + " " + settings.adjUnit + (dir === "on zero" ? " (on zero)" : " " + dir) + " · drop " + (pred.dropIn < 0 ? "-" : "") + drop + "."}
+            {rangeYd <= field.zeroYd ? " Truing needs a distance past your zero." : ""}
+          </p>
+        );
+      })()}
       <div className="seg two truing-kind" role="group" aria-label="What you measured">
         <button type="button" aria-pressed={session.trueKind === "angle"} onClick={() => field.setSession({ trueKind: "angle" })}>Come-up ({settings.adjUnit})</button>
         <button type="button" aria-pressed={session.trueKind === "drop"} onClick={() => field.setSession({ trueKind: "drop" })}>Drop ({dropLabel(settings.distUnit)})</button>

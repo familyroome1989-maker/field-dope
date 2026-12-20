@@ -35,7 +35,7 @@ const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/&#x27;/g, 
 const pair = { gunId: "f-014", loadId: "a-029" };
 const deer = GAME.find((g) => g.name === "Whitetail Deer")!;
 const moose = GAME.find((g) => g.name === "Moose")!;
-const cardNames = (html: string) => [...html.matchAll(/<article class="species [^"]*"><div class="species-top"><strong>([^<]+)<\/strong>/g)].map((m) => m[1]);
+const cardNames = (html: string) => [...html.matchAll(/<(?:article|button)[^>]*class="species [^"]*"[^>]*><div class="species-top"><strong>([^<]+)<\/strong>/g)].map((m) => m[1]);
 const quickNames = (html: string) => [...html.matchAll(/class="chip game-quick-pick-btn[^"]*"[^>]*>([^<]+)<\/button>/g)].map((m) => m[1]);
 
 describe("Game tab: live Search game and no duplicate My Game list", () => {

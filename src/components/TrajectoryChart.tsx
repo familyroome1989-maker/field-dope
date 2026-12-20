@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { ChartPoint } from "../ballistics/solver";
-import { displayDist } from "../units";
+import { displayDist, displayDrop, dropLabel } from "../units";
 
 type Props = {
   points: ChartPoint[];
@@ -49,8 +49,8 @@ export function TrajectoryChart({ points, floor, ceiling, zeroYd, maxYd, vitalIn
       <svg className="chart" viewBox={`0 0 ${w} ${h}`} role="img" aria-labelledby="traj-title traj-desc">
         <title id="traj-title">Bullet path relative to the line of sight</title>
         <desc id="traj-desc">
-          Drop in inches from the muzzle to {maxYd} yards.
-          {end ? ` At ${maxYd} yards the path is ${end.dropIn.toFixed(2)} inches.` : ""}
+          Drop in {distUnit === "m" ? "centimeters" : "inches"} from the muzzle to {distUnit === "m" ? Math.round(displayDist(maxYd, "m")) + " meters" : maxYd + " yards"}.
+          {end ? (distUnit === "m" ? ` At ${Math.round(displayDist(maxYd, "m"))} meters the path is ${displayDrop(end.dropIn, "m").toFixed(2)} centimeters.` : ` At ${maxYd} yards the path is ${end.dropIn.toFixed(2)} inches.`) : ""}
         </desc>
         {vitalIn > 0 ? (
           <rect className="vital-band" x={pad.l} y={yOf(vitalIn / 2)} width={innerW} height={Math.max(0, yOf(-vitalIn / 2) - yOf(vitalIn / 2))} />
@@ -61,7 +61,7 @@ export function TrajectoryChart({ points, floor, ceiling, zeroYd, maxYd, vitalIn
             <g key={tick}>
               <line className="grid" x1={pad.l} x2={w - pad.r} y1={y} y2={y} />
               <text className="axis" x={pad.l - 8} y={y + 4} textAnchor="end">
-                {Math.round(tick)}
+                {distUnit === "m" ? Math.round(displayDrop(tick, "m")) : Math.round(tick)}
               </text>
             </g>
           );
@@ -82,7 +82,7 @@ export function TrajectoryChart({ points, floor, ceiling, zeroYd, maxYd, vitalIn
           </text>
         ))}
         <text className="axis-title" x={14} y={pad.t + innerH / 2} transform={`rotate(-90 14 ${pad.t + innerH / 2})`} textAnchor="middle">
-          Drop (in)
+          Drop ({dropLabel(distUnit)})
         </text>
         <text className="axis-title" x={pad.l + innerW / 2} y={h - 8} textAnchor="middle">
           Distance ({distUnit})

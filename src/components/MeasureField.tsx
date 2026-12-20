@@ -95,7 +95,25 @@ export function MeasureField({
         placeholder={placeholder}
         disabled={disabled}
         onFocus={() => { setDraft(shown); setRejected(null); }}
-        onChange={(e) => { setDraft(e.target.value); setRejected(null); setRangeMsg(null); }}
+        onChange={(e) => {
+          const next = e.target.value;
+          setDraft(next);
+          setRejected(null);
+          setRangeMsg(null);
+          // Commit the typed value as it is typed, so tapping a button right after typing on the iOS decimal
+          // keypad (which has no Return key) never runs with the previous value if blur has not committed yet.
+          // Range clamping and its note still happen on blur.
+          const text = next.trim();
+          if (text === "" || text === "-" || text === "." || text === "-.") {
+            onCommit("");
+            return;
+          }
+          const n = parseFloat(text);
+          if (!Number.isFinite(n)) return;
+          const value = String(toInternal(n));
+          if (check?.(value)?.block) return;
+          onCommit(value);
+        }}
         onBlur={() => {
           const text = (draft ?? "").trim();
           if (text === "" || text === "-" || text === ".") onCommit("");

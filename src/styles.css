@@ -2649,3 +2649,84 @@ details.bore-card[open] > summary { margin-bottom: 6px; }
     justify-content: flex-start;
   }
 }
+
+/* v1.5 workflow polish */
+.optic-defaults-chip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 36px;
+  margin: 6px 0;
+  padding: 4px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--card2);
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-weight: 600;
+  text-align: left;
+}
+.optic-defaults-chip-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.optic-defaults-chip-edit {
+  flex: none;
+  color: var(--accent);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+button.ethical-max-jump {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+.ethical-max-cta {
+  color: var(--accent);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  white-space: nowrap;
+}
+.setup-go-hold {
+  display: block;
+  width: 100%;
+  margin: 8px 0;
+}
+.game-region-field {
+  margin-top: 10px;
+}
+button.game-card-pick {
+  display: block;
+  width: 100%;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.table-bar-top {
+  margin-top: 0;
+  margin-bottom: 10px;
+}
+.sight-offset-row {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+}
+@media (max-width: 420px) {
+  .sight-offset-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}

@@ -120,7 +120,7 @@ describe("v1.5 UX flow cleanup", () => {
     expect(holdHtml).not.toContain("hold-sight-in");
   });
 
-  it("7. Rig > Firearm has clean step order, collapsible Advanced tuning, no duplicate My Safe toggle, and MOA / 0.25 default before scope pick", () => {
+  it("7. Rig > Firearm has clean step order, collapsible Advanced tuning, no duplicate My Safe toggle, and the pre-scope turret default matches the firearm's own unit and click", () => {
     const milGun = GUNS.find((g) => g.unit === "MIL") ?? gun;
     const milLoad = compatibleLoads(milGun)[0];
     seed({}, { gunId: milGun.id, loadId: milLoad.id, tab: "rig", rigView: "setup" }, { appMode: "range" });
@@ -130,8 +130,9 @@ describe("v1.5 UX flow cleanup", () => {
     expect(html).toContain("3. Optic &amp; zero");
     expect(html).toContain("Advanced tuning (chrono, accuracy, expansion)");
     expect(html).not.toContain("Full Firearm Library");
-    expect(html).toContain("default 0.25");
-    expect(html).toContain('<option value="MOA" selected="">MOA</option>');
+    // Before a scope is picked, the shown default is the firearm's own turret (what the solver uses).
+    expect(html).toContain("default " + milGun.click);
+    expect(html).toContain('<option value="' + milGun.unit + '" selected="">' + milGun.unit + "</option>");
   });
 
   it("8. Continue always opens Hold when a rig is loaded, and RigStrip uses Switch rig", () => {
