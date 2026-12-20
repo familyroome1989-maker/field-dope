@@ -302,10 +302,12 @@ export function ActiveSavedRigCard({ notices }: { notices?: ReactNode }) {
         <button type="button" className="primary active-saved-rig-go" onClick={() => field.setSession({ tab: "hold" })}>
           Go to Hold
         </button>
-        <div className={settings.appMode === "hunting" ? "active-saved-rig-next-row three" : "active-saved-rig-next-row"}>
-          <button type="button" className="ghost" onClick={() => field.setSession({ tab: "rig", rigView: "sight" })}>
-            Sight-in
-          </button>
+        <div className="active-saved-rig-next-row">
+          {settings.appMode === "hunting" ? null : (
+            <button type="button" className="ghost" onClick={() => field.setSession({ tab: "rig", rigView: "sight" })}>
+              Sight-in
+            </button>
+          )}
           {settings.appMode === "hunting" ? (
             <button type="button" className="ghost" onClick={() => field.setSession({ tab: "game" })}>
               Game

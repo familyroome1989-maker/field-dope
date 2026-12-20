@@ -251,13 +251,14 @@ describe("1.4 bore-sighting assistant", () => {
     expect(boreDistanceYd(0.9144, "m")).toBeCloseTo(1, 6);
   });
 
-  it("shows in Sight-in in both Range and Hunting modes, with a 1:1 printable target and scale bar", () => {
+  it("shows in Sight-in in Range mode (not Hunting), with a 1:1 printable target and scale bar", () => {
     seed({}, { gunId: "f-001", loadId: "a-014", tab: "rig", rigView: "sight" }, { appMode: "range" });
     const html = render(RigPanel);
     expect(html).toContain("Bore-sighting assistant");
     expect(html).toContain("Print / Save PDF 1:1 Bore-Sight Target");
+    // Bore-sighting lives in Range mode only; Hunting falls back to Rig > Firearm.
     seed({}, { gunId: "f-001", loadId: "a-014", tab: "rig", rigView: "sight" }, { appMode: "hunting" });
-    expect(render(RigPanel)).toContain("Bore-sighting assistant");
+    expect(render(RigPanel)).not.toContain("Bore-sighting assistant");
     const css = readFileSync("src/styles.css", "utf8");
     expect(css).toContain("body.print-bore .bore-print");
     expect(readFileSync("src/panels.tsx", "utf8")).toContain("Print at 100% / Actual Size (no Fit to Page)");

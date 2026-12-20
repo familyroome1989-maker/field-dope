@@ -74,14 +74,16 @@ describe("Gemini r4 visual polish", () => {
       expect(html).toContain('class="active-saved-rig-next"');
       expect(html).not.toContain("split active-saved-rig-next");
       expect(html).toContain('class="primary active-saved-rig-go"');
-      expect(html).toContain(appMode === "hunting" ? 'class="active-saved-rig-next-row three"' : 'class="active-saved-rig-next-row"');
+      expect(html).toContain('class="active-saved-rig-next-row"');
       const row = html.slice(html.indexOf("active-saved-rig-next-row"));
       expect(row.indexOf(">Go to Hold</button>")).toBe(-1);
-      expect(row).toContain(">Sight-in</button>");
       expect(row).toContain(">DOPE Card</button>");
-      if (appMode === "hunting") expect(row).toContain(">Game</button>");
+      if (appMode === "hunting") {
+        expect(row).not.toContain(">Sight-in</button>");
+        expect(row).toContain(">Game</button>");
+      } else expect(row).toContain(">Sight-in</button>");
     }
-    expect(css).toMatch(/\.active-saved-rig-next-row\.three \{\s*grid-template-columns: repeat\(3/);
+    expect(css).toMatch(/\.active-saved-rig-next-row \{\s*display: grid;\s*grid-template-columns: repeat\(2/);
   });
 
   it("3. Game tab lists other ethical matches one per line without the 'Top 3' prefix", () => {

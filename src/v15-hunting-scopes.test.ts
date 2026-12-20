@@ -285,7 +285,7 @@ describe("v1.5 unified My Safe, Rig tabs, Open sights, and Range flow", () => {
     expect(migrateNav("rig", "table", "loadouts")).toEqual({ tab: "rig", tool: "table", rigView: "safe" });
   });
 
-  it("renders exact Rig sub-tab order: 4 tabs in both Range and Hunting (Firearm, My Safe, Sight-in, Compare)", () => {
+  it("renders exact Rig sub-tab order: 4 tabs in Range (Firearm, My Safe, Sight-in, Compare) and 3 in Hunting (no Sight-in)", () => {
     seedStorage({}, { tab: "rig", rigView: "setup" }, { appMode: "range" });
     const rangeHtml = renderPanel(RigPanel);
     const rangeTabs = [...rangeHtml.matchAll(/role="tab"[^>]*>([^<]+)<\/button>/g)].map((m) => m[1]);
@@ -295,7 +295,7 @@ describe("v1.5 unified My Safe, Rig tabs, Open sights, and Range flow", () => {
     seedStorage({}, { tab: "rig", rigView: "setup" }, { appMode: "hunting" });
     const huntHtml = renderPanel(RigPanel);
     const huntTabs = [...huntHtml.matchAll(/role="tab"[^>]*>([^<]+)<\/button>/g)].map((m) => m[1]);
-    expect(huntTabs).toEqual(["Firearm", "My Safe", "Sight-in", "Compare"]);
+    expect(huntTabs).toEqual(["Firearm", "My Safe", "Compare"]);
     expect(huntHtml).not.toContain(">Loadouts</button>");
   });
 

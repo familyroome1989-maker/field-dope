@@ -35,7 +35,7 @@ const gun = gunById("f-014")!; // Winchester XPR .350 Legend
 const load = compatibleLoads(gun).find((l) => l.hunt)!;
 
 describe("v1.5 UX flow cleanup", () => {
-  it("1. Active Saved Rig card always shows Go to Hold, Sight-in, and DOPE Card in both Range and Hunting modes", () => {
+  it("1. Active Saved Rig card shows Go to Hold, Sight-in, and DOPE Card in Range mode, and Go to Hold, Game, and DOPE Card in Hunting mode", () => {
     const saved = saveCurrentAsLoadout(
       DEFAULT_SAFE,
       { gunId: gun.id, loadId: load.id },
@@ -47,7 +47,11 @@ describe("v1.5 UX flow cleanup", () => {
       seed(saved.safe, { gunId: gun.id, loadId: load.id, activeLoadoutId: saved.loadout.id, tab: "rig", rigView: "setup" }, { appMode });
       const html = render(createElement(RigPanel));
       expect(html).toContain(">Go to Hold</button>");
-      expect(html).toContain(">Sight-in</button>");
+      if (appMode === "range") expect(html).toContain(">Sight-in</button>");
+      else {
+        expect(html).not.toContain(">Sight-in</button>");
+        expect(html).toContain(">Game</button>");
+      }
       expect(html).toContain(">DOPE Card</button>");
       expect(html).toContain(">Switch rig</button>");
       expect(html).toContain(">Edit in My Safe</button>");
@@ -106,14 +110,14 @@ describe("v1.5 UX flow cleanup", () => {
     expect(html).not.toContain("Hit % &lt; Req");
   });
 
-  it("6. Sight-in is available in both Range and Hunting modes on Rig and Hold", () => {
+  it("6. Sight-in is Range-only: Hunting hides it on Rig and Hold", () => {
     seed({}, { gunId: gun.id, loadId: load.id, tab: "rig", rigView: "sight" }, { appMode: "hunting" });
     const rigHtml = render(createElement(RigPanel));
-    expect(rigHtml).toContain("Sight-in");
-    expect(rigHtml).toContain("Bore-sighting");
+    expect(rigHtml).not.toContain("Sight-in");
+    expect(rigHtml).not.toContain("Bore-sighting");
 
     const holdHtml = render(createElement(HoldPanel));
-    expect(holdHtml).toContain("hold-sight-in");
+    expect(holdHtml).not.toContain("hold-sight-in");
   });
 
   it("7. Rig > Firearm has clean step order, collapsible Advanced tuning, no duplicate My Safe toggle, and MOA / 0.25 default before scope pick", () => {

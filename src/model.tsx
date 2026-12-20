@@ -23,6 +23,7 @@ import { expansionInfo, userMinCaution, type ExpansionInfo } from "./ballistics/
 import { clampReport, clampTo } from "./limits";
 import { defaultTableRangeForGun, defaultTableStepForGun, firearmClass, huntingDefaultYd, rangeDefaultYd } from "./holdDefault";
 import { refreshNativeBar, setKeepAwake } from "./native";
+import { detectOfflineRegion } from "./regionDetect";
 import { evaluateSuitability, verdictCounts, type SuitRow } from "./ballistics/suitability";
 import { FieldError, describeConditions, loadFieldConditions, sessionFromWeather, type FieldConditions } from "./weather";
 import {
@@ -312,6 +313,8 @@ export function FieldProvider({ children }: { children: ReactNode }) {
   const [startPrompt, setStartPrompt] = useState(true);
   const [startPromptInitialStep, setStartPromptInitialStep] = useState<"mode" | "region" | "game">("mode");
   const [huntingWizardStep, setHuntingWizardStep] = useState<null | "rig">(null);
+  // Counts explicit region picks so a late GPS region result never overrides a region the user chose meanwhile.
+  const regionPickSeq = useRef(0);
   const reportWeather = (note: string | null, tone: "info" | "error") => {
     setWeatherNote(note);
     setWeatherTone(tone);
@@ -687,8 +690,10 @@ export function FieldProvider({ children }: { children: ReactNode }) {
     session,
     setSettings: (patch) => setSettingsState((prev) => ({ ...prev, ...patch })),
     setSafe: (patch) => setSafeState((prev) => (typeof patch === "function" ? patch(prev) : { ...prev, ...patch })),
-    setSession: (patch) =>
-      setSessionState((prev) => ({ ...prev, ...tableResetOnSwitch(prev, patch) })),
+    setSession: (patch) => {
+      if ("region" in patch) regionPickSeq.current += 1;
+      setSessionState((prev) => ({ ...prev, ...tableResetOnSwitch(prev, patch) }));
+    },
     noteFor,
     updateNote: (id, patch) =>
       setSafeState((prev) => ({ ...prev, notes: writeGunNote(prev.notes, id, patch) })),
@@ -815,7 +820,20 @@ export function FieldProvider({ children }: { children: ReactNode }) {
       if (mode === "hunting") {
         if (hasRig) {
           // Keep the rig just used and go straight to picking today's animal.
-          setSessionState((prev) => ({ ...prev, tab: "game" }));
+          // Range mode leaves region at "All"; Hunting needs a real region so Game never opens with every region mixed.
+          const needsRegion = !session.region || session.region === "All";
+          setSessionState((prev) => ({
+            ...prev,
+            tab: "game",
+            ...(!prev.region || prev.region === "All" ? { region: "North America" } : {}),
+          }));
+          if (needsRegion) {
+            const seq = regionPickSeq.current;
+            void detectOfflineRegion().then((res) => {
+              if (!res.region || regionPickSeq.current !== seq) return;
+              setSessionState((prev) => (prev.region === res.region ? prev : { ...prev, region: res.region as string }));
+            });
+          }
         } else {
           // No rig yet: open the 3-step Hunting setup (Region, Rig, Game).
           setStartPromptInitialStep("region");

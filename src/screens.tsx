@@ -369,7 +369,7 @@ export function HoldPanel() {
   return (
     <>
       <RigStrip />
-      {gun && load ? (
+      {gun && load && field.settings.appMode === "range" ? (
         <div className="hold-shortcuts">
           <button type="button" className="ghost small hold-sight-in" onClick={() => field.setSession({ tab: "rig", rigView: "sight" })}>
             Sight-in
@@ -587,7 +587,9 @@ export function RigPanel() {
   const sheet = useSheet();
   const range = field.settings.appMode === "range";
   const rawView = field.session.rigView as string | undefined;
-  const view: RigView = rawView === "loadouts" ? "safe" : ((rawView as RigView) ?? "setup");
+  const mappedView: RigView = rawView === "loadouts" ? "safe" : ((rawView as RigView) ?? "setup");
+  // Sight-in (Bore-sighting, Sight-in, True your speed) lives in Range mode only; Hunting falls back to Firearm.
+  const view: RigView = !range && mappedView === "sight" ? "setup" : mappedView;
   const { gun, load } = field;
   const validPair = !!gun && !!load && field.dopeOk;
   const inHuntingWizard = !range && field.huntingWizardStep === "rig";
@@ -596,12 +598,20 @@ export function RigPanel() {
       <Segmented<RigView>
         label="Rig views"
         value={view}
-        options={[
-          ["setup", "Firearm"],
-          ["safe", "My Safe"],
-          ["sight", "Sight-in"],
-          ["compare", "Compare"],
-        ]}
+        options={
+          range
+            ? [
+                ["setup", "Firearm"],
+                ["safe", "My Safe"],
+                ["sight", "Sight-in"],
+                ["compare", "Compare"],
+              ]
+            : [
+                ["setup", "Firearm"],
+                ["safe", "My Safe"],
+                ["compare", "Compare"],
+              ]
+        }
         onChange={(rigView) => field.setSession({ rigView })}
       />
       {view === "setup" ? (
@@ -636,9 +646,11 @@ export function RigPanel() {
                 <button type="button" className="primary" onClick={() => field.setSession({ tab: "hold" })}>
                   Go to Hold
                 </button>
-                <button type="button" className="ghost" onClick={() => field.setSession({ rigView: "sight" })}>
-                  Sight-in
-                </button>
+                {range ? (
+                  <button type="button" className="ghost" onClick={() => field.setSession({ rigView: "sight" })}>
+                    Sight-in
+                  </button>
+                ) : null}
                 {!range ? (
                   <button type="button" className="ghost" onClick={() => field.setSession({ tab: "game" })}>
                     Game

@@ -31,7 +31,7 @@ const gun = GUNS.find((g) => g.id === "f-014")!;
 const load = compatibleLoads(gun).find((l) => l.hunt)!;
 
 describe("v1.5 Sight-in tab order", () => {
-  for (const appMode of ["range", "hunting"]) {
+  for (const appMode of ["range"]) {
     it(`lists Bore-sighting, then Sight-in, then True your speed (${appMode})`, () => {
       seed({ gunId: gun.id, loadId: load.id }, { appMode });
       const html = render();
@@ -43,6 +43,14 @@ describe("v1.5 Sight-in tab order", () => {
       expect(truing).toBeGreaterThan(sight);
     });
   }
+
+  it("does not show Bore-sighting, Sight-in, or True your speed in Hunting mode", () => {
+    seed({ gunId: gun.id, loadId: load.id }, { appMode: "hunting" });
+    const html = render();
+    expect(html).not.toContain('id="bore-heading"');
+    expect(html).not.toContain('id="sight-heading"');
+    expect(html).not.toContain('id="truing-heading"');
+  });
 
   it("keeps Bore-sighting collapsed by default with a short hint, and shows the assistant inside it", () => {
     seed({ gunId: gun.id, loadId: load.id }, { appMode: "range" });

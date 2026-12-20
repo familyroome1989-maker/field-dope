@@ -18,7 +18,7 @@ function seed(safe: Partial<SafeData>, session: object, settings: object = {}) {
     setItem: (k: string, v: string) => void data.set(k, String(v)),
     removeItem: (k: string) => void data.delete(k),
   };
-  data.set(SETTINGS_KEY, JSON.stringify({ ...DEFAULT_SETTINGS, startup: "last", ...settings }));
+  data.set(SETTINGS_KEY, JSON.stringify({ ...DEFAULT_SETTINGS, startup: "last", appMode: "range", ...settings }));
   data.set(SAFE_KEY, JSON.stringify({ ...DEFAULT_SAFE, ...safe }));
   data.set(SESSION_KEY, JSON.stringify({ tab: "rig", rigView: "sight", ...session }));
 }

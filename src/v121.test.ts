@@ -211,18 +211,19 @@ describe("1.2.1 shared launch weather status", () => {
 
 describe("1.2.1 Sight-in only in Range mode", () => {
   const todayPair = { gunId: "f-014", loadId: "a-029" };
-  it("shows Sight-in on Rig in both Range and Hunting modes", () => {
+  it("shows Sight-in on Rig in Range mode only", () => {
     seed({}, todayPair, { appMode: "hunting" });
-    expect(render(RigPanel)).toContain("Sight-in");
+    expect(render(RigPanel)).not.toContain("Sight-in");
     seed({}, todayPair, { appMode: "range" });
     expect(render(RigPanel)).toContain("Sight-in");
   });
 
-  it("keeps Sight-in open when hunting", () => {
+  it("falls back from Sight-in to Firearm when hunting", () => {
     seed({}, { ...todayPair, rigView: "sight" }, { appMode: "hunting" });
     const html = render(RigPanel);
-    expect(html).toContain("sight-heading");
-    expect(html).toContain("Bore-sighting");
+    expect(html).not.toContain("sight-heading");
+    expect(html).not.toContain("Bore-sighting");
+    expect(html).toContain('id="setup-heading"');
   });
 });
 

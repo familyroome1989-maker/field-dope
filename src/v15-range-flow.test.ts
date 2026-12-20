@@ -148,9 +148,9 @@ describe("4. Sight-in shortcut on Hold in Range mode", () => {
     expect(screens).toMatch(/className="ghost small hold-sight-in" onClick=\{\(\) => field\.setSession\(\{ tab: "rig", rigView: "sight" \}\)\}/);
   });
 
-  it("shows Sight-in on Hold in Hunting mode too when a rig is loaded", () => {
+  it("hides Sight-in on Hold in Hunting mode", () => {
     seed(safeWith(), { gunId: gunA.id, loadId: loadsA[0].id, tab: "hold" }, { appMode: "hunting" });
-    expect(render(HoldPanel)).toContain("hold-shortcuts");
+    expect(render(HoldPanel)).not.toContain("hold-shortcuts");
   });
 
   it("hides Sight-in on Hold in Range mode when no rig is loaded", () => {

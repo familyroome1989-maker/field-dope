@@ -70,7 +70,7 @@ describe("whole-number Clicks", () => {
   });
 
   it("shows whole sight-in clicks", () => {
-    seed({}, { ...RIFLE_350, rigView: "sight", tab: "rig", sightRange: "100", sightLow: "3", sightRight: "2", sightVert: "low", sightHoriz: "right" });
+    seed({}, { ...RIFLE_350, rigView: "sight", tab: "rig", sightRange: "100", sightLow: "3", sightRight: "2", sightVert: "low", sightHoriz: "right" }, { appMode: "range" });
     const html = render(RigPanel);
     const vals = [...html.matchAll(/<article><p>([^<]*)<\/p><h3>Dial /g)].map((m) => m[1]);
     expect(vals.length).toBe(2);
@@ -104,7 +104,7 @@ describe("top-bar Range | Hunting switch", () => {
     const model = src("model.tsx");
     const fn = model.slice(model.indexOf("switchAppMode: (mode) =>"), model.indexOf("setHuntingWizardStep,", model.indexOf("switchAppMode: (mode) =>")));
     expect(fn).toContain("if (mode === settings.appMode) return;");
-    expect(fn).toMatch(/if \(hasRig\) \{\s*\/\/[^\n]*\n\s*setSessionState\(\(prev\) => \(\{ \.\.\.prev, tab: "game" \}\)\);/);
+    expect(fn).toMatch(/if \(hasRig\) \{[\s\S]*?tab: "game",/);
     expect(fn).toContain('setStartPromptInitialStep("region");');
     expect(fn).toContain('hasRig ? { ...prev, tab: "hold" } : { ...prev, tab: "rig", rigView: "setup" }');
   });
