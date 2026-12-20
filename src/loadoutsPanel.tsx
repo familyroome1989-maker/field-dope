@@ -298,21 +298,23 @@ export function ActiveSavedRigCard({ notices }: { notices?: ReactNode }) {
         ) : null}
       </dl>
       {notices}
-      <div className="split active-saved-rig-next" role="group" aria-label="Next steps">
-        <button type="button" className="primary" onClick={() => field.setSession({ tab: "hold" })}>
+      <div className="active-saved-rig-next" role="group" aria-label="Next steps">
+        <button type="button" className="primary active-saved-rig-go" onClick={() => field.setSession({ tab: "hold" })}>
           Go to Hold
         </button>
-        <button type="button" className="ghost" onClick={() => field.setSession({ tab: "rig", rigView: "sight" })}>
-          Sight-in
-        </button>
-        {settings.appMode === "hunting" ? (
-          <button type="button" className="ghost" onClick={() => field.setSession({ tab: "game" })}>
-            Game
+        <div className={settings.appMode === "hunting" ? "active-saved-rig-next-row three" : "active-saved-rig-next-row"}>
+          <button type="button" className="ghost" onClick={() => field.setSession({ tab: "rig", rigView: "sight" })}>
+            Sight-in
           </button>
-        ) : null}
-        <button type="button" className="ghost" onClick={() => field.setSession({ tab: "card", tool: "table" })}>
-          DOPE Card
-        </button>
+          {settings.appMode === "hunting" ? (
+            <button type="button" className="ghost" onClick={() => field.setSession({ tab: "game" })}>
+              Game
+            </button>
+          ) : null}
+          <button type="button" className="ghost" onClick={() => field.setSession({ tab: "card", tool: "table" })}>
+            DOPE Card
+          </button>
+        </div>
       </div>
       <p className="hint">Saved rigs are edited only in My Safe. To test a variation without changing this saved rig, use Adjust for this session.</p>
       <div className="split active-saved-rig-actions">

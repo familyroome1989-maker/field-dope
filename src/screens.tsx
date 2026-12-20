@@ -108,7 +108,7 @@ function ConditionsPills() {
   const hour = windHour(relativeWindFrom(field.session.shootingDeg, field.session.windFromDeg));
   const items = [
     fmt(displayWind(field.windMph, settings.windUnit), 0) + " " + windLabel(settings.windUnit) + (field.windMph > 0 ? " · " + hour + " o'clock" : ""),
-    fmt(displayTemp(field.tempF, settings.tempUnit), 0) + " " + tempLabel(settings.tempUnit),
+    fmt(displayTemp(field.tempF, settings.tempUnit), 0) + tempLabel(settings.tempUnit),
     fmt(displayAlt(field.altFt, settings.distUnit), 0) + " " + altLabel(settings.distUnit),
     fmt(displayPressure(field.pressure, settings.pressureUnit), settings.pressureUnit === "hPa" ? 0 : 2) + " " + pressureLabel(settings.pressureUnit),
   ];
@@ -129,23 +129,30 @@ function ConditionsPills() {
 // ---------- shared pieces ----------
 
 /** Firearm and load on one line, with a shortcut to change them. */
-/** Compact banner shown on Hold and Card when using standard sea-level conditions (59°F, 0 ft, 29.92 inHg). */
+/**
+ * One tappable conditions bar shown on Hold and DOPE Card while standard sea-level conditions are in use
+ * (59°F, 0 ft, 29.92 inHg). It includes the wind, so the separate conditions bar is not repeated below it.
+ */
 function StandardConditionsBanner() {
   const field = useField();
   const sheet = useSheet();
   if (!field.usingStandardConditions) return null;
   const { settings } = field;
+  const hour = windHour(relativeWindFrom(field.session.shootingDeg, field.session.windFromDeg));
+  const w = fmt(displayWind(field.windMph, settings.windUnit), 0) + " " + windLabel(settings.windUnit) + (field.windMph > 0 ? " · " + hour + " o'clock" : "");
   const t = fmt(displayTemp(field.tempF, settings.tempUnit), 0) + tempLabel(settings.tempUnit);
   const a = fmt(displayAlt(field.altFt, settings.distUnit), 0) + " " + altLabel(settings.distUnit);
   const p = fmt(displayPressure(field.pressure, settings.pressureUnit), settings.pressureUnit === "hPa" ? 0 : 2) + " " + pressureLabel(settings.pressureUnit);
+  const parts = ["Standard conditions", w, t, a, p];
+  if (field.incline) parts.push(fmt(field.incline, 0) + "° angle");
   return (
     <button
       type="button"
       className="std-cond-banner"
       onClick={sheet.openConditions}
-      aria-label={"Standard conditions: " + t + ", " + a + ", " + p + ". Tap to change."}
+      aria-label={parts.join(", ") + ". Tap to change."}
     >
-      <span>Standard conditions ({t} · {a} · {p})</span>
+      <span className="std-cond-text">{parts.join(" · ")}</span>
       <span className="std-cond-cta">Tap to change</span>
     </button>
   );
@@ -165,7 +172,12 @@ export function RigStrip({ showNearZero = false }: { showNearZero?: boolean }) {
           {field.card && field.dopeOk ? " · " + fmt(field.card.em.mv, 0) + " fps " + (field.card.em.source === "saved" ? "chrono" : "est.") : ""}
         </span>
       </div>
-      {field.activeLoadout ? <span className="loadout-chip strip">{field.activeLoadout.scopeName ? field.activeLoadout.name + " · " + field.activeLoadout.scopeName : field.activeLoadout.name}</span> : null}
+      {field.activeLoadout ? (
+        <span className="loadout-chip strip">
+          <span className="loadout-chip-part">{field.activeLoadout.name}</span>
+          {field.activeLoadout.scopeName ? <span className="loadout-chip-part">{field.activeLoadout.scopeName}</span> : null}
+        </span>
+      ) : null}
       {gun ? (
         <button
           type="button"
@@ -470,7 +482,7 @@ function HoldSolution() {
         <h2 id="reticle-heading">Reticle</h2>
         <ReticleTool showDistance={false} />
       </section>
-      <ConditionsPills />
+      {field.usingStandardConditions ? null : <ConditionsPills />}
       <p className="stat-sub">
         Drop {fmt(displayDrop(dropIn, settings.distUnit), 1)} {dropLabel(settings.distUnit)} · Drift {fmt(displayDrop(driftIn, settings.distUnit), 1)} {dropLabel(settings.distUnit)} · {field.drift}
       </p>
@@ -536,7 +548,7 @@ export function CardPanel() {
       {state === "solution" ? (
         <>
           <StandardConditionsBanner />
-          <ConditionsPills />
+          {field.usingStandardConditions ? null : <ConditionsPills />}
           <Segmented<CardView>
             label="Card views"
             value={view}
@@ -593,7 +605,7 @@ export function RigPanel() {
         onChange={(rigView) => field.setSession({ rigView })}
       />
       {view === "setup" ? (
-        <>
+        <div className="rig-setup-stack">
           {inHuntingWizard ? (
             <section className="card hunting-wizard-bar" aria-label="Hunting setup progress">
               <div className="hunting-wizard-head">
@@ -638,12 +650,12 @@ export function RigPanel() {
               </div>
             </section>
           ) : null}
-          <section className="card one-job">
+          <section className="card one-job rig-wind-card">
             <h2>Wind and conditions</h2>
             <ConditionsPills />
             <button type="button" className="ghost reset" onClick={sheet.openConditions}>Edit wind and conditions</button>
           </section>
-        </>
+        </div>
       ) : null}
       {view === "safe" ? <SafePanel /> : null}
       {view === "compare" ? (

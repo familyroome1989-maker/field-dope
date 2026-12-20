@@ -41,10 +41,8 @@ export function bandCovers(band: string, yd: number): boolean {
   return yd >= Number(match[1]) && yd <= Number(match[2]);
 }
 
-function topLine(rows: SuitRow[]): string {
-  const top = rows.filter((r) => r.verdict.startsWith("Recommended")).slice(0, 3);
-  if (top.length === 0) return "No recommended species for this load.";
-  return "Top 3 → " + top.map((r, i) => "#" + (i + 1) + " " + r.name + " — " + r.band).join(" · ");
+function topMatches(rows: SuitRow[]): SuitRow[] {
+  return rows.filter((r) => r.verdict.startsWith("Recommended")).slice(0, 3);
 }
 
 export function SetupPanel() {
@@ -1283,10 +1281,22 @@ export function GamePanel() {
 
       {field.gun && field.load ? (
         <>
-          <p className="summary">
-            {field.targetGame ? "Other ethical matches" + (session.region !== "All" ? " in " + session.region : "") + ": " : ""}
-            {topLine(otherSummaryPool)}
-          </p>
+          <div className="ethical-matches">
+            <p className="summary">
+              {field.targetGame ? "Other ethical matches" + (session.region !== "All" ? " in " + session.region : "") : "Top ethical matches"}
+            </p>
+            {topMatches(otherSummaryPool).length === 0 ? (
+              <p className="hint">No recommended species for this load.</p>
+            ) : (
+              <ul className="ethical-match-list">
+                {topMatches(otherSummaryPool).map((r) => (
+                  <li key={r.name}>
+                    {r.name} · {r.band}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
           <p className="counts">{VERDICT_COUNT_KEYS.map((k) => k + ": " + (verdictCounts(summaryPool)[k] ?? 0)).join(" · ")}</p>
         </>
       ) : null}
@@ -2257,6 +2267,8 @@ export function ClearAllButton({ onClear }: { onClear?: () => void }) {
   const field = useField();
   const s = field.session;
   const anything = Boolean(field.safe.caliber || s.gunId || s.loadId || s.makerFilter !== "All" || s.gunSearch || s.loadSearch || (field.settings.appMode !== "hunting" && (s.sightRange || s.sightLow || s.sightRight)));
+  // Nothing selected yet (cold start): hide the disabled button and its explanation to save space.
+  if (!anything) return null;
   return (
     <>
       <button type="button" className="ghost clear-all" onClick={() => { field.clearAll(); onClear?.(); }} disabled={field.settings.lockFirearm || !anything}>

@@ -2111,8 +2111,19 @@ select {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 8px;
   width: 100%;
   text-align: left;
+}
+.start-animal > span:first-child {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+/* Right-hand range / vital-zone text stays on one line so rows stay aligned. */
+.start-animal > span:last-child {
+  white-space: nowrap;
+  flex: 0 0 auto;
+  text-align: right;
 }
 
 /* Short-range bore-sighting assistant and its 1:1 printable target (physical inch / cm units). */
@@ -2183,9 +2194,27 @@ select {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* Active rig chip sits on its own full-width line under the firearm, rig name and scope each on one line. */
 .loadout-chip.strip {
-  flex: 0 1 auto;
+  order: 3;
+  flex: 1 1 100%;
   margin: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  border-radius: 14px;
+  line-height: 1.3;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.loadout-chip-part {
+  max-width: 100%;
+  overflow-wrap: break-word;
+}
+.rig-strip > button.ghost.small {
+  margin-left: auto;
 }
 .loadout-list {
   list-style: none;
@@ -2445,9 +2474,60 @@ strong.rig-diff {
 .hunting-wizard-head .hint {
   margin: 0;
 }
+/* Saved Rig next steps: Go to Hold full width, secondary steps in one compact row (even on 390 px phones). */
 .active-saved-rig-next {
+  display: grid;
+  gap: 8px;
   margin: 12px 0;
-  flex-wrap: wrap;
+}
+.active-saved-rig-go {
+  width: 100%;
+}
+.active-saved-rig-next-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.active-saved-rig-next-row.three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.active-saved-rig-next-row button {
+  min-width: 0;
+  padding-left: 6px;
+  padding-right: 6px;
+  white-space: nowrap;
+}
+/* Game tab: top ethical matches, one per line. */
+.ethical-matches .summary {
+  margin-bottom: 4px;
+}
+.ethical-match-list {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+.ethical-match-list li {
+  padding-left: 12px;
+  position: relative;
+  overflow-wrap: break-word;
+}
+.ethical-match-list li::before {
+  content: "-";
+  position: absolute;
+  left: 0;
+  color: var(--muted);
+}
+.std-cond-text {
+  min-width: 0;
+}
+/* Rig > Firearm: hide Wind and conditions while the Switch rig picker is open. */
+.rig-setup-stack {
+  display: contents;
+}
+.rig-setup-stack:has(.switch-rig-picker) .rig-wind-card {
+  display: none;
 }
 .catalog-filters {
   margin: 8px 0 12px;
