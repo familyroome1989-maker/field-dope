@@ -19,7 +19,7 @@ import { applyNote, minExpFor, pairBaseMv, pairChrono, pairMoa, pairState, pairT
 import { isNativeApp, shareNativeCard } from "./native";
 import { boreTargetPdf, pocketCardPdf, readPocketCard } from "./printPdf";
 import { printPdfDocument } from "./printing";
-import { TABLE_RANGES, TABLE_STEPS, type ThemeChoice, newCustomId, sanitizeCustomGuns, sanitizeCustomLoads, emptyNote, exportBackup, parseBackup, readLoadTune, writeLoadTune, type GunNote, type SafeData } from "./storage";
+import { TABLE_RANGES, TABLE_STEPS, type ThemeChoice, newCustomId, sanitizeCustomGuns, sanitizeCustomLoads, emptyNote, exportBackup, hasSafeBackupData, parseBackup, readLoadTune, writeLoadTune, type GunNote, type SafeData } from "./storage";
 import { altLabel, displayAlt, displayDist, displayDrop, displayPressure, displayTemp, displayWind, distLabel, dropLabel, parseDrop, parseAlt, parseDist, parsePressure, parseTemp, parseWind, pressureLabel, tempLabel, windLabel } from "./units";
 import { FieldError, loadFieldConditions } from "./weather";
 import { deleteCustomItemWithRigs, guidedCompare, guidedSetup, guidedSight, savedRigsUsing } from "./loadouts";
@@ -1242,6 +1242,11 @@ export function GamePanel({ initialSearch = "" }: { initialSearch?: string } = {
     setGameSearch("");
   };
 
+  // Once today's animal is picked, the rest of the species list tucks into a collapsed "Browse other game" section
+  // unless the user is searching. Today's animal is already shown pinned above, so it is left out of "other game".
+  const collapseOthers = Boolean(field.targetGame) && !searching;
+  const otherCards = field.targetGame ? scoped.filter((r) => r.name !== field.targetGame!.name) : scoped;
+
   return (
     <section className="card" aria-labelledby="game-heading">
       <h2 id="game-heading">Game</h2>
@@ -1295,62 +1300,128 @@ export function GamePanel({ initialSearch = "" }: { initialSearch?: string } = {
         </div>
       ) : null}
 
-      <div className="split filters">
-        <label className="field">
-          <span>Region</span>
-          <InputRow label="region" show={session.region !== "All"} onClear={() => field.setSession({ region: "All" })}>
-            <select value={session.region} onChange={(e) => field.setSession({ region: e.target.value })}>
-              {["All", "North America", "Europe / Asia / Exotic", "Africa — Plains Game", "Africa — Dangerous Game"].map((region) => (
-                <option key={region}>{region}</option>
-              ))}
-            </select>
-          </InputRow>
-        </label>
-        <label className="switch">
-          <input type="checkbox" checked={session.recommendedOnly} onChange={(e) => field.setSession({ recommendedOnly: e.target.checked })} />
-          <span>Recommended only</span>
-        </label>
-      </div>
-
-      {field.gun && field.load ? (
-        <>
-          <div className="ethical-matches">
-            <p className="summary">
-              {field.targetGame ? "Other ethical matches" + (session.region !== "All" ? " in " + session.region : "") : "Top ethical matches"}
-            </p>
-            {topMatches(otherSummaryPool).length === 0 ? (
-              <p className="hint">No recommended species for this load{searching ? " matching \"" + gameSearch.trim() + "\"" : ""}.</p>
-            ) : (
-              <ul className="ethical-match-list">
-                {topMatches(otherSummaryPool).map((r) => (
-                  <li key={r.name}>
-                    {r.name} · {r.band}
-                  </li>
-                ))}
-              </ul>
-            )}
+      {collapseOthers ? (
+        <details className="safe-secondary browse-other-game">
+          <summary className="section-head">{"Browse other game" + (session.region !== "All" ? " in " + session.region : "") + " (" + otherCards.length + ")"}</summary>
+          <div className="browse-other-game-body">
+          <div className="split filters">
+            <label className="field">
+              <span>Region</span>
+              <InputRow label="region" show={session.region !== "All"} onClear={() => field.setSession({ region: "All" })}>
+                <select value={session.region} onChange={(e) => field.setSession({ region: e.target.value })}>
+                  {["All", "North America", "Europe / Asia / Exotic", "Africa — Plains Game", "Africa — Dangerous Game"].map((region) => (
+                    <option key={region}>{region}</option>
+                  ))}
+                </select>
+              </InputRow>
+            </label>
+            <label className="switch">
+              <input type="checkbox" checked={session.recommendedOnly} onChange={(e) => field.setSession({ recommendedOnly: e.target.checked })} />
+              <span>Recommended only</span>
+            </label>
           </div>
-          <p className="counts">{VERDICT_COUNT_KEYS.map((k) => k + ": " + (verdictCounts(summaryPool)[k] ?? 0)).join(" · ")}</p>
-        </>
-      ) : null}
 
-      <div className="game-cards">
-        {scoped.map((row) => (
-          <article key={row.name} className={"species " + verdictTone(row.verdict)}>
-            <div className="species-top">
-              <strong>{row.name}</strong>
-              <span className={"pill " + verdictTone(row.verdict)}>{row.verdict}</span>
+          {field.gun && field.load ? (
+            <>
+              <div className="ethical-matches">
+                <p className="summary">
+                  {field.targetGame ? "Other ethical matches" + (session.region !== "All" ? " in " + session.region : "") : "Top ethical matches"}
+                </p>
+                {topMatches(otherSummaryPool).length === 0 ? (
+                  <p className="hint">No recommended species for this load{searching ? " matching \"" + gameSearch.trim() + "\"" : ""}.</p>
+                ) : (
+                  <ul className="ethical-match-list">
+                    {topMatches(otherSummaryPool).map((r) => (
+                      <li key={r.name}>
+                        {r.name} · {r.band}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+              <p className="counts">{VERDICT_COUNT_KEYS.map((k) => k + ": " + (verdictCounts(summaryPool)[k] ?? 0)).join(" · ")}</p>
+            </>
+          ) : null}
+
+          <div className="game-cards">
+            {otherCards.map((row) => (
+              <article key={row.name} className={"species " + verdictTone(row.verdict)}>
+                <div className="species-top">
+                  <strong>{row.name}</strong>
+                  <span className={"pill " + verdictTone(row.verdict)}>{row.verdict}</span>
+                </div>
+                <p>
+                  {row.region} · {formatSpeciesRange(row)} · {vitalZoneLabel(row.name)}
+                </p>
+                <p>{row.verdict.startsWith("Recommended") ? row.note + " · " + row.limit : row.note}</p>
+              </article>
+            ))}
+            {searching && otherCards.length === 0 && matches.inRegion.length > 0 ? (
+              <p className="hint">No matching game is rated here with the current filters.</p>
+            ) : null}
+          </div>
+          </div>
+        </details>
+      ) : (
+        <>
+        <div className="split filters">
+          <label className="field">
+            <span>Region</span>
+            <InputRow label="region" show={session.region !== "All"} onClear={() => field.setSession({ region: "All" })}>
+              <select value={session.region} onChange={(e) => field.setSession({ region: e.target.value })}>
+                {["All", "North America", "Europe / Asia / Exotic", "Africa — Plains Game", "Africa — Dangerous Game"].map((region) => (
+                  <option key={region}>{region}</option>
+                ))}
+              </select>
+            </InputRow>
+          </label>
+          <label className="switch">
+            <input type="checkbox" checked={session.recommendedOnly} onChange={(e) => field.setSession({ recommendedOnly: e.target.checked })} />
+            <span>Recommended only</span>
+          </label>
+        </div>
+
+        {field.gun && field.load ? (
+          <>
+            <div className="ethical-matches">
+              <p className="summary">
+                {field.targetGame ? "Other ethical matches" + (session.region !== "All" ? " in " + session.region : "") : "Top ethical matches"}
+              </p>
+              {topMatches(otherSummaryPool).length === 0 ? (
+                <p className="hint">No recommended species for this load{searching ? " matching \"" + gameSearch.trim() + "\"" : ""}.</p>
+              ) : (
+                <ul className="ethical-match-list">
+                  {topMatches(otherSummaryPool).map((r) => (
+                    <li key={r.name}>
+                      {r.name} · {r.band}
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
-            <p>
-              {row.region} · {formatSpeciesRange(row)} · {vitalZoneLabel(row.name)}
-            </p>
-            <p>{row.verdict.startsWith("Recommended") ? row.note + " · " + row.limit : row.note}</p>
-          </article>
-        ))}
-        {searching && scoped.length === 0 && matches.inRegion.length > 0 ? (
-          <p className="hint">No matching game is rated here with the current filters.</p>
+            <p className="counts">{VERDICT_COUNT_KEYS.map((k) => k + ": " + (verdictCounts(summaryPool)[k] ?? 0)).join(" · ")}</p>
+          </>
         ) : null}
-      </div>
+
+        <div className="game-cards">
+          {otherCards.map((row) => (
+            <article key={row.name} className={"species " + verdictTone(row.verdict)}>
+              <div className="species-top">
+                <strong>{row.name}</strong>
+                <span className={"pill " + verdictTone(row.verdict)}>{row.verdict}</span>
+              </div>
+              <p>
+                {row.region} · {formatSpeciesRange(row)} · {vitalZoneLabel(row.name)}
+              </p>
+              <p>{row.verdict.startsWith("Recommended") ? row.note + " · " + row.limit : row.note}</p>
+            </article>
+          ))}
+          {searching && otherCards.length === 0 && matches.inRegion.length > 0 ? (
+            <p className="hint">No matching game is rated here with the current filters.</p>
+          ) : null}
+        </div>
+        </>
+      )}
     </section>
   );
 }
@@ -1753,9 +1824,11 @@ function BackupsSection() {
   return (
     <div className="backups-box">
       <div className="split">
-        <button type="button" className="primary" onClick={() => void download()}>
-          Export backup
-        </button>
+        {hasSafeBackupData(field.safe) ? (
+          <button type="button" className="primary" onClick={() => void download()}>
+            Export backup
+          </button>
+        ) : null}
         <label className="primary file-button">
           Import backup
           <input

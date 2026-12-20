@@ -170,6 +170,15 @@ export function writeGunNote(notes: Record<string, GunNote>, id: string, patch: 
   return { ...notes, [id]: { ...(notes[id] ?? emptyNote()), ...patch } };
 }
 
+/** True when My Safe holds anything worth exporting: a saved rig, an owned firearm, a custom firearm or load, a saved firearm note or setup, or load tuning. */
+export function hasSafeBackupData(safe: SafeData): boolean {
+  if (safe.loadouts.length > 0 || safe.ownedIds.length > 0 || safe.customGuns.length > 0 || safe.customLoads.length > 0) return true;
+  if (safe.myGameIds.length > 0) return true;
+  if (Object.values(safe.notes).some((n) => n && Object.values(n).some((v) => v !== undefined && v !== null && String(v).trim() !== ""))) return true;
+  if (Object.values(safe.loadData).some((byLoad) => Object.values(byLoad ?? {}).some((t) => t && Object.values(t).some((v) => v !== undefined && String(v).trim() !== "")))) return true;
+  return false;
+}
+
 export const DEFAULT_SAFE: SafeData = { ownedIds: [], caliber: null, notes: {}, myGameIds: [], loadData: {}, minExp: {}, hpAccepted: [], customGuns: [], customLoads: [], loadouts: [] };
 
 export const TABLE_RANGES = [50, 100, 200, 300, 500, 600, 800, 1000];

@@ -1,7 +1,7 @@
 import { PocketCard, gameMatchesSearch } from "./panels";
 import { GAME, compatibleLoads, libraryGuns, libraryLoads } from "./ballistics/catalog";
 import { TextField } from "./components/Clear";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { CardPanel, GameScreen, HoldPanel, MorePanel, RigPanel, SheetProvider } from "./screens";
 import { CardIcon, GameIcon, HoldIcon, MoreIcon, RigIcon } from "./components/Icons";
 import { FieldProvider, pairState, useField, type TabId } from "./model";
@@ -25,9 +25,26 @@ export const TABS: [TabId, string, () => ReactNode][] = [
 ];
 
 
+
+/** Scrolls the app back to the top. On phones the page scrolls inside .scroller; on wide screens inside .shell. */
+export function scrollViewsToTop(): void {
+  if (typeof document !== "undefined") {
+    document.querySelectorAll<HTMLElement>(".scroller, .shell").forEach((el) => {
+      el.scrollTop = 0;
+    });
+  }
+  if (typeof window !== "undefined" && typeof window.scrollTo === "function") window.scrollTo(0, 0);
+}
+
 function Shell() {
   const field = useField();
   const tab = field.session.tab;
+  // Start each tab, Rig view, and Range | Hunting mode at the top instead of wherever the previous screen was scrolled.
+  const rigView = field.session.rigView;
+  const appMode = field.settings.appMode;
+  useEffect(() => {
+    scrollViewsToTop();
+  }, [tab, rigView, appMode]);
   const tabs = TABS.filter(([id]) => field.settings.appMode === "hunting" || id !== "game");
   return (
     <>
