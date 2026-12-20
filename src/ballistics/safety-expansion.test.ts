@@ -367,9 +367,9 @@ describe("rimfire solids and straight-wall soft points", () => {
     expect(expansionInfo(loadById("a-258")!).line.id).toBe("softPoint");
   });
 
-  it("rates the XPR .350 Legend with Power-Shok deer out to 200 yd again", () => {
+  it("rates the XPR .350 Legend with Power-Shok deer to the last yard at or above the 1,650 fps app default", () => {
     const rows = evaluateSuitability(gunById(XPR_ID), loadById(POWER_SHOK_ID)!, 59, 600, 100, 29.92, 2195, 0);
-    expect(rows.find((r) => r.name === "Whitetail Deer")!.band).toBe("0–200 yd");
+    expect(rows.find((r) => r.name === "Whitetail Deer")!.band).toBe("0–181 yd");
   });
 });
 

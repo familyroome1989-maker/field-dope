@@ -44,11 +44,11 @@ describe("Hold: ethical energy floor and max-range reason for today's animal", (
 
   it("explains an energy-limited max ethical range", () => {
     const row = evaluateSuitability(xpr, powerShok, 59, 0, 100).find((r) => r.name === bear.name)!;
-    expect(row.band).toBe("0–75 yd");
+    expect(row.band).toBe("0–83 yd");
     expect(row.limit).toBe("Below min energy");
-    expect(row.ethical).toMatchObject({ maxYd: 75, energy: true, expansion: false });
+    expect(row.ethical).toMatchObject({ maxYd: 83, energy: true, expansion: false });
     seed(xpr.id, powerShok.id, bear.id);
-    expect(text(renderHold())).toContain("Max ethical 75 yd — limited by 1,500 ft-lb ethical energy");
+    expect(text(renderHold())).toContain("Max ethical 83 yd — limited by 1,500 ft-lb ethical energy");
   });
 
   it("explains an expansion-limited max ethical range", () => {
@@ -63,7 +63,7 @@ describe("Hold: ethical energy floor and max-range reason for today's animal", (
 
   it("shows distances in meters when the distance unit is meters", () => {
     seed(xpr.id, powerShok.id, bear.id, { distUnit: "m" });
-    expect(text(renderHold())).toContain("Max ethical 69 m — limited by 1,500 ft-lb ethical energy");
+    expect(text(renderHold())).toContain("Max ethical 76 m — limited by 1,500 ft-lb ethical energy");
   });
 
   it("target-only loads keep the target-only notice and show no ethical range or energy floor", () => {

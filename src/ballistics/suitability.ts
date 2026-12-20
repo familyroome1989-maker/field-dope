@@ -19,8 +19,8 @@ export type SuitRow = {
 };
 
 /**
- * Why a species' ethical range ends for a load, from the same 25 yd scan that sets band and maxEth.
- * maxYd: last 25 yd checkpoint that meets energy, expansion speed, and hit probability (1,000 if none fails).
+ * Why a species' ethical range ends for a load, from the same 1 yd scan that sets band and maxEth.
+ * maxYd: last whole yard that meets energy, expansion speed, and hit probability (1,000 if none fails).
  * vmin: expansion / impact speed floor used by the scan (fps). beyondTable: every checkpoint to 1,000 yd passes.
  */
 export type EthicalLimit = {
@@ -54,7 +54,7 @@ export function verdictTone(v: string): "all" | "fast" | "warn" | "bad" | "neutr
   return "neutral";
 }
 
-// 25 yd scan from 0 to 1,000 yd.
+// 1 yd scan from 0 to 1,000 yd, so bands and max ethical ranges are exact to the yard.
 export function evaluateSuitability(gun: Gun, load: Load, tempF: number, altFt: number, zeroYd: number, pressureInHg = STANDARD_PRESSURE_INHG, customMv?: number | null, inclineDeg = 0, rh = HUMIDITY_PERCENT, minExpOverride: number | null = null, headFps = 0): SuitRow[] {
   if (isBlockedPair(gun, load) || isSpeedBlockedFor(gun, load, customMv ?? null)) {
     // Safety guard: no trajectory is computed for a blocked pair.
@@ -74,8 +74,7 @@ export function evaluateSuitability(gun: Gun, load: Load, tempF: number, altFt: 
   const fast = integrate(mv + 50, bc, rho, sos, sol.theta, gun.sh, 1000 * 3 + 3, 500, g7, inclineDeg, headFps);
   type TRow = { yd: number; s: number; v: number; n: number; t: number; n2: number; sigV: number; sigH: number; e: number };
   const rows: TRow[] = [];
-  for (let k = 0; k <= 40; k++) {
-    const yd = 25 * k;
+  for (let yd = 0; yd <= 1000; yd++) {
     const p = atDist(sol.traj, yd * 3);
     const p2 = atDist(fast, yd * 3);
     rows.push({ yd, s: yd * 3, v: p.v, n: p.n * 12, t: p.t, n2: p2.n * 12, sigV: 0, sigH: 0, e: muzzleEnergy(load.wt, p.v) });
@@ -97,9 +96,10 @@ export function evaluateSuitability(gun: Gun, load: Load, tempF: number, altFt: 
   const exp = expansionInfo(load);
   const out: SuitRow[] = SPECIES_ROWS.map((sp: SpeciesRow, idx: number): SuitRow => {
     const ke = sp[2];
-    // Game that needs expansion: impact speed must reach the bullet maker's floor (or the conservative
-    // estimate). A user-set minimum replaces that floor (the UI cautions when it is below the maker's).
-    const expFloor = minExpOverride != null && minExpOverride >= 0 ? minExpOverride : exp.floor;
+    // Game that needs expansion: impact speed must stay at or above the same "within" threshold the Hold
+    // expansion note uses (the app default, maker floor plus safety margin). A user-set minimum can raise
+    // that threshold; a lower one never lowers it, so the ethical range never runs past the expansion limit.
+    const expFloor = Math.max(exp.appMin, minExpOverride != null && minExpOverride > 0 ? minExpOverride : 0);
     const vmin = sp[3] > 0 && exp.expands ? Math.max(sp[3], expFloor) : sp[3];
     const wrongClass = classUnsuitable(exp.line.cls, gameGroup(GAME[idx]?.gameClass ?? ""), sp[0]);
     const maxMz = sp[5];
@@ -253,7 +253,7 @@ export function ethicalMaxText(row: SuitRow | undefined, dist: (yd: number) => s
   if (f.expansion) reasons.push("bullet expansion (" + commas(f.vmin) + " fps)");
   if (f.hit) reasons.push("ethical hit probability");
   const joined = reasons.length > 2 ? reasons.slice(0, -1).join(", ") + ", and " + reasons[reasons.length - 1] : reasons.join(" and ");
-  const why = reasons.length ? "limited by " + joined : "limited by the next 25 yd checkpoint";
+  const why = reasons.length ? "limited by " + joined : "limited by the next yard";
   if (f.maxYd <= 0) return "No ethical range for " + row.name + " — " + why + " from the muzzle";
   return "Max ethical " + d(f.maxYd) + " — " + why;
 }

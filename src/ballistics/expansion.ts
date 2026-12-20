@@ -186,7 +186,7 @@ export function expansionSourceText(info: ExpansionInfo): string {
 /** Caution when a user-set minimum is below the maker floor (or estimate). */
 export function userMinCaution(info: ExpansionInfo, userMin: number | null): string | null {
   if (!info.expands || userMin == null || !(userMin >= 0) || userMin >= info.floor) return null;
-  return "Your minimum expansion speed (" + Math.round(userMin) + " fps) is below " + (info.estimate ? "the conservative estimate" : "the bullet maker's minimum") + " of " + info.floor + " fps for " + info.line.label + ". Below that speed expansion is not expected. Game ranges use your value.";
+  return "Your minimum expansion speed (" + Math.round(userMin) + " fps) is below " + (info.estimate ? "the conservative estimate" : "the bullet maker's minimum") + " of " + info.floor + " fps for " + info.line.label + ". Below that speed expansion is not expected. Game ranges keep the app default.";
 }
 
 /** Species groups for the bullet-class matrix (Hornady size classes; dangerous game split out). */

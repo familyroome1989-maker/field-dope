@@ -71,7 +71,7 @@ describe("ballistic checkpoint", () => {
     const suit = evaluateSuitability(gun, load, 59, 600, 100, 29.92, 2195, 0);
     const recommended = suit.filter((r) => r.verdict.startsWith("Recommended"));
     expect(recommended.slice(0, 3).map((r) => r.name)).toEqual(["Pronghorn Antelope", "Whitetail Deer", "Mule Deer"]);
-    expect(recommended.slice(0, 3).map((r) => r.band)).toEqual(["0–200 yd", "0–200 yd", "0–200 yd"]);
+    expect(recommended.slice(0, 3).map((r) => r.band)).toEqual(["0–181 yd", "0–181 yd", "0–181 yd"]);
     expect(suit.filter((r) => r.verdict === "Recommended (All-Range)").length).toBe(26);
   });
 

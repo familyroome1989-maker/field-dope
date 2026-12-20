@@ -585,7 +585,8 @@ export function TableTool() {
   if (!gun) return null;
   const isOpenSights = field.activeLoadout ? field.activeLoadout.opticKind === "open" : effectiveOpticKind(field.noteFor(gun.id)) === "open";
   // Expansion only matters on game: no shading in range (paper / steel) mode.
-  const beyond = (row: DopeRow) => settings.appMode === "hunting" && field.minExp != null && field.minExp.fps > 0 && row.velocity < field.minExp.fps;
+  const shadeFps = field.minExp && field.expInfo ? Math.max(field.expInfo.appMin, field.minExp.user && field.minExp.fps > 0 ? field.minExp.fps : 0) : 0;
+  const beyond = (row: DopeRow) => settings.appMode === "hunting" && shadeFps > 0 && row.velocity < shadeFps;
   return (
     <div>
       {!full ? (
@@ -704,7 +705,7 @@ export function TableTool() {
         {open ? <PocketModal onClose={() => setOpen(false)} /> : null}
         </div>
       ) : null}
-      {settings.appMode === "hunting" && field.minExp && field.minExp.fps > 0 ? <p className="hint"><strong>Expansion limit {Number.isFinite(field.expLimitYd) ? "about " + fmt(displayDist(field.expLimitYd, settings.distUnit), 0) + " " + distLabel(settings.distUnit) : "beyond the table"}.</strong> Shaded rows are below {fmt(field.minExp.fps, 0)} fps, {field.minExp.user ? "the minimum expansion speed you set" : field.expInfo?.estimate ? "a conservative estimate plus a safety margin (no maker figure)" : "the bullet maker's minimum plus a safety margin"}.</p> : null}
+      {settings.appMode === "hunting" && field.minExp && field.minExp.fps > 0 ? <p className="hint"><strong>Expansion limit {Number.isFinite(field.expLimitYd) ? "about " + fmt(displayDist(field.expLimitYd, settings.distUnit), 0) + " " + distLabel(settings.distUnit) : "beyond the table"}.</strong> Shaded rows are below {fmt(shadeFps, 0)} fps, {field.minExp.user && field.expInfo && field.minExp.fps > field.expInfo.appMin ? "the minimum expansion speed you set" : field.expInfo?.estimate ? "a conservative estimate plus a safety margin (no maker figure)" : "the bullet maker's minimum plus a safety margin"}.</p> : null}
       <p className="hint">{dopeLegend({ distUnit: settings.distUnit, adjUnit: settings.adjUnit, click: gun.click, turretUnit: gun.unit, energy: true, shaded: settings.appMode === "hunting" && field.minExp != null && field.minExp.fps > 0, openSights: isOpenSights })}</p>
     </div>
   );
@@ -2559,7 +2560,7 @@ function MinExpField({ loadId, loads }: { loadId: string; loads: Load[] }) {
       />
       <p className="hint">{expansionSourceText(info)}</p>
       {low ? <p className="rule caution">CAUTION: {low}</p> : null}
-      <p className="hint">{me.user ? "Your value replaces the default in the game verdicts for this load." : "Leave blank for the default."}</p>
+      <p className="hint">{me.user ? "A higher value replaces the default in the game verdicts for this load. A lower value never extends game ranges past the default." : "Leave blank for the default."}</p>
     </div>
   );
 }

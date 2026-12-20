@@ -464,6 +464,20 @@ export function expansionLimitYd(traj: Sample[], minExp: number): number {
   return Infinity;
 }
 
+/**
+ * Last whole yard (line of sight) where the bullet is still at or above minExp fps: the last yard the Hold
+ * expansion note still calls "within". Infinity if the bullet never drops below minExp within the trajectory.
+ */
+export function expansionLimitWholeYd(traj: Sample[], minExp: number): number {
+  const limit = expansionLimitYd(traj, minExp);
+  if (!Number.isFinite(limit)) return limit;
+  let yd = Math.max(0, Math.floor(limit + 1e-9));
+  // Guard against interpolation rounding right at a whole yard.
+  while (yd > 0 && atDist(traj, yd * 3).v < minExp) yd--;
+  while (atDist(traj, (yd + 1) * 3).v >= minExp && yd + 1 <= limit + 1) yd++;
+  return yd;
+}
+
 export type TruingInput = {
   gun: Gun;
   load: Load;

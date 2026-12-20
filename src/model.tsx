@@ -16,7 +16,7 @@ import {
   type Gun,
   type Load,
 } from "./ballistics/catalog";
-import { pointBlankAtZero, densityAltitudeFt, effectiveMv, headwindFps, dopeRows, driftWay, expansionLimitYd, fmt, losDistance, muzzleEnergy, num, relativeWindFrom, sightInClicks, solveCard, trajectorySeries, turretClicks, type DopeRow, type DriftWay, type PointBlank } from "./ballistics/solver";
+import { pointBlankAtZero, densityAltitudeFt, effectiveMv, headwindFps, dopeRows, driftWay, expansionLimitWholeYd, fmt, losDistance, muzzleEnergy, num, relativeWindFrom, sightInClicks, solveCard, trajectorySeries, turretClicks, type DopeRow, type DriftWay, type PointBlank } from "./ballistics/solver";
 import { checkPair, savedSpeedBlock, speedCaution, withSpeedCaution, type PairCheck } from "./ballistics/safety";
 import { stabilityCaution, stabilityUnknown } from "./ballistics/stability";
 import { expansionInfo, userMinCaution, type ExpansionInfo } from "./ballistics/expansion";
@@ -636,7 +636,10 @@ export function FieldProvider({ children }: { children: ReactNode }) {
   const series = useMemo(() => (card ? trajectorySeries(card, maxYd) : null), [card, maxYd]);
   const densityAlt = ready ? densityAltitudeFt(tempF, altFt, humidity, pressure) : null;
   const minExp = load ? minExpFor(safe, load) : null;
-  const expLimitYd = card && minExp ? expansionLimitYd(card.sol.traj, minExp.fps) : Infinity;
+  // Last whole yard still at or above the expansion note's "within" speed (app default, or a higher user minimum),
+  // so exp. yd matches the last yard before the note turns marginal and the ethical range's expansion limit.
+  const withinFps = minExp && load ? Math.max(expansionInfo(load).appMin, minExp.user && minExp.fps > 0 ? minExp.fps : 0) : 0;
+  const expLimitYd = card && minExp ? expansionLimitWholeYd(card.sol.traj, withinFps) : Infinity;
 
   // Same gate as the main card: blocked pairs and unaccepted custom high-pressure pairs get no DOPE.
   const compareState = compareGun && compareLoad && compareRaw ? pairState(compareGun, compareLoad, safe, safe.notes[compareRaw.id]) : null;
