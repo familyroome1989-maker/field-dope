@@ -62,7 +62,7 @@ describe("Switch rig offers saved rigs and Build a new rig", () => {
     expect(card).not.toMatch(/switchRig[\s\S]{0,80}rigView: "safe"/);
   });
 
-  it("lists every valid saved rig in My Safe, marks the current one, and shows Build a new rig and Keep current rig", () => {
+  it("lists every valid saved rig in My Safe, marks the current one, and shows Build a new rig and Use selected rig", () => {
     const { safe, session, ids } = rigsSafe();
     seed(safe, { ...session, tab: "rig", rigView: "setup" }, { appMode: "range" });
     const html = render(createElement(SwitchRigPicker, { currentId: ids[0], onDone: () => {} }));
@@ -72,14 +72,14 @@ describe("Switch rig offers saved rigs and Build a new rig", () => {
     for (const name of ["Rig 1", "Rig 2", "Rig 3"]) expect(html).toContain(name);
     expect(html).toContain(">Current</span>");
     expect(html).toMatch(/<button type="button" class="primary switch-rig-new">Build a new rig<\/button>/);
-    expect(html).toContain(">Keep current rig</button>");
+    expect(html).toContain(">Use selected rig</button>");
   });
 
   it("still offers Build a new rig when the only saved rig was deleted or none are valid", () => {
     seed({ ...DEFAULT_SAFE }, { tab: "rig", rigView: "setup" });
     const html = render(createElement(SwitchRigPicker, { currentId: "none", onDone: () => {} }));
     expect(html).toContain("Build a new rig");
-    expect(html).toContain("Keep current rig");
+    expect(html).toContain("Use selected rig");
   });
 
   it("hides saved rigs whose firearm and ammo pair is hard-blocked", () => {

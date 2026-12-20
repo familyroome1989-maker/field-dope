@@ -304,7 +304,7 @@ export function ActiveSavedRigCard({ notices }: { notices?: ReactNode }) {
  * Switch rig: pick another saved rig from My Safe, or build a new rig from scratch in the full firearm catalog.
  * Picking a saved rig loads it as the Active Saved Rig. Build a new rig clears the active saved rig, firearm, ammo,
  * and the working optic (saved rigs in My Safe, saved muzzle velocity, and plain notes stay) and opens
- * Rig > Firearm on Full Firearm Library. Keep current rig returns to the loaded rig unchanged.
+ * Rig > Firearm on Full Firearm Library. Use selected rig returns to the loaded rig unchanged.
  */
 export function SwitchRigPicker({ currentId, onDone }: { currentId: string; onDone: () => void }) {
   const field = useField();
@@ -382,7 +382,7 @@ export function SwitchRigPicker({ currentId, onDone }: { currentId: string; onDo
         </div>
       )}
       <button type="button" className="ghost switch-rig-keep" onClick={onDone}>
-        Keep current rig
+        Use selected rig
       </button>
       {notice ? <p className="rule std" role="alert">{notice}</p> : null}
     </section>
