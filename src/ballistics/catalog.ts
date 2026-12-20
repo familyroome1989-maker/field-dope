@@ -305,7 +305,10 @@ export function isPressureBlocked(gun: Pick<Gun, "std">, load: Pick<Load, "hp">)
 }
 
 export function compatibleLoads(gun: Gun, pool: Load[] = LOADS): Load[] {
-  return pool.filter((l) => calibersMatch(l.cal, gun.cal) && !isBlockedPair(gun, l));
+  // One predictable order everywhere ammo is listed: lightest bullet first, then by name.
+  return pool
+    .filter((l) => calibersMatch(l.cal, gun.cal) && !isBlockedPair(gun, l))
+    .sort((a, b) => a.wt - b.wt || a.name.localeCompare(b.name));
 }
 
 /** Default pick: an expanding hunting bullet first, then any hunting load, then anything compatible. */

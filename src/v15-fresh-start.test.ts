@@ -41,7 +41,8 @@ describe("starting fresh clears leftover saved-rig optic values", () => {
     expect(opticFields(gone.notes[gunA.id])).toEqual(blankOptic);
     expect(gone.notes[gunA.id]?.customMv).toBe("2100");
     expect(gone.notes[gunA.id]?.notes).toBe("cold bore high");
-    expect(gone.ownedIds).toEqual([gunA.id]);
+    // Deleting the last saved rig for a firearm also removes it from My Safe.
+    expect(gone.ownedIds).toEqual([]);
   });
 
   it("drops the note entry entirely when nothing but optic values was stored", () => {

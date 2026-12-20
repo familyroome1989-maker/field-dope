@@ -282,8 +282,12 @@ export function deleteLoadout(safe: SafeData, id: string): SafeData {
   if (!lo) return safe;
   const next: SafeData = { ...safe, loadouts: safe.loadouts.filter((l) => l.id !== id) };
   const others = next.loadouts.filter((l) => l.gunId === lo.gunId);
-  // No saved rigs left for this firearm: its working optic copy is stale, so start fresh.
-  if (others.length === 0) return clearGunOpticNote(next, lo.gunId);
+  // No saved rigs left for this firearm: its working optic copy is stale, so start fresh, and the firearm
+  // also leaves My Safe so it does not reappear under "Other firearms in My Safe".
+  if (others.length === 0) {
+    const cleared = clearGunOpticNote(next, lo.gunId);
+    return { ...cleared, ownedIds: cleared.ownedIds.filter((id) => id !== lo.gunId) };
+  }
   // Other rigs remain: only clear the working copy when it still matches the deleted rig and no remaining rig uses it.
   const note = next.notes[lo.gunId];
   if (noteMatchesRigOptic(note, lo) && !others.some((o) => noteMatchesRigOptic(note, o))) return clearGunOpticNote(next, lo.gunId);

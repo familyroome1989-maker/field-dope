@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { fmt, muzzleEnergy, nearZeroYd, relativeWindFrom, turretClicks } from "./ballistics/solver";
 import { isTargetOnlyLoad } from "./ballistics/expansion";
-import { rowsForGameList, todayWarning } from "./ballistics/suitability";
+import { todayWarning } from "./ballistics/suitability";
 import { useField, type CardView, type RigView } from "./model";
 import { LoadoutChip, requestSwitchRigOpen } from "./loadoutsPanel";
 import { effectiveOpticKind } from "./scopes";
@@ -26,7 +26,6 @@ import {
   VitalZoneField,
   bandCovers,
   holdAt,
-  selectedGameNames,
 } from "./panels";
 import { windHour } from "./components/WindCompass";
 import { WindIcon } from "./components/Icons";
@@ -396,18 +395,14 @@ function HoldSolution() {
   const { p, dropIn, elev, elevTurret, driftIn, windHold, windTurret, losYd } = h;
   const hunting = settings.appMode === "hunting";
   const inside = Math.abs(dropIn) <= field.vital / 2;
-  const scoped = rowsForGameList(suit, settings.gameList, selectedGameNames(field.safe.myGameIds));
+  // Always the full game library: a saved My Game shortlist no longer narrows this card.
   const targetOnly = isTargetOnlyLoad(load);
-  const game = scoped.note || targetOnly ? null : scoped.rows.find((r) => r.verdict.startsWith("Recommended") && bandCovers(r.band, losYd));
+  const game = targetOnly ? null : suit.find((r) => r.verdict.startsWith("Recommended") && bandCovers(r.band, losYd));
   const gameText = targetOnly
     ? "Target load (FMJ, target, or match): paper and steel only. Not for hunting."
-    : scoped.note
-      ? scoped.note
-      : game
-        ? game.name + " · " + game.verdict + " · " + game.band
-        : settings.gameList === "mine"
-          ? "None of the selected My Game species cover this distance."
-          : "No recommended species covers this exact distance.";
+    : game
+      ? game.name + " · " + game.verdict + " · " + game.band
+      : "No recommended species covers this exact distance.";
   const today = field.targetGame;
   const todayRow = today ? suit.find((r) => r.name === today.name) : undefined;
   const todayText = today
@@ -510,7 +505,6 @@ function HoldSolution() {
           ) : null}
           {field.targetGame ? null : <p className="hint">Pick today's animal above to use its vital zone. Until then, a 6 in vital zone is used.</p>}
           {field.targetGame ? null : <p className="summary">{gameText}</p>}
-          <p className="hint">{settings.gameList === "mine" ? "Showing My Game only." : "Showing the full game library."}</p>
         </section>
       ) : null}
       {hunting ? (

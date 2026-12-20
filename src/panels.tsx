@@ -823,9 +823,9 @@ export function CompareTool({ onOpenConditions }: { onOpenConditions?: () => voi
   const a = effCard ? row(effCard, load.wt, yardLos) : null;
   const b = effCompareCard ? row(effCompareCard, second?.wt ?? 0, yardLos) : null;
   const cp = field.comparePair;
-  const names = selectedGameNames(field.safe.myGameIds);
   const top = (rows: SuitRow[]) => {
-    const result = topRecommendedNames(rows, settings.gameList, names);
+    // Always the full game library: a saved My Game shortlist no longer narrows Compare.
+    const result = topRecommendedNames(rows, "all", NO_GAME_FILTER);
     if (result.note) return result.note;
     if (!result.names.length) return "None";
     return (
@@ -1961,6 +1961,9 @@ function useWeatherFetch() {
   }
   return { locating, note: field.weatherNote, tone: field.weatherTone, run };
 }
+
+/** No My Game narrowing: Compare lists top recommended species from the full library. */
+const NO_GAME_FILTER: ReadonlySet<string> = new Set<string>();
 
 export function selectedGameNames(ids: string[]): Set<string> {
   const want = new Set(ids);
