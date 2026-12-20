@@ -69,6 +69,37 @@ export function displayDist(yd: number, unit: DistUnit): number {
   return unit === "m" ? yardsToMeters(yd) : yd;
 }
 
+/**
+ * Displayed maximum distance (ethical max, expansion limit, band upper bound): whole yards as-is; in meters,
+ * floored so the displayed maximum never sits past the true limit (181 yd = 165.5 m shows 165 m, not 166 m).
+ */
+export function displayMaxDist(yd: number, unit: DistUnit): number {
+  return unit === "m" ? Math.floor(yardsToMeters(yd) + 1e-9) : Math.round(yd);
+}
+
+/**
+ * Displayed minimum distance of an ethical band (its lower bound): whole yards as-is; in meters, rounded up
+ * (0 stays 0) so the displayed band always starts inside the true ethical window.
+ */
+export function displayMinDist(yd: number, unit: DistUnit): number {
+  if (unit !== "m") return Math.round(yd);
+  return yd <= 0 ? 0 : Math.ceil(yardsToMeters(yd) - 1e-9);
+}
+
+/**
+ * A suitability band string ("76–294 yd", "0–170 yd", "None", "—") shown in the chosen distance unit.
+ * Yards are returned unchanged. In meters the lower bound rounds up and the upper bound rounds down.
+ */
+export function displayBand(band: string, unit: DistUnit): string {
+  if (unit !== "m") return band;
+  const m = band.match(/^(\d+)\s*([–-])\s*(\d+)\s*yd$/);
+  if (!m) return band;
+  const lo = displayMinDist(Number(m[1]), unit);
+  const hi = displayMaxDist(Number(m[3]), unit);
+  if (lo > hi) return "None";
+  return lo + m[2] + hi + " m";
+}
+
 export function parseDist(value: number, unit: DistUnit): number {
   return unit === "m" ? metersToYards(value) : value;
 }

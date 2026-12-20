@@ -4,7 +4,8 @@ export type Game = (typeof GAME)[number];
 import { isTargetOnlyLoad } from "./ballistics/expansion";
 import { evaluateSuitability, type SuitRow } from "./ballistics/suitability";
 import { applyNote, customMvFor, pairState, zeroFor } from "./model";
-import { readLoadTune, type SafeData } from "./storage";
+import { readLoadTune, type SafeData, type SavedLoadout } from "./storage";
+import { checkLoadoutPair } from "./loadouts";
 
 export type HuntingConditions = {
   tempF: number;
@@ -25,6 +26,9 @@ export type AlternateRigOption = {
   load: Load;
   row: SuitRow;
   inSafe: boolean;
+  /** Set when this option is one of the user's Saved Rigs (so "Use rig" loads that saved rig). */
+  loadoutId?: string;
+  rigName?: string;
 };
 
 export type AlternateRigSuggestion = {
@@ -162,6 +166,50 @@ function bestEthicalOptionForGun(
   return best;
 }
 
+function sortOptions(options: AlternateRigOption[]): void {
+  options.sort((a, b) => {
+    const aAll = a.row.verdict === "Recommended (All-Range)" ? 0 : 1;
+    const bAll = b.row.verdict === "Recommended (All-Range)" ? 0 : 1;
+    if (aAll !== bAll) return aAll - bAll;
+    const dEth = parseMaxEthYd(b.row.maxEth) - parseMaxEthYd(a.row.maxEth);
+    if (dEth !== 0) return dEth;
+    return a.row.sortKey - b.row.sortKey;
+  });
+}
+
+/**
+ * Evaluates one Saved Rig exactly as saved (its firearm, its ammo, its sight height and zero).
+ * Returns null unless the saved pair passes every safety rule and is ethically Recommended for the animal.
+ */
+function savedRigOption(lo: SavedLoadout, targetIdx: number, safe: SafeData, allGuns: Gun[], allLoads: Load[], cond: HuntingConditions): AlternateRigOption | null {
+  if (!checkLoadoutPair(safe, lo.gunId, lo.loadId).ok) return null;
+  const gun = allGuns.find((g) => g.id === lo.gunId);
+  const load = allLoads.find((l) => l.id === lo.loadId);
+  if (!gun || !load) return null;
+  if (!compatibleLoads(gun, allLoads).some((l) => l.id === load.id)) return null;
+  if (isTargetOnlyLoad(load) || !load.hunt) return null;
+  const note = safe.notes[gun.id];
+  if (!pairState(gun, load, safe, note).ok) return null;
+  const shaped = applyNote(gun, note);
+  const withRig = { ...shaped, sh: lo.sightHeightIn > 0 ? lo.sightHeightIn : shaped.sh };
+  const rows = evaluateSuitability(
+    withRig,
+    load,
+    cond.tempF,
+    cond.altFt,
+    lo.zeroYd > 0 ? lo.zeroYd : zeroFor(gun, note),
+    cond.pressureInHg,
+    effectiveLoadMv(gun, load, safe),
+    cond.inclineDeg,
+    cond.humidity,
+    minExpOverrideFor(load, safe),
+    cond.headFps ?? 0,
+  );
+  const row = rows[targetIdx];
+  if (!row || !row.verdict.startsWith("Recommended")) return null;
+  return { gun, load, row, inSafe: true, loadoutId: lo.id, rigName: lo.name };
+}
+
 /**
  * Two-tier alternate rig recommendation when the user picks an animal that is not
  * ethically Recommended for their active firearm + load.
@@ -208,7 +256,29 @@ export function suggestAlternateRigs(
     }
   }
 
-  // Tier 1: My Safe firearms
+  // Tier 1a: the user's Saved Rigs, exactly as saved (saved firearm + saved ammo), before any catalog scan.
+  const rigOptions: AlternateRigOption[] = [];
+  const seenRig = new Set<string>();
+  for (const lo of safe.loadouts) {
+    if (lo.gunId === currentGunId && lo.loadId === currentLoadId) continue;
+    const key = lo.gunId + "::" + lo.loadId;
+    if (seenRig.has(key)) continue;
+    const opt = savedRigOption(lo, targetIdx, safe, allGuns, allLoads, cond);
+    if (!opt) continue;
+    seenRig.add(key);
+    rigOptions.push(opt);
+  }
+  sortOptions(rigOptions);
+  if (rigOptions.length > 0) {
+    const top = rigOptions[0];
+    return {
+      tier: "safe",
+      headline: `Based on your saved rigs in My Safe, consider using your saved rig "${top.rigName}" (${top.gun.name} (${top.gun.cal}) with ${top.load.name}) for ${targetGame.name}.`,
+      options: rigOptions.slice(0, 3),
+    };
+  }
+
+  // Tier 1b: My Safe firearms
   const safeSet = new Set(safe.ownedIds);
   const safeGuns = allGuns.filter((g) => safeSet.has(g.id));
   const safeOptions: AlternateRigOption[] = [];

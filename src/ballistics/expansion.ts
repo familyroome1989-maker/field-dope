@@ -173,7 +173,7 @@ export function expansionBand(info: ExpansionInfo, impactFps: number, userMin: n
   if (impactFps < info.floor) return { band: "notExpected", label: "Expansion not expected" };
   if (impactFps < within) return { band: "marginal", label: "Marginal expansion" };
   if (info.line.upper != null && impactFps > info.line.upper) return { band: "within", label: info.estimate ? "Within the estimated range (above the usual window: may break up)" : "Within the maker's range (above the ideal window: may break up)" };
-  return { band: "within", label: info.estimate ? "Within the estimated range (estimate)" : "Within the maker's range" };
+  return { band: "within", label: info.estimate ? "Within the estimated range" : "Within the maker's range" };
 }
 
 /** Plain words describing where the default comes from, for the UI. */

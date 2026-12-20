@@ -31,7 +31,7 @@ import { windHour } from "./components/WindCompass";
 import { WindIcon } from "./components/Icons";
 import { InfoTip } from "./components/InfoTip";
 import { AlternateRigCard, OpticDefaultsNotice, OutOfRegionNotice } from "./components/HuntingNotices";
-import { altLabel, displayAlt, displayDist, displayDrop, displayPressure, displayTemp, displayWind, distLabel, dropLabel, parseDist, pressureLabel, tempLabel, windLabel } from "./units";
+import { altLabel, displayAlt, displayDist, displayDrop, displayPressure, displayTemp, displayWind, distLabel, displayBand, displayMaxDist, dropLabel, parseDist, pressureLabel, tempLabel, windLabel } from "./units";
 
 /** What the Hold screen shows. A blocked pair never reaches "solution", so no hold numbers can render for it. */
 export type HoldState = "pick-gun" | "pick-load" | "blocked" | "disclaimer" | "conditions" | "solution";
@@ -263,6 +263,8 @@ function Segmented<T extends string>({ label, value, options, onChange }: { labe
 // ---------- distance hero ----------
 
 const PX_PER_UNIT = 1.6;
+// Keeps a tick label near either end of the distance tape (e.g. 200) from being clipped by the tape edge.
+const RULER_LABEL_INSET = 16;
 
 function DistanceHero() {
   const field = useField();
@@ -342,7 +344,7 @@ function DistanceHero() {
         }}
       >
         {labels.map((v) => (
-          <span key={v} className="ruler-label" style={{ left: "calc(50% + " + (v - shown) * PX_PER_UNIT + "px)" }}>
+          <span key={v} className="ruler-label" style={{ left: "clamp(" + RULER_LABEL_INSET + "px, calc(50% + " + (v - shown) * PX_PER_UNIT + "px), calc(100% - " + RULER_LABEL_INSET + "px))" }}>
             {v}
           </span>
         ))}
@@ -401,26 +403,26 @@ function HoldSolution() {
   const gameText = targetOnly
     ? "Target load (FMJ, target, or match): paper and steel only. Not for hunting."
     : game
-      ? game.name + " · " + game.verdict + " · " + game.band
+      ? game.name + " · " + game.verdict + " · " + displayBand(game.band, settings.distUnit)
       : "No recommended species covers this exact distance.";
   const today = field.targetGame;
   const todayRow = today ? suit.find((r) => r.name === today.name) : undefined;
   const todayMinKe = today && !targetOnly ? minEthicalEnergy(today) : null;
   const todayText = today
-    ? today.name + (todayRow && !targetOnly ? " · " + todayRow.verdict + " · " + todayRow.band : targetOnly ? " · target load, not for hunting" : "") + (todayMinKe != null ? " · " + todayMinKe.toLocaleString("en-US") + " ft-lb min" : "") + " · " + today.vitalZoneIn + " in vital zone"
+    ? today.name + (todayRow && !targetOnly ? " · " + todayRow.verdict + " · " + displayBand(todayRow.band, settings.distUnit) : targetOnly ? " · target load, not for hunting" : "") + (todayMinKe != null ? " · " + todayMinKe.toLocaleString("en-US") + " ft-lb min" : "") + " · " + today.vitalZoneIn + " in vital zone"
     : "";
   // Why today's animal's ethical range ends where it does (from the same suitability scan as the band).
-  const todayMaxText = today && !targetOnly ? ethicalMaxText(todayRow, (yd) => fmt(displayDist(yd, settings.distUnit), 0), distLabel(settings.distUnit)) : null;
+  const todayMaxText = today && !targetOnly ? ethicalMaxText(todayRow, (yd) => fmt(displayMaxDist(yd, settings.distUnit), 0), distLabel(settings.distUnit)) : null;
   const isOpenSights = field.activeLoadout ? field.activeLoadout.opticKind === "open" : effectiveOpticKind(field.noteFor(gun.id)) === "open";
   const elevClicks = turretClicks(elevTurret, gun.click);
   const windClicks = turretClicks(windTurret, gun.click);
   const elevDir = Math.abs(elev) < 0.05 ? "ON ZERO" : elev >= 0 ? "UP" : "DOWN";
   const windDir = Math.abs(windHold) < 0.05 ? "NONE" : windHold > 0 ? "RIGHT" : "LEFT";
   const hour = windHour(relativeWindFrom(field.session.shootingDeg, field.session.windFromDeg));
-  const expLimit = field.minExp && field.minExp.fps > 0 ? (Number.isFinite(field.expLimitYd) ? fmt(displayDist(field.expLimitYd, settings.distUnit), 0) : "≥ table") : "n/a";
+  const expLimit = field.minExp && field.minExp.fps > 0 ? (Number.isFinite(field.expLimitYd) ? fmt(displayMaxDist(field.expLimitYd, settings.distUnit), 0) : "≥ table") : "n/a";
   // Hunting with today's animal: warn at the top when this load is not right for it at this distance.
   const todayWarn = hunting && today
-    ? todayWarning({ game: today, load, row: todayRow, energyFtLb: muzzleEnergy(load.wt, p.v), atDist: fmt(displayDist(losYd, settings.distUnit), 0) + " " + distLabel(settings.distUnit), coversBand: !!todayRow && bandCovers(todayRow.band, losYd) })
+    ? todayWarning({ game: today, load, row: todayRow, energyFtLb: muzzleEnergy(load.wt, p.v), atDist: fmt(displayDist(losYd, settings.distUnit), 0) + " " + distLabel(settings.distUnit), coversBand: !!todayRow && bandCovers(todayRow.band, losYd), distUnit: settings.distUnit })
     : null;
 
   return (

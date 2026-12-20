@@ -63,7 +63,7 @@ describe("Hold: ethical energy floor and max-range reason for today's animal", (
 
   it("shows distances in meters when the distance unit is meters", () => {
     seed(xpr.id, powerShok.id, bear.id, { distUnit: "m" });
-    expect(text(renderHold())).toContain("Max ethical 76 m — limited by 1,500 ft-lb ethical energy");
+    expect(text(renderHold())).toContain("Max ethical 75 m — limited by 1,500 ft-lb ethical energy");
   });
 
   it("target-only loads keep the target-only notice and show no ethical range or energy floor", () => {

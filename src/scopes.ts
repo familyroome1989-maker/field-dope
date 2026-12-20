@@ -148,15 +148,17 @@ export function activeOpticDefaults(
   gun: Gun | null,
   note: GunNote | undefined,
   loadout: SavedLoadout | null,
+  distUnit: "yd" | "m" = "yd",
 ): { usingDefaults: boolean; items: string[] } {
   if (!gun || loadout) return { usingDefaults: false, items: [] };
   const kind = effectiveOpticKind(note);
   const items: string[] = [];
   if (!hasPositiveNumber(note?.sightHeightIn)) {
-    items.push(`sight height (${defaultSightHeightIn(gun, kind)} in)`);
+    const sh = defaultSightHeightIn(gun, kind);
+    items.push(distUnit === "m" ? `sight height (${Math.round(sh * 2.54 * 10) / 10} cm)` : `sight height (${sh} in)`);
   }
   if (!hasPositiveNumber(note?.zeroYd)) {
-    items.push(`zero (${gun.zero} yd)`);
+    items.push(distUnit === "m" ? `zero (${Math.round(gun.zero * 0.9144)} m)` : `zero (${gun.zero} yd)`);
   }
   if (kind === "scoped") {
     const missingUnit = note?.turretUnit !== "MOA" && note?.turretUnit !== "MIL";

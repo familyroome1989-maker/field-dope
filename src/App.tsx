@@ -14,6 +14,7 @@ import { effectiveOpticKind, isOpticComplete } from "./scopes";
 import { AlternateRigCard, OutOfRegionNotice } from "./components/HuntingNotices";
 import { headwindFps, relativeWindFrom } from "./ballistics/solver";
 import type { ReactNode } from "react";
+import { displayBand } from "./units";
 
 /** The five tabs. Every older screen lives under one of these (see NAV_MAP in storage.ts). */
 export const TABS: [TabId, string, () => ReactNode][] = [
@@ -48,7 +49,8 @@ function Shell() {
   const tabs = TABS.filter(([id]) => field.settings.appMode === "hunting" || id !== "game");
   return (
     <>
-      <div className="app no-print">
+      {/* While the launch prompt is open, the app behind it can't be tapped or focused. */}
+      <div className="app no-print" inert={field.startPrompt ? true : undefined} aria-hidden={field.startPrompt ? true : undefined}>
         <div className="scroller">
           <header className="top">
             <div className="brand">
@@ -570,7 +572,7 @@ export function StartPrompt() {
                       <span>
                         <strong>#{idx + 1} {game.name}</strong>
                       </span>
-                      <span className="hint">{row.band} · {game.vitalZoneIn} in vital</span>
+                      <span className="hint">{displayBand(row.band, field.settings.distUnit)} · {game.vitalZoneIn} in vital</span>
                     </button>
                   ))}
                 </div>

@@ -8,8 +8,8 @@ Team ID: `LTNRKA8D72`. It is already set as `DEVELOPMENT_TEAM` in the Xcode proj
 
 You need an Apple Developer Program membership. Apple can open these public pages without a Cursor sign-in:
 
-- https://familyroome1989-maker.github.io/field-dope/privacy.html
-- https://familyroome1989-maker.github.io/field-dope/support.html
+- https://hrroutdoors.com/privacy.html
+- https://hrroutdoors.com/support.html
 
 They are published by `.github/workflows/pages.yml` on every push to `main`. In the GitHub repo, set Settings, then Pages, then Build and deployment, to GitHub Actions once. After the first green Pages run, those two addresses stay up.
 

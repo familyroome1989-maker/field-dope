@@ -1,6 +1,7 @@
 import { GAME, SPECIES_ROWS, isBlockedPair, isModernLeverBlocked, isPressureBlocked, isSpeedBlocked, type Gun, type Load, type SpeciesRow } from "./catalog";
 import { isSpeedBlockedFor, speedBlockReasonFor } from "./safety";
 import { classUnsuitable, expansionInfo, gameGroup, isTargetOnlyLoad } from "./expansion";
+import { displayBand, type DistUnit } from "../units";
 import { HUMIDITY_PERCENT, STANDARD_PRESSURE_INHG, atDist, densityRatio, effectiveMv, integrate, muzzleEnergy, solveTrajectory, speedOfSound, type Solution } from "./solver";
 
 export type SuitRow = {
@@ -221,7 +222,7 @@ export function minEthicalEnergy(game: { name: string }): number | null {
  * Hunting warning for today's animal at the current distance, or null when the load is fine there.
  * Order: target load, impact energy below the ethical minimum, then the suitability verdict or band.
  */
-export function todayWarning(a: { game: { name: string }; load: Load; row: SuitRow | undefined; energyFtLb: number; atDist: string; coversBand: boolean }): string | null {
+export function todayWarning(a: { game: { name: string }; load: Load; row: SuitRow | undefined; energyFtLb: number; atDist: string; coversBand: boolean; distUnit?: DistUnit }): string | null {
   const name = a.game.name;
   if (isTargetOnlyLoad(a.load)) return "Target load (FMJ, target, or match): paper and steel only. Not for hunting " + name + ".";
   const min = minEthicalEnergy(a.game);
@@ -231,7 +232,7 @@ export function todayWarning(a: { game: { name: string }; load: Load; row: SuitR
   const why = row.note ? " " + row.note + (/[.]$/.test(row.note) ? "" : ".") : "";
   if (!row.verdict.startsWith("Recommended")) return row.verdict + " for " + name + "." + why;
   if (!a.coversBand) {
-    const where = row.band && row.band !== "None" && row.band !== "\u2014" ? " Recommended range " + row.band + "." : "";
+    const where = row.band && row.band !== "None" && row.band !== "\u2014" ? " Recommended range " + displayBand(row.band, a.distUnit ?? "yd") + "." : "";
     return "Outside the recommended range for " + name + " at " + a.atDist + "." + where + (row.limit && row.limit !== "Beyond table max" ? " Limit: " + row.limit + "." : "");
   }
   return null;

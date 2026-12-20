@@ -20,7 +20,7 @@ import { isNativeApp, shareNativeCard } from "./native";
 import { boreTargetPdf, pocketCardPdf, readPocketCard } from "./printPdf";
 import { printPdfDocument } from "./printing";
 import { TABLE_RANGES, TABLE_STEPS, type ThemeChoice, newCustomId, sanitizeCustomGuns, sanitizeCustomLoads, emptyNote, exportBackup, hasSafeBackupData, parseBackup, readLoadTune, writeLoadTune, type GunNote, type SafeData } from "./storage";
-import { altLabel, displayAlt, displayDist, displayDrop, displayPressure, displayTemp, displayWind, distLabel, dropLabel, parseDrop, parseAlt, parseDist, parsePressure, parseTemp, parseWind, pressureLabel, tempLabel, windLabel } from "./units";
+import { type DistUnit, altLabel, displayAlt, displayDist, displayDrop, displayPressure, displayTemp, displayWind, distLabel, displayBand, displayMaxDist, dropLabel, parseDrop, parseAlt, parseDist, parsePressure, parseTemp, parseWind, pressureLabel, tempLabel, windLabel } from "./units";
 import { FieldError, loadFieldConditions } from "./weather";
 import { deleteCustomItemWithRigs, guidedCompare, guidedSetup, guidedSight, savedRigsUsing } from "./loadouts";
 import { ScopePicker } from "./components/ScopePicker";
@@ -524,8 +524,16 @@ export function ExpansionNote({ impactFps, atYd }: { impactFps: number; atYd?: n
   const b = expansionBand(info, impactFps, field.minExp?.user ? field.minExp.fps : null);
   const v = fmt(impactFps, 0);
   const at = atYd != null ? " at " + fmt(displayDist(atYd, du), 0) + " " + distLabel(du) : "";
+  // Today's animal that does not need bullet expansion (Squirrel, Rabbit, other small game): no marginal or
+  // not-expected expansion caution, which would contradict its ethical range. Warnings stay for game that needs
+  // expansion and when no animal is picked.
+  const today = field.settings.appMode === "hunting" ? field.targetGame : null;
+  const todaySp = today ? SPECIES_ROWS.find((r) => r[0] === today.name) : undefined;
+  if (today && todaySp && todaySp[3] === 0 && b.band !== "na") {
+    return <p className="hint"><strong>Expansion:</strong> not required for {today.name}.</p>;
+  }
   if (b.band === "na") return <p className="hint"><strong>Expansion:</strong> not an expanding bullet, so expansion does not apply.</p>;
-  const limit = field.minExp && field.minExp.fps > 0 ? (Number.isFinite(field.expLimitYd) ? " Expansion limit about " + fmt(displayDist(field.expLimitYd, du), 0) + " " + distLabel(du) + "." : " Above the expansion speed for the whole table.") : "";
+  const limit = field.minExp && field.minExp.fps > 0 ? (Number.isFinite(field.expLimitYd) ? " Expansion limit about " + fmt(displayMaxDist(field.expLimitYd, du), 0) + " " + distLabel(du) + "." : " Above the expansion speed for the whole table.") : "";
   const who = info.estimate ? "conservative estimate (no maker figure)" : "maker's minimum";
   if (b.band === "notExpected") return <p className="rule std"><strong>Expansion{at}:</strong> not expected. {v} fps impact is below the {who} of {fmt(info.floor, 0)} fps.{limit}</p>;
   if (b.band === "marginal") return <p className="rule caution"><strong>Expansion{at}:</strong> marginal. {v} fps impact is close to the {who} of {fmt(info.floor, 0)} fps. The bullet may not open reliably.{limit}</p>;
@@ -705,7 +713,7 @@ export function TableTool() {
         {open ? <PocketModal onClose={() => setOpen(false)} /> : null}
         </div>
       ) : null}
-      {settings.appMode === "hunting" && field.minExp && field.minExp.fps > 0 ? <p className="hint"><strong>Expansion limit {Number.isFinite(field.expLimitYd) ? "about " + fmt(displayDist(field.expLimitYd, settings.distUnit), 0) + " " + distLabel(settings.distUnit) : "beyond the table"}.</strong> Shaded rows are below {fmt(shadeFps, 0)} fps, {field.minExp.user && field.expInfo && field.minExp.fps > field.expInfo.appMin ? "the minimum expansion speed you set" : field.expInfo?.estimate ? "a conservative estimate plus a safety margin (no maker figure)" : "the bullet maker's minimum plus a safety margin"}.</p> : null}
+      {settings.appMode === "hunting" && field.minExp && field.minExp.fps > 0 ? <p className="hint"><strong>Expansion limit {Number.isFinite(field.expLimitYd) ? "about " + fmt(displayMaxDist(field.expLimitYd, settings.distUnit), 0) + " " + distLabel(settings.distUnit) : "beyond the table"}.</strong> Shaded rows are below {fmt(shadeFps, 0)} fps, {field.minExp.user && field.expInfo && field.minExp.fps > field.expInfo.appMin ? "the minimum expansion speed you set" : field.expInfo?.estimate ? "a conservative estimate plus a safety margin (no maker figure)" : "the bullet maker's minimum plus a safety margin"}.</p> : null}
       <p className="hint">{dopeLegend({ distUnit: settings.distUnit, adjUnit: settings.adjUnit, click: gun.click, turretUnit: gun.unit, energy: true, shaded: settings.appMode === "hunting" && field.minExp != null && field.minExp.fps > 0, openSights: isOpenSights })}</p>
     </div>
   );
@@ -1086,7 +1094,7 @@ export function BoreSightAssistant() {
   return (
     <div className="bore-assist">
       <h3>Bore-sighting assistant</h3>
-      <p className="hint">For bore-sighting at a short distance indoors or in the shop. Uses this firearm's sight height ({shText}) and planned zero ({zeroText}){activeLoad ? ", with the " + activeLoad.name + " trajectory" : ""}. Pick ammo to include its trajectory; without ammo the offset uses sight height and zero only.</p>
+      <p className="hint">For bore-sighting at a short distance indoors or in the shop. Uses this firearm's sight height ({shText}) and planned zero ({zeroText}){activeLoad ? ", with the " + activeLoad.name + " trajectory" : ""}{activeLoad ? "" : " Pick ammo to include its trajectory; without ammo the offset uses sight height and zero only."}</p>
       <div className="split">
         <label className="field">
           <span>Bore-sight distance ({useUnit})</span>
@@ -1181,9 +1189,21 @@ export function vitalZoneLabel(name: string): string {
   return row ? String(row[4]) + " in vital" : "";
 }
 
-function formatSpeciesRange(row: SuitRow): string {
+function formatSpeciesRange(row: SuitRow, unit: DistUnit): string {
   if (row.band === "None" || row.maxEth === "—") return "Not ethical with this load";
-  return "Ethical range " + row.band + " · Max " + row.maxEth;
+  return "Ethical range " + displayBand(row.band, unit);
+}
+
+/** "Below min energy" -> "Limit: below min energy" (plain reason the ethical range ends). */
+function limitLabel(limit: string): string {
+  if (!limit || limit === "—") return "";
+  return "Limit: " + limit.charAt(0).toLowerCase() + limit.slice(1);
+}
+
+function speciesDetail(row: SuitRow): string {
+  if (!row.verdict.startsWith("Recommended")) return row.note;
+  const limit = limitLabel(row.limit);
+  return limit ? row.note + " · " + limit : row.note;
 }
 
 /** Live Game tab search: matching animals in the chosen region, plus matches in other regions. */
@@ -1291,9 +1311,9 @@ export function GamePanel({ initialSearch = "" }: { initialSearch?: string } = {
                 <span className={"pill " + verdictTone(todayRow.verdict)}>{todayRow.verdict}</span>
               </div>
               <p>
-                {todayRow.region} · {formatSpeciesRange(todayRow)} · {vitalZoneLabel(todayRow.name)}
+                {todayRow.region} · {formatSpeciesRange(todayRow, field.settings.distUnit)} · {vitalZoneLabel(todayRow.name)}
               </p>
-              <p>{todayRow.verdict.startsWith("Recommended") ? todayRow.note + " · " + todayRow.limit : todayRow.note}</p>
+              <p>{speciesDetail(todayRow)}</p>
             </article>
           ) : null}
           <OutOfRegionNotice selectedRegion={session.region} animalName={field.targetGame.name} animalRegion={field.targetGame.region} />
@@ -1334,7 +1354,7 @@ export function GamePanel({ initialSearch = "" }: { initialSearch?: string } = {
                   <ul className="ethical-match-list">
                     {topMatches(otherSummaryPool).map((r) => (
                       <li key={r.name}>
-                        {r.name} · {r.band}
+                        {r.name} · {displayBand(r.band, field.settings.distUnit)}
                       </li>
                     ))}
                   </ul>
@@ -1352,9 +1372,9 @@ export function GamePanel({ initialSearch = "" }: { initialSearch?: string } = {
                   <span className={"pill " + verdictTone(row.verdict)}>{row.verdict}</span>
                 </div>
                 <p>
-                  {row.region} · {formatSpeciesRange(row)} · {vitalZoneLabel(row.name)}
+                  {row.region} · {formatSpeciesRange(row, field.settings.distUnit)} · {vitalZoneLabel(row.name)}
                 </p>
-                <p>{row.verdict.startsWith("Recommended") ? row.note + " · " + row.limit : row.note}</p>
+                <p>{speciesDetail(row)}</p>
               </article>
             ))}
             {searching && otherCards.length === 0 && matches.inRegion.length > 0 ? (
@@ -1394,7 +1414,7 @@ export function GamePanel({ initialSearch = "" }: { initialSearch?: string } = {
                 <ul className="ethical-match-list">
                   {topMatches(otherSummaryPool).map((r) => (
                     <li key={r.name}>
-                      {r.name} · {r.band}
+                      {r.name} · {displayBand(r.band, field.settings.distUnit)}
                     </li>
                   ))}
                 </ul>
@@ -1412,9 +1432,9 @@ export function GamePanel({ initialSearch = "" }: { initialSearch?: string } = {
                 <span className={"pill " + verdictTone(row.verdict)}>{row.verdict}</span>
               </div>
               <p>
-                {row.region} · {formatSpeciesRange(row)} · {vitalZoneLabel(row.name)}
+                {row.region} · {formatSpeciesRange(row, field.settings.distUnit)} · {vitalZoneLabel(row.name)}
               </p>
-              <p>{row.verdict.startsWith("Recommended") ? row.note + " · " + row.limit : row.note}</p>
+              <p>{speciesDetail(row)}</p>
             </article>
           ))}
           {searching && otherCards.length === 0 && matches.inRegion.length > 0 ? (
@@ -1573,7 +1593,7 @@ export function SafePanel() {
       </details>
       <hr className="safe-divider" />
       <details className="safe-secondary">
-        <summary className="section-head">Backups (Export &amp; Import)</summary>
+        <summary className="section-head">{hasSafeBackupData(field.safe) ? "Backups (Export & Import)" : "Backups (Import)"}</summary>
         <BackupsSection />
       </details>
       {field.settings.appMode === "hunting" ? (
@@ -1852,7 +1872,7 @@ function BackupsSection() {
         </label>
       </div>
       {message ? <p className="hint">{message}</p> : null}
-      <p className="hint">The backup holds My Safe, saved rigs, notes, My Game, caliber filters, and your settings. It stays on this phone until you export it.</p>
+      <p className="hint">The backup holds My Safe, saved rigs, notes, caliber filters, and your settings. It stays on this phone until you export it.</p>
     </div>
   );
 }
@@ -1880,8 +1900,8 @@ export function SettingsPanel() {
           label="Mode"
           value={settings.appMode}
           options={[
+            ["range", "Range"],
             ["hunting", "Hunting"],
-            ["range", "At the Range"],
           ]}
           onChange={(appMode) => field.switchAppMode(appMode)}
         />
@@ -2518,7 +2538,7 @@ export function TruingTool() {
       <h3>Truing</h3>
       <p className="hint">Shoot at a known distance past your zero, then enter what it really took. The app adjusts this firearm and load's muzzle speed (stored as a 59°F value) to match. About 1.5 times your zero is a good start, and farther past your zero gives a cleaner speed read.</p>
       <MeasureField label={"Known distance (" + distLabel(settings.distUnit) + ")"} internal={session.trueRange} digits={0} toDisplay={(n) => displayDist(n, settings.distUnit)} toInternal={(n) => parseDist(n, settings.distUnit)} onCommit={(trueRange) => field.setSession({ trueRange })} disabled={settings.lockFirearm} placeholder={"e.g. " + suggested} />
-      <div className="seg" role="group" aria-label="What you measured">
+      <div className="seg two truing-kind" role="group" aria-label="What you measured">
         <button type="button" aria-pressed={session.trueKind === "angle"} onClick={() => field.setSession({ trueKind: "angle" })}>Come-up ({settings.adjUnit})</button>
         <button type="button" aria-pressed={session.trueKind === "drop"} onClick={() => field.setSession({ trueKind: "drop" })}>Drop ({dropLabel(settings.distUnit)})</button>
       </div>

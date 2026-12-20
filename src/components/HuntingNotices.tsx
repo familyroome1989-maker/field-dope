@@ -4,6 +4,8 @@ import { activeOpticDefaults } from "../scopes";
 import { isOutOfRegion } from "../regionDetect";
 import { suggestAlternateRigs } from "../huntingFlow";
 import { headwindFps, relativeWindFrom } from "../ballistics/solver";
+import { applyLoadout } from "../loadouts";
+import { displayBand } from "../units";
 
 /**
  * Non-blocking accuracy warning shown on Hold and DOPE Card when the active manual setup
@@ -13,8 +15,8 @@ export function OpticDefaultsNotice() {
   const field = useField();
   const note = field.gun ? field.noteFor(field.gun.id) : undefined;
   const check = useMemo(
-    () => activeOpticDefaults(field.gun, note, field.activeLoadout),
-    [field.gun, note, field.activeLoadout],
+    () => activeOpticDefaults(field.gun, note, field.activeLoadout, field.settings.distUnit),
+    [field.gun, note, field.activeLoadout, field.settings.distUnit],
   );
   if (!check.usingDefaults || !field.gun) return null;
   return (
@@ -109,10 +111,10 @@ export function AlternateRigCard({
           <li key={opt.gun.id + "::" + opt.load.id} className="alt-rig-item">
             <div className="alt-rig-meta">
               <strong>
-                {opt.gun.name} ({opt.gun.cal})
+                {opt.rigName ? opt.rigName + " · " : ""}{opt.gun.name} ({opt.gun.cal})
               </strong>
               <span>
-                {opt.load.name} · {opt.row.verdict} · {opt.row.band}
+                {opt.load.name} · {opt.row.verdict} · {displayBand(opt.row.band, settings.distUnit)}
               </span>
             </div>
             <button
@@ -120,11 +122,17 @@ export function AlternateRigCard({
               className="ghost alt-rig-btn"
               disabled={settings.lockFirearm}
               onClick={() => {
-                field.setSession({
-                  gunId: opt.gun.id,
-                  loadId: opt.load.id,
-                  activeLoadoutId: null,
-                });
+                const res = opt.loadoutId ? applyLoadout(field.safe, field.session, opt.loadoutId) : null;
+                if (res && res.ok) {
+                  field.setSafe(res.safe);
+                  field.setSession(res.session);
+                } else {
+                  field.setSession({
+                    gunId: opt.gun.id,
+                    loadId: opt.load.id,
+                    activeLoadoutId: null,
+                  });
+                }
                 onPicked?.();
               }}
             >
