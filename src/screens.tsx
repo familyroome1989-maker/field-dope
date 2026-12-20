@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { fmt, muzzleEnergy, nearZeroYd, relativeWindFrom, turretClicks } from "./ballistics/solver";
 import { isTargetOnlyLoad } from "./ballistics/expansion";
-import { todayWarning } from "./ballistics/suitability";
+import { ethicalMaxText, minEthicalEnergy, todayWarning } from "./ballistics/suitability";
 import { useField, type CardView, type RigView } from "./model";
 import { LoadoutChip, requestSwitchRigOpen } from "./loadoutsPanel";
 import { effectiveOpticKind } from "./scopes";
@@ -405,9 +405,12 @@ function HoldSolution() {
       : "No recommended species covers this exact distance.";
   const today = field.targetGame;
   const todayRow = today ? suit.find((r) => r.name === today.name) : undefined;
+  const todayMinKe = today && !targetOnly ? minEthicalEnergy(today) : null;
   const todayText = today
-    ? today.name + (todayRow && !targetOnly ? " · " + todayRow.verdict + " · " + todayRow.band : targetOnly ? " · target load, not for hunting" : "") + " · " + today.vitalZoneIn + " in vital zone"
+    ? today.name + (todayRow && !targetOnly ? " · " + todayRow.verdict + " · " + todayRow.band : targetOnly ? " · target load, not for hunting" : "") + (todayMinKe != null ? " · " + todayMinKe.toLocaleString("en-US") + " ft-lb min" : "") + " · " + today.vitalZoneIn + " in vital zone"
     : "";
+  // Why today's animal's ethical range ends where it does (from the same suitability scan as the band).
+  const todayMaxText = today && !targetOnly ? ethicalMaxText(todayRow, (yd) => fmt(displayDist(yd, settings.distUnit), 0), distLabel(settings.distUnit)) : null;
   const isOpenSights = field.activeLoadout ? field.activeLoadout.opticKind === "open" : effectiveOpticKind(field.noteFor(gun.id)) === "open";
   const elevClicks = turretClicks(elevTurret, gun.click);
   const windClicks = turretClicks(windTurret, gun.click);
@@ -500,6 +503,7 @@ function HoldSolution() {
             <>
               <OutOfRegionNotice selectedRegion={field.session.region} animalName={field.targetGame.name} animalRegion={field.targetGame.region} />
               <p className="summary">{todayText}</p>
+              {todayMaxText ? <p className="hint ethical-max">{todayMaxText}</p> : null}
               <AlternateRigCard />
             </>
           ) : null}

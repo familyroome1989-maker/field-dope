@@ -14,6 +14,23 @@ export type SuitRow = {
   limit: string;
   sortKey: number;
   rank: string;
+  /** What ends the ethical range (see EthicalLimit). Absent on blocked pairs and hand-built rows. */
+  ethical?: EthicalLimit;
+};
+
+/**
+ * Why a species' ethical range ends for a load, from the same 25 yd scan that sets band and maxEth.
+ * maxYd: last 25 yd checkpoint that meets energy, expansion speed, and hit probability (1,000 if none fails).
+ * vmin: expansion / impact speed floor used by the scan (fps). beyondTable: every checkpoint to 1,000 yd passes.
+ */
+export type EthicalLimit = {
+  maxYd: number;
+  ke: number;
+  vmin: number;
+  beyondTable: boolean;
+  energy: boolean;
+  expansion: boolean;
+  hit: boolean;
 };
 
 // Abramowitz & Stegun 7.1.26 approximation of the error function (|error| < 1.5e-7).
@@ -90,11 +107,14 @@ export function evaluateSuitability(gun: Gun, load: Load, tempF: number, altFt: 
     const cap = sp[7];
     const k = sp[4] * shape;
     let firstFail = 0;
+    let failFlags = { energy: false, expansion: false, hit: false };
     for (let i = 0; i < rows.length; i++) {
       const rw = rows[i];
       const hit = rw.yd === 0 ? 100 : 100 * erf(k / (2 * Math.max(rw.sigH, 1e-4) * Math.SQRT2)) * erf(k / (2 * Math.max(rw.sigV, 1e-4) * Math.SQRT2));
       if (!(rw.e >= ke && rw.v >= vmin && hit >= 90)) {
         firstFail = i + 1;
+        // Every condition that fails at the first failing checkpoint (ties included).
+        failFlags = { energy: rw.e < ke, expansion: rw.v < vmin, hit: hit < 90 };
         break;
       }
     }
@@ -150,7 +170,8 @@ export function evaluateSuitability(gun: Gun, load: Load, tempF: number, altFt: 
     } else {
       sortKey = (verdict.startsWith("Overkill") ? 300000 : verdict === "Underpowered" ? 400000 : verdict.startsWith("Not") ? 500000 : verdict.startsWith("Unsafe") ? 600000 : 700000) + tie;
     }
-    return { idx, name: sp[0], region: sp[1], verdict, note, band, maxEth, limit: lim, sortKey, rank: "—" };
+    const ethical: EthicalLimit = { maxYd: maxE, ke, vmin, beyondTable: firstFail === 0, ...failFlags };
+    return { idx, name: sp[0], region: sp[1], verdict, note, band, maxEth, limit: lim, sortKey, rank: "—", ethical };
   });
   out.sort((a, b) => a.sortKey - b.sortKey);
   let recCount = 0;
@@ -214,4 +235,25 @@ export function todayWarning(a: { game: { name: string }; load: Load; row: SuitR
     return "Outside the recommended range for " + name + " at " + a.atDist + "." + where + (row.limit && row.limit !== "Beyond table max" ? " Limit: " + row.limit + "." : "");
   }
   return null;
+}
+
+/**
+ * Hold, Hunting, today's animal: plain-English reason the ethical range ends where it does, or null when there is
+ * no ethical range to explain (blocked, wrong bullet, bullet too light, or no limit detail).
+ * Distances are shown in the chosen unit. The limiting factors come from the suitability scan itself.
+ */
+export function ethicalMaxText(row: SuitRow | undefined, dist: (yd: number) => string, unit: string): string | null {
+  if (!row || !row.ethical) return null;
+  if (row.verdict.startsWith("Not") || row.verdict.startsWith("Uns")) return null;
+  const f = row.ethical;
+  const d = (yd: number) => dist(yd) + " " + unit;
+  if (f.beyondTable) return "Max ethical " + "\u2265" + " " + d(f.maxYd) + " — still meets energy, expansion, and hit probability at the " + d(1000) + " table limit";
+  const reasons: string[] = [];
+  if (f.energy) reasons.push(commas(f.ke) + " ft-lb ethical energy");
+  if (f.expansion) reasons.push("bullet expansion (" + commas(f.vmin) + " fps)");
+  if (f.hit) reasons.push("ethical hit probability");
+  const joined = reasons.length > 2 ? reasons.slice(0, -1).join(", ") + ", and " + reasons[reasons.length - 1] : reasons.join(" and ");
+  const why = reasons.length ? "limited by " + joined : "limited by the next 25 yd checkpoint";
+  if (f.maxYd <= 0) return "No ethical range for " + row.name + " — " + why + " from the muzzle";
+  return "Max ethical " + d(f.maxYd) + " — " + why;
 }
