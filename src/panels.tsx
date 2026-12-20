@@ -2417,6 +2417,14 @@ export function ReticleTool({ showDistance = true }: { showDistance?: boolean })
   );
 }
 
+/** Suggested Truing known distance in the display unit: 1.5x the zero, rounded to the nearest 5, always past the zero. */
+export function truingSuggestedDistance(zeroYd: number, distUnit: Parameters<typeof displayDist>[1]): number {
+  const zero = displayDist(zeroYd, distUnit);
+  let suggested = Math.round((zero * 1.5) / 5) * 5;
+  while (suggested <= zero) suggested += 5;
+  return suggested;
+}
+
 export function TruingTool() {
   const field = useField();
   const { gun, load, settings, session } = field;
@@ -2429,8 +2437,14 @@ export function TruingTool() {
   const baseMv = pairBaseMv(field.safe, gun.id, load.id, field.safe.notes[gun.id]);
   // session.trueRange is stored in yards; the field below converts for display.
   const rangeYd = parseFloat(session.trueRange) || 0;
+  // Suggested known distance: about 1.5x this firearm's zero, rounded to the nearest 5 in the display unit, always past the zero.
+  const suggested = truingSuggestedDistance(field.zeroYd, settings.distUnit);
   function run() {
     if (!gun || !load) return;
+    if (!(rangeYd > 0)) {
+      setMsg("Enter the known distance you shot at (past your zero).", true);
+      return;
+    }
     const obs = parseFloat(session.trueObserved);
     if (!Number.isFinite(obs) || obs <= 0) {
       setMsg("Enter how much you had to come up (or how far it dropped).", true);
@@ -2455,8 +2469,8 @@ export function TruingTool() {
   return (
     <div>
       <h3>Truing</h3>
-      <p className="hint">Shoot at a known distance past your zero, then enter what it really took. The app adjusts this firearm and load's muzzle speed (stored as a 59°F value) to match.</p>
-      <MeasureField label={"Known distance (" + distLabel(settings.distUnit) + ")"} internal={session.trueRange} digits={0} toDisplay={(n) => displayDist(n, settings.distUnit)} toInternal={(n) => parseDist(n, settings.distUnit)} onCommit={(trueRange) => field.setSession({ trueRange })} disabled={settings.lockFirearm} />
+      <p className="hint">Shoot at a known distance past your zero, then enter what it really took. The app adjusts this firearm and load's muzzle speed (stored as a 59°F value) to match. About 1.5 times your zero is a good start, and farther past your zero gives a cleaner speed read.</p>
+      <MeasureField label={"Known distance (" + distLabel(settings.distUnit) + ")"} internal={session.trueRange} digits={0} toDisplay={(n) => displayDist(n, settings.distUnit)} toInternal={(n) => parseDist(n, settings.distUnit)} onCommit={(trueRange) => field.setSession({ trueRange })} disabled={settings.lockFirearm} placeholder={"e.g. " + suggested} />
       <div className="seg" role="group" aria-label="What you measured">
         <button type="button" aria-pressed={session.trueKind === "angle"} onClick={() => field.setSession({ trueKind: "angle" })}>Come-up ({settings.adjUnit})</button>
         <button type="button" aria-pressed={session.trueKind === "drop"} onClick={() => field.setSession({ trueKind: "drop" })}>Drop ({dropLabel(settings.distUnit)})</button>

@@ -178,13 +178,15 @@ export const TABLE_STEPS = [10, 25, 50, 100];
 /**
  * A DOPE Card table choice made in Table options stays until the firearm changes or a different saved rig is loaded;
  * then the card goes back to auto ("") so the new firearm's smart default (50 / 100 / 200 yd) shows.
+ * The Truing known distance and observed amount are cleared on the same switch.
  */
 export function tableResetOnSwitch(prev: Pick<Session, "gunId" | "activeLoadoutId">, patch: Partial<Session>): Partial<Session> {
   if ("maxRange" in patch || "tableStep" in patch) return patch;
   const gunSwitched = "gunId" in patch && patch.gunId !== prev.gunId;
   // A loaded saved rig always carries its firearm and ammo; saving the current rig only sets its id and keeps the table choice.
   const rigLoaded = typeof patch.activeLoadoutId === "string" && patch.activeLoadoutId !== prev.activeLoadoutId && ("gunId" in patch || "loadId" in patch);
-  return gunSwitched || rigLoaded ? { ...patch, maxRange: "", tableStep: "" } : patch;
+  // Truing entries belong to the firearm they were shot with, so they clear on the same switch.
+  return gunSwitched || rigLoaded ? { ...patch, maxRange: "", tableStep: "", trueRange: "", trueObserved: "" } : patch;
 }
 
 function sessionShape(gunId: string, loadId: string): Session {
@@ -226,7 +228,8 @@ function sessionShape(gunId: string, loadId: string): Session {
     makerFilter: "All",
     gunSearch: "",
     loadSearch: "",
-    trueRange: "300",
+    // Blank by default: Truing shows a 1.5x-zero placeholder so a distance you did not shoot is never pre-filled.
+    trueRange: "",
     trueObserved: "",
     trueKind: "angle",
     targetGameId: "",
@@ -523,7 +526,7 @@ export function resolveStartupSession(settings: Settings, input: Partial<Session
     quickRange: str(stored.quickRange) ?? "",
     vitalIn: str(stored.vitalIn) ?? "6",
     ...sightInFields(stored),
-    trueRange: str(stored.trueRange) ?? "300",
+    trueRange: str(stored.trueRange) ?? "",
     trueObserved: str(stored.trueObserved) ?? "",
     trueKind: stored.trueKind === "drop" ? "drop" : "angle",
     targetGameId: typeof stored.targetGameId === "string" && GAME.some((g) => g.id === stored.targetGameId) ? stored.targetGameId : "",
